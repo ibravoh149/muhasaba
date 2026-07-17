@@ -1,9 +1,13 @@
-import { createContext, useContext, useEffect, useMemo, useReducer } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef } from 'react';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import * as SecureStore from 'expo-secure-store';
 
+import { isAxiosError } from 'axios';
+
+import { useLanguage } from '@/context/language';
+import { isSupportedLanguage, SupportedLanguage } from '@/i18n';
 import { api, REFRESH_TOKEN_KEY, refreshTokens, setAccessToken, setOnUnauthorized } from '@/lib/api';
 import type { ProfileResponse } from '@/types/user';
 
@@ -13,6 +17,7 @@ export type User = {
   lastName: string;
   avatar: string | null;
   phone: string | null;
+  has_activity: boolean;
 };
 
 function mapProfile(data: ProfileResponse): User {
@@ -20,12 +25,13 @@ function mapProfile(data: ProfileResponse): User {
     id: data.user_id ?? data._id,
     firstName: data.first_name,
     lastName: data.last_name,
-    avatar: data.avatar,
+    avatar: data.avatar?.replace(/^http:\/\//, 'https://') ?? null,
     phone: data.phone,
+    has_activity: data.has_activity ?? false,
   };
 }
 
-type FetchedProfile = { user: User; setupCompleted: boolean; locationSet: boolean };
+type FetchedProfile = { user: User; setupCompleted: boolean; locationSet: boolean; language: string | null };
 
 async function fetchProfile(): Promise<FetchedProfile | null> {
   try {
@@ -33,7 +39,8 @@ async function fetchProfile(): Promise<FetchedProfile | null> {
     return {
       user: mapProfile(data),
       setupCompleted: data.onboarding_completed,
-      locationSet: data.location.latitude !== null,
+      locationSet: !!data.location?.latitude,
+      language: data.language ?? null,
     };
   } catch {
     return null;
@@ -44,6 +51,9 @@ type AuthState = {
   user: User | null;
   accessToken: string | null;
   isLoading: boolean;
+  // true when a stored session exists but the server was unreachable at startup.
+  // distinct from RESTORE_FAILED (bad/missing token) — don't redirect to onboarding.
+  isOffline: boolean;
   error: string | null;
   hasOnboarded: boolean;
   setupCompleted: boolean;
@@ -53,6 +63,8 @@ type AuthState = {
 type AuthAction =
   | { type: 'RESTORE_TOKEN'; accessToken: string; user?: User; hasOnboarded: boolean; setupCompleted: boolean; locationSet: boolean }
   | { type: 'RESTORE_FAILED'; hasOnboarded: boolean }
+  | { type: 'RESTORE_OFFLINE'; hasOnboarded: boolean }
+  | { type: 'RETRY_RESTORE' }
   | { type: 'SIGN_IN'; accessToken: string; user?: User; setupCompleted: boolean; locationSet: boolean }
   | { type: 'SIGN_IN_FAILURE'; error: string }
   | { type: 'FINISH_ONBOARDING' }
@@ -67,6 +79,7 @@ type AuthContextValue = AuthState & {
   saveSetup: () => Promise<void>;
   completeSetup: () => void;
   setLocationDone: () => void;
+  retryRestore: () => Promise<void>;
 };
 
 const ONBOARDING_KEY = 'onboarding_complete';
@@ -75,6 +88,7 @@ const initialState: AuthState = {
   user: null,
   accessToken: null,
   isLoading: true,
+  isOffline: false,
   error: null,
   hasOnboarded: false,
   setupCompleted: false,
@@ -92,11 +106,16 @@ function authReducer(state: AuthState, action: AuthAction): AuthState {
         setupCompleted: action.setupCompleted,
         locationSet: action.locationSet,
         isLoading: false,
+        isOffline: false,
       };
     case 'RESTORE_FAILED':
       return { ...initialState, hasOnboarded: action.hasOnboarded, isLoading: false };
+    case 'RESTORE_OFFLINE':
+      return { ...initialState, hasOnboarded: action.hasOnboarded, isLoading: false, isOffline: true };
+    case 'RETRY_RESTORE':
+      return { ...state, isLoading: true, isOffline: false };
     case 'SIGN_IN':
-      return { ...state, user: action.user ?? null, accessToken: action.accessToken, setupCompleted: action.setupCompleted, locationSet: action.locationSet, isLoading: false, error: null };
+      return { ...state, user: action.user ?? null, accessToken: action.accessToken, setupCompleted: action.setupCompleted, locationSet: action.locationSet, isLoading: false, error: null, isOffline: false };
     case 'SIGN_IN_FAILURE':
       return { ...state, isLoading: false, error: action.error };
     case 'FINISH_ONBOARDING':
@@ -129,6 +148,15 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: Readonly<{ children: React.ReactNode }>) {
   const [state, dispatch] = useReducer(authReducer, initialState);
+  const { language, setLanguage } = useLanguage();
+
+  // Refs so restoreSession/signIn (memoized with [] deps) always see the latest values
+  const languageRef = useRef<SupportedLanguage>(language);
+  const setLanguageRef = useRef(setLanguage);
+  useEffect(() => {
+    languageRef.current = language;
+    setLanguageRef.current = setLanguage;
+  });
 
   useEffect(() => {
     setOnUnauthorized(() => {
@@ -141,32 +169,61 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
     setAccessToken(state.accessToken);
   }, [state.accessToken]);
 
-  useEffect(() => {
-    async function restoreSession() {
-      try {
-        const [refreshToken, onboarded] = await Promise.all([
-          loadRefreshToken(),
-          AsyncStorage.getItem(ONBOARDING_KEY),
-        ]);
-        const hasOnboarded = onboarded === 'true';
+  const restoreSession = useCallback(async () => {
+    // ── Step 1: local reads — no network involved, never throw for connectivity ──
+    const [refreshToken, onboarded] = await Promise.all([
+      loadRefreshToken(),
+      AsyncStorage.getItem(ONBOARDING_KEY),
+    ]);
+    const hasOnboarded = onboarded === 'true';
 
-        if (!refreshToken) {
-          dispatch({ type: 'RESTORE_FAILED', hasOnboarded });
-          return;
-        }
-
-        const tokens = await refreshTokens(refreshToken);
-        setAccessToken(tokens.access_token);
-        await saveRefreshToken(tokens.refresh_token);
-        const profile = await fetchProfile();
-        dispatch({ type: 'RESTORE_TOKEN', accessToken: tokens.access_token, user: profile?.user, hasOnboarded, setupCompleted: profile?.setupCompleted ?? false, locationSet: profile?.locationSet ?? false });
-      } catch {
-        dispatch({ type: 'RESTORE_FAILED', hasOnboarded: false });
-      }
+    if (!refreshToken) {
+      dispatch({ type: 'RESTORE_FAILED', hasOnboarded });
+      return;
     }
 
-    restoreSession();
+    // ── Step 2: network — may fail independently of token validity ──
+    try {
+      const tokens = await refreshTokens(refreshToken);
+      setAccessToken(tokens.access_token);
+      await saveRefreshToken(tokens.refresh_token);
+      const profile = await fetchProfile();
+
+      if (profile?.language && isSupportedLanguage(profile.language)) {
+        // Backend has a language — apply it while splash is still showing
+        await setLanguageRef.current(profile.language);
+      } else if (profile && !profile.language) {
+        // Authenticated user with no language set (e.g. social auth) — push local pref to backend
+        api.patch('/users/profile', {
+          first_name: profile.user.firstName,
+          last_name: profile.user.lastName,
+          language: languageRef.current,
+        }).catch(() => {});
+      }
+
+      dispatch({
+        type: 'RESTORE_TOKEN',
+        accessToken: tokens.access_token,
+        user: profile?.user,
+        hasOnboarded,
+        setupCompleted: profile?.setupCompleted ?? false,
+        locationSet: profile?.locationSet ?? false,
+      });
+    } catch (error) {
+      if (isAxiosError(error) && !error.response) {
+        // Server unreachable — keep the session, surface an offline state
+        dispatch({ type: 'RESTORE_OFFLINE', hasOnboarded });
+      } else {
+        // 401 / bad token — clear it and require re-login
+        await deleteRefreshToken();
+        dispatch({ type: 'RESTORE_FAILED', hasOnboarded });
+      }
+    }
   }, []);
+
+  useEffect(() => {
+    restoreSession();
+  }, [restoreSession]);
 
   const value = useMemo<AuthContextValue>(
     () => ({
@@ -174,7 +231,18 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
       signIn: async (accessToken, refreshToken, user) => {
         setAccessToken(accessToken);
         await saveRefreshToken(refreshToken);
-        const profile = user ? null : await fetchProfile();
+        const profile = await fetchProfile();
+
+        if (profile?.language && isSupportedLanguage(profile.language)) {
+          setLanguageRef.current(profile.language).catch(() => {});
+        } else if (profile && !profile.language) {
+          api.patch('/users/profile', {
+            first_name: profile.user.firstName,
+            last_name: profile.user.lastName,
+            language: languageRef.current,
+          }).catch(() => {});
+        }
+
         dispatch({ type: 'SIGN_IN', accessToken, user: user ?? profile?.user, setupCompleted: profile?.setupCompleted ?? false, locationSet: profile?.locationSet ?? false });
       },
       signOut: async () => {
@@ -199,8 +267,12 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
       setLocationDone: () => {
         dispatch({ type: 'SET_LOCATION' });
       },
+      retryRestore: async () => {
+        dispatch({ type: 'RETRY_RESTORE' });
+        await restoreSession();
+      },
     }),
-    [state],
+    [state, restoreSession],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

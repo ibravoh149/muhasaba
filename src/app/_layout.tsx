@@ -1,13 +1,15 @@
 import '@/i18n';
 
 import { useEffect } from 'react';
-import { useColorScheme, View } from 'react-native';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { Pressable, StyleSheet, useColorScheme, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Slot, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 
+import { Ionicons } from '@expo/vector-icons';
 import {
   DMSans_400Regular,
   DMSans_400Regular_Italic,
@@ -18,26 +20,50 @@ import {
 import { MadimiOne_400Regular } from '@expo-google-fonts/madimi-one';
 import { QueryClientProvider } from '@tanstack/react-query';
 
+import { AdhanNotificationManager } from '@/components/adhan-notification-manager';
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
+import { ThemedText } from '@/components/themed-text';
+import { BorderRadius, Fonts, FontSizes, LineHeights, Palette, Spacing } from '@/constants/theme';
 import { AuthProvider, useAuth } from '@/context/auth';
 import { LanguageProvider } from '@/context/language';
+import { usePushNotifications } from '@/hooks/use-push-notifications';
 import { queryClient } from '@/lib/query-client';
 
 SplashScreen.preventAutoHideAsync();
+
+function PushNotificationRegistrar() {
+  usePushNotifications();
+  return null;
+}
 
 function SplashController({ fontsLoaded }: Readonly<{ fontsLoaded: boolean }>) {
   const { isLoading } = useAuth();
   const ready = !isLoading && fontsLoaded;
 
   useEffect(() => {
-    if (ready) {
-      SplashScreen.hideAsync();
-    }
+    if (ready) SplashScreen.hideAsync();
   }, [ready]);
 
   if (!ready) return null;
-
   return <AnimatedSplashOverlay />;
+}
+
+function OfflineGate({ children }: Readonly<{ children: React.ReactNode }>) {
+  const { isOffline, retryRestore } = useAuth();
+  const { t } = useTranslation();
+
+  if (!isOffline) return <>{children}</>;
+
+  return (
+    <SafeAreaView style={styles.offlineRoot} edges={['top', 'bottom']}>
+      <Ionicons name="cloud-offline-outline" size={56} color={Palette.base500} />
+      <ThemedText style={styles.offlineTitle}>{t('offline.title')}</ThemedText>
+      <ThemedText style={styles.offlineHint}>{t('offline.hint')}</ThemedText>
+      <Pressable style={styles.retryBtn} onPress={retryRestore}>
+        <ThemedText style={styles.retryLabel}>{t('offline.retry')}</ThemedText>
+      </Pressable>
+    </SafeAreaView>
+  );
 }
 
 export default function RootLayout() {
@@ -58,8 +84,12 @@ export default function RootLayout() {
           <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
             <LanguageProvider>
               <AuthProvider>
+                <PushNotificationRegistrar />
+                <AdhanNotificationManager />
                 <SplashController fontsLoaded={fontsLoaded} />
-                <Slot />
+                <OfflineGate>
+                  <Slot />
+                </OfflineGate>
               </AuthProvider>
             </LanguageProvider>
           </ThemeProvider>
@@ -68,3 +98,39 @@ export default function RootLayout() {
     </QueryClientProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  offlineRoot: {
+    flex: 1,
+    backgroundColor: Palette.background,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.md,
+    paddingHorizontal: Spacing.xl,
+  },
+  offlineTitle: {
+    fontFamily: Fonts.bold,
+    fontSize: FontSizes.lg,
+    color: Palette.white,
+    textAlign: 'center',
+  },
+  offlineHint: {
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.sm,
+    color: Palette.base400,
+    textAlign: 'center',
+    lineHeight: LineHeights.sm * 1.5,
+  },
+  retryBtn: {
+    marginTop: Spacing.sm,
+    backgroundColor: Palette.primary,
+    borderRadius: BorderRadius.full,
+    paddingVertical: 14,
+    paddingHorizontal: Spacing.xl,
+  },
+  retryLabel: {
+    fontFamily: Fonts.semiBold,
+    fontSize: FontSizes.md,
+    color: Palette.white,
+  },
+});

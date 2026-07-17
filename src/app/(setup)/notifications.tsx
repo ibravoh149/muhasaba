@@ -20,6 +20,10 @@ import {
 } from "@/constants/theme";
 import { useAuth } from "@/context/auth";
 import { useUpdateNotificationSettings } from "@/hooks/use-notification-settings";
+import {
+  requestNotificationPermission,
+  scheduleDailyReminder,
+} from "@/lib/notifications";
 
 function defaultTime() {
   const d = new Date();
@@ -33,7 +37,7 @@ export default function SetupNotificationsScreen() {
   const [time, setTime] = useState(defaultTime);
   const [showAndroidPicker, setShowAndroidPicker] = useState(false);
   const { saveSetup } = useAuth();
-  const { mutate: updateSettings, isPending } = useUpdateNotificationSettings();
+  const { mutateAsync: updateSettings, isPending } = useUpdateNotificationSettings();
 
   function handleChange(_: unknown, selected: Date) {
     setTime(selected);
@@ -44,9 +48,10 @@ export default function SetupNotificationsScreen() {
     setTime(selected);
   }
 
-  function handleContinue() {
-    updateSettings(
-      {
+  async function handleContinue() {
+    try {
+      await updateSettings({
+        has_subscribed_for_push_notification: true,
         daily_notification: {
           is_on: true,
           daily_notification_config: {
@@ -56,12 +61,24 @@ export default function SetupNotificationsScreen() {
             },
           },
         },
-      },
-      {
-        onSuccess: () => saveSetup(),
-        onSettled: () => router.push("/(setup)/success"),
-      },
-    );
+      });
+
+      saveSetup();
+
+      const granted = await requestNotificationPermission();
+      if (granted) {
+        await scheduleDailyReminder(
+          time.getHours(),
+          time.getMinutes(),
+          t("notifications.dailyReminderTitle"),
+          t("notifications.dailyReminderBody"),
+        );
+      }
+    } catch {
+      // best effort — proceed to success regardless
+    }
+
+    router.push("/(setup)/success");
   }
 
   const formattedTime = time.toLocaleTimeString([], {
@@ -74,7 +91,7 @@ export default function SetupNotificationsScreen() {
       <View style={styles.container}>
         <View style={{ gap: Spacing.md, flex:1 }}>
           <ThemedText style={styles.logo}>{t("common.appName")}</ThemedText>
-          <SetupProgress step={3} />
+          <SetupProgress step={4} total={4} />
 
           <View style={styles.body}>
             <ThemedText type="subtitle" style={styles.title}>

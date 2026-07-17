@@ -5,7 +5,6 @@ import { useTranslation } from "react-i18next";
 
 import { useRouter } from "expo-router";
 
-import { Ionicons } from "@expo/vector-icons";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 
@@ -17,6 +16,7 @@ import { ThemedInput } from "@/components/themed-input";
 import { ThemedText } from "@/components/themed-text";
 import { Fonts, FontSizes, Palette, Spacing } from "@/constants/theme";
 import { useAuth } from "@/context/auth";
+import { useLanguage } from "@/context/language";
 import { api } from "@/lib/api";
 import { getApiError } from "@/lib/api-error";
 
@@ -40,14 +40,15 @@ export default function RegisterScreen() {
   const { t } = useTranslation();
   const { signIn } = useAuth();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const { language } = useLanguage();
 
   async function handleSocialAuth(tokens: SocialAuthTokens) {
     await signIn(tokens.access_token, tokens.refresh_token);
-    router.replace(tokens.onboarding_completed ? '/(tabs)' : '/(setup)');
+    router.replace(tokens.onboarding_completed ? "/(tabs)" : "/(setup)");
   }
 
   function handleSocialError(error: string) {
-    Alert.alert(t('auth.socialAuthFailed'), t(error as never));
+    Alert.alert(t("auth.socialAuthFailed"), t(error as never));
   }
 
   const {
@@ -60,18 +61,27 @@ export default function RegisterScreen() {
     reValidateMode: "onChange",
   });
 
-  async function onSubmit({ email, password, firstName, lastName }: FormValues) {
+  async function onSubmit({
+    email,
+    password,
+    firstName,
+    lastName,
+  }: FormValues) {
     setIsSubmitting(true);
     try {
-      await api.post('/auth/register', {
+      await api.post("/auth/register", {
         email,
         password,
         first_name: firstName,
         last_name: lastName,
+        language,
       });
-      router.replace({ pathname: '/(auth)/email-sent', params: { email, type: 'verify' } });
+      router.replace({
+        pathname: "/(auth)/email-sent",
+        params: { email, type: "verify" },
+      });
     } catch (e) {
-      Alert.alert(t('common.error'), t(getApiError(e) as never));
+      Alert.alert(t("common.error"), t(getApiError(e) as never));
     } finally {
       setIsSubmitting(false);
     }
@@ -84,20 +94,17 @@ export default function RegisterScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <Pressable
-          onPress={() => router.back()}
-          style={styles.back}
-          hitSlop={8}
-        >
-          <Ionicons name="chevron-back" size={24} color={Palette.white} />
-        </Pressable>
+        <Pressable style={styles.back} hitSlop={8}></Pressable>
 
         <View style={styles.content}>
           <ThemedText type="subtitle" style={styles.title}>
             {t("auth.createAccount")}
           </ThemedText>
           <View style={styles.form}>
-            <SocialAuth onSuccess={handleSocialAuth} onError={handleSocialError} />
+            <SocialAuth
+              onSuccess={handleSocialAuth}
+              onError={handleSocialError}
+            />
           </View>
 
           <OrDivider label={t("auth.or")} />

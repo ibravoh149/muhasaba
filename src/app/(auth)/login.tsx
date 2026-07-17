@@ -5,7 +5,6 @@ import { useTranslation } from "react-i18next";
 
 import { useRouter } from "expo-router";
 
-import { Ionicons } from "@expo/vector-icons";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 
@@ -35,11 +34,11 @@ export default function LoginScreen() {
 
   async function handleSocialAuth(tokens: SocialAuthTokens) {
     await signIn(tokens.access_token, tokens.refresh_token);
-    router.replace(tokens.onboarding_completed ? '/(tabs)' : '/(setup)');
+    router.replace(tokens.onboarding_completed ? "/(tabs)" : "/(setup)");
   }
 
   function handleSocialError(error: string) {
-    Alert.alert(t('auth.socialAuthFailed'), t(error as never));
+    Alert.alert(t("auth.socialAuthFailed"), t(error as never));
   }
 
   const {
@@ -55,11 +54,14 @@ export default function LoginScreen() {
   async function onSubmit({ email, password }: FormValues) {
     setIsSubmitting(true);
     try {
-      const { data } = await api.post<TokenResponse>('/auth/login', { email, password });
+      const { data } = await api.post<TokenResponse>("/auth/login", {
+        email,
+        password,
+      });
       await signIn(data.access_token, data.refresh_token);
-      router.replace(data.onboarding_completed ? '/(tabs)' : '/(setup)');
+      router.replace(data.onboarding_completed ? "/(tabs)" : "/(setup)");
     } catch (e) {
-      Alert.alert(t('common.error'), t(getApiError(e) as never));
+      Alert.alert(t("common.error"), t(getApiError(e) as never));
     } finally {
       setIsSubmitting(false);
     }
@@ -72,15 +74,7 @@ export default function LoginScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <Pressable
-          onPress={() => router.back()}
-          style={styles.back}
-          hitSlop={8}
-        >
-          <Ionicons name="chevron-back" size={24} color={Palette.white} />
-        </Pressable>
-
-        {/* <View style={styles.moonSpacer} /> */}
+        <Pressable style={styles.back} hitSlop={8}></Pressable>
 
         <View style={styles.content}>
           <View style={styles.heading}>
@@ -93,7 +87,10 @@ export default function LoginScreen() {
           </View>
 
           <View style={styles.form}>
-            <SocialAuth onSuccess={handleSocialAuth} onError={handleSocialError} />
+            <SocialAuth
+              onSuccess={handleSocialAuth}
+              onError={handleSocialError}
+            />
           </View>
 
           <OrDivider label={t("auth.or")} />

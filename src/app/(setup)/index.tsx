@@ -29,7 +29,7 @@ export default function SetupIntroScreen() {
 
         <ThemedButton
           label={t('setup.getStarted')}
-          onPress={() => router.push('/(setup)/location')}
+          onPress={() => router.push('/(setup)/gender')}
         />
       </View>
     </AuthBackground>

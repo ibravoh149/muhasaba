@@ -27,22 +27,24 @@ These are the current placeholder colors. Replace them all with your brand color
 ## App Icons
 
 ### iOS
-| File | Notes |
-|---|---|
-| `assets/expo.icon/` | Xcode `.icon` bundle — replace the contents with your icon set |
+| File | Required size | Current size | Notes |
+|---|---|---|---|
+| `assets/expo.icon/` | 1024×1024 px | — | Xcode `.icon` bundle — replace the contents with your icon set |
 
 ### Android
-| File | Notes |
-|---|---|
-| `assets/images/android-icon-foreground.png` | Foreground layer of adaptive icon (your logo, transparent bg) |
-| `assets/images/android-icon-background.png` | Background layer of adaptive icon (solid color or pattern) |
-| `assets/images/android-icon-monochrome.png` | Monochrome version for themed icons |
+| File | Required size | Current size | Notes |
+|---|---|---|---|
+| `assets/images/android-icon-foreground.png` | 1024×1024 px | 512×512 ⚠️ | Foreground layer — your logo on a transparent background. Keep artwork within the inner 66% (~672×672 px) — Android clips the edges into a circle/squircle |
+| `assets/images/android-icon-background.png` | 1024×1024 px | 512×512 ⚠️ | Background layer — solid color or simple pattern, no transparency |
+| `assets/images/android-icon-monochrome.png` | 1024×1024 px | 432×432 ⚠️ | White artwork on transparent background — used for themed and notification icons |
 
 ### Shared / Web
-| File | Notes |
-|---|---|
-| `assets/images/icon.png` | Fallback app icon (1024×1024 px, no transparency) |
-| `assets/images/favicon.png` | Web browser tab icon |
+| File | Required size | Current size | Notes |
+|---|---|---|---|
+| `assets/images/icon.png` | 1024×1024 px | 1024×1024 ✅ | Base app icon — used by iOS and as a fallback. No transparency (iOS replaces transparent areas with black) |
+| `assets/images/favicon.png` | 32–48 px | 48×48 ✅ | Web browser tab icon |
+
+> The three Android adaptive icon files are currently undersized. Recreate them at 1024×1024 before submitting to the Play Store.
 
 ---
 

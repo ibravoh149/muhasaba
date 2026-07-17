@@ -37,12 +37,13 @@ export type ProfileResponse = {
   avatar: string | null;
   phone: string | null;
   gender: string | null;
-  location: UserLocation;
+  location: UserLocation | null;
   language: string | null;
   onboarding_completed: boolean;
   notification: NotificationSettings;
   createdAt: string;
   updatedAt: string;
+  has_activity: boolean;
 };
 
 export type UpdateProfileBody = {

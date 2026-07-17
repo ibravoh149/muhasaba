@@ -1,57 +1,119 @@
-# Welcome to your Expo app 👋
+# Muhasaba — محاسبة
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A mobile app for Islamic self-accountability. Track daily acts of worship, stay consistent with your intentions, and reflect on your spiritual journey.
 
-## Get started
+Built with Expo (React Native) for iOS and Android.
 
-1. Install dependencies
+---
 
-   ```bash
-   npm install
-   ```
+## Features
 
-2. Start the app
+- **Auth** — Email/password and social login (Google, Facebook), email verification, password reset
+- **Setup flow** — Gender → Location → Goals → Notifications
+- **Prayer times** — Accurate times based on device location
+- **Deed tracking** — Configure and track daily goals: fard prayers, nawafil, Quran, adhkar, fasting, and more
+- **Hijri calendar** — View dates in both Hijri and Gregorian
+- **Activity heatmap** — Monthly view of your consistency
+- **Notifications** — Daily reminders at a custom time
+- **Multilingual** — English, Arabic, German, French
 
-   ```bash
-   npx expo start
-   ```
+---
 
-In the output, you'll find options to open the app in a
+## Tech Stack
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+| Layer | Library |
+|---|---|
+| Framework | Expo ~56 / React Native 0.85 |
+| Navigation | Expo Router v4 (file-based) |
+| API client | Axios + TanStack Query v5 |
+| Forms | React Hook Form + Zod |
+| i18n | i18next + react-i18next |
+| Storage | expo-secure-store, AsyncStorage |
+| Animations | React Native Reanimated 4 |
 
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+---
 
-## Get a fresh project
+## Getting Started
 
-When you're ready, run:
+### Prerequisites
+
+- Node.js 20+
+- Yarn
+- Expo CLI (`npm i -g expo`)
+- iOS Simulator or Android Emulator (or a physical device)
+
+### Install
 
 ```bash
-npm run reset-project
+yarn install
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+### Environment
 
-### Other setup steps
+Create a `.env` file at the project root:
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+```env
+EXPO_PUBLIC_API_URL=https://your-api-url.com
+```
 
-## Learn more
+### Run
 
-To learn more about developing your project with Expo, look at the following resources:
+```bash
+# Start the dev server
+yarn start
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+# iOS
+yarn ios
 
-## Join the community
+# Android
+yarn android
 
-Join our community of developers creating universal apps.
+# Android (with port forwarding for physical device)
+yarn start:android
+```
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
-# muhasaba
+---
+
+## Project Structure
+
+```
+src/
+├── app/                  # File-based routes (Expo Router)
+│   ├── (auth)/           # Login, register, forgot password, etc.
+│   ├── (setup)/          # Onboarding flow
+│   ├── (tabs)/           # Main app tabs
+│   ├── (screens)/        # Full-screen detail views
+│   └── _layout.tsx       # Root layout
+├── components/           # Shared UI components
+├── constants/            # Theme tokens (colors, spacing, fonts)
+├── context/              # Auth and language providers
+├── hooks/                # Data-fetching hooks (TanStack Query)
+├── i18n/                 # Translations (en, ar, de, fr)
+├── lib/                  # API client, error mapper, utilities
+└── types/                # Shared TypeScript types
+```
+
+---
+
+## Scripts
+
+| Command | Description |
+|---|---|
+| `yarn start` | Start the Expo dev server |
+| `yarn ios` | Run on iOS simulator |
+| `yarn android` | Run on Android emulator |
+| `yarn lint` | Lint and auto-fix |
+
+---
+
+## i18n
+
+All visible strings must use `t()` from `react-i18next`. Every new key goes into all four locale files: `en`, `ar`, `de`, `fr`. The `ha`, `yo`, and `ig` files are not yet active.
+
+Locale files live in `src/i18n/locales/`.
+
+---
+
+## Bundle ID
+
+`com.muhasaba.ibadah` (iOS & Android)

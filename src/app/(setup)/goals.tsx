@@ -26,9 +26,14 @@ import {
 } from "@/constants/theme";
 import { useDeedCategories } from "@/hooks/use-deed-categories";
 import { useAddDeedCategories } from "@/hooks/use-deed-configs";
+import type { DeedCategory } from "@/types/deed";
 
 const CATEGORY_IMAGES: Record<string, ReturnType<typeof require>> = {
   salat: require("../../../assets/images/goals/salat.png"),
+  fard: require("../../../assets/images/goals/salat.png"),
+  nawafil: require("../../../assets/images/goals/salat.png"),
+  tahajjud: require("../../../assets/images/goals/salat.png"),
+  jumaat: require("../../../assets/images/goals/salat.png"),
   kinship: require("../../../assets/images/goals/kinship.png"),
   almsGiving: require("../../../assets/images/goals/almsGiving.png"),
   quran: require("../../../assets/images/goals/quran.png"),
@@ -38,6 +43,31 @@ const CATEGORY_IMAGES: Record<string, ReturnType<typeof require>> = {
   fasting: require("../../../assets/images/goals/fasting.png"),
   adhkar: require("../../../assets/images/goals/adhkar.png"),
 };
+
+function CategoryRow({
+  category,
+  isSelected,
+  onToggle,
+}: Readonly<{
+  category: DeedCategory;
+  isSelected: boolean;
+  onToggle: () => void;
+}>) {
+  const { t } = useTranslation();
+  const source = CATEGORY_IMAGES[category.key];
+  return (
+    <SelectOption
+      label={t(`goals.${category.key}`)}
+      description={category.description}
+      selected={isSelected}
+      multiSelect
+      onPress={onToggle}
+      icon={
+        source ? <Image source={source} style={styles.categoryImage} /> : null
+      }
+    />
+  );
+}
 
 export default function SetupGoalsScreen() {
   const { t } = useTranslation();
@@ -87,25 +117,14 @@ export default function SetupGoalsScreen() {
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
       >
-        {categories.map((category) => {
-          const isSelected = selected.has(category.id);
-          const source = CATEGORY_IMAGES[category.key];
-          return (
-            <SelectOption
-              key={category.id}
-              label={t(`goals.${category.key}`)}
-              description={category.description}
-              selected={isSelected}
-              multiSelect
-              onPress={() => toggle(category.id)}
-              icon={
-                source ? (
-                  <Image source={source} style={styles.categoryImage} />
-                ) : null
-              }
-            />
-          );
-        })}
+        {categories.map((category) => (
+          <CategoryRow
+            key={category.id}
+            category={category}
+            isSelected={selected.has(category.id)}
+            onToggle={() => toggle(category.id)}
+          />
+        ))}
       </ScrollView>
     );
   }
@@ -114,8 +133,7 @@ export default function SetupGoalsScreen() {
     <AuthBackground variant="right">
       <View style={styles.container}>
         <ThemedText style={styles.logo}>{t("common.appName")}</ThemedText>
-        <SetupProgress step={2} />
-
+        <SetupProgress step={3} total={4} />
         <View style={styles.heading}>
           <ThemedText type="subtitle" style={styles.title}>
             {t("setup.selectGoals")}

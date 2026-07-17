@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="supported-color-schemes" content="dark" />
+    <title>Verify Your Muhasaba Account</title>
+
+    <style>
+      /*
+       * Font loading via @import — better email client support than <link>.
+       * Works in: Apple Mail ✓, iOS Mail ✓, Gmail (inconsistent), Yahoo (partial).
+       * Does NOT work in: Outlook for Windows (Word renderer ignores web fonts).
+       * Fallback stack handles all unsupported clients gracefully.
+       */
+      @import url("https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Madimi+One&display=swap");
+    </style>
+
+    <style>
+      /*
+     * Template variables (replace at the backend before sending):
+     *   {{name}}             — recipient's first name
+     *   {{verification_url}} — full verification link
+     */
+
+      *,
+      *::before,
+      *::after {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        background-color: #0d1414;
+        /* DM Sans → system sans-serif fallback chain */
+        font-family:
+          "DM Sans",
+          ui-sans-serif,
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          Helvetica,
+          Arial,
+          sans-serif;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        color: #e6f1f1;
+      }
+
+      /* ── Page wrapper ─────────────────────────────────────────── */
+      .wrapper {
+        background-color: #0d1414;
+        padding: 48px 16px 64px;
+        min-height: 100vh;
+      }
+
+      /* ── Email card ───────────────────────────────────────────── */
+      .card {
+        max-width: 480px;
+        margin: 0 auto;
+        background-color: #121a1a;
+        border-radius: 28px;
+        overflow: hidden;
+      }
+
+      /* ── Header illustration ──────────────────────────────────── */
+      /*
+     * Three tilted portrait rectangles (mimicking floating phone/app cards)
+     * + a purple notification bubble centred above them.
+     */
+      .illustration {
+        position: relative;
+        height: 230px;
+        background-color: #121a1a;
+        overflow: hidden;
+      }
+
+      .shape {
+        position: absolute;
+        border-radius: 32px;
+      }
+      .shape-bottom {
+        position: absolute;
+        border-radius: 12px;
+      }
+
+      .shape-dark {
+        width: 200px;
+        height: 252px;
+        background-color: #182424;
+        border: 1px solid #243737;
+        transform: rotate(-10deg);
+        top: -55%;
+        left: -10%;
+        z-index: 1;
+      }
+
+      .shape-light {
+        width: 200px;
+        height: 252px;
+        background-color: #e5e7eb;
+        transform: rotate(13deg);
+        top: -40%;
+        left: 25%;
+        z-index: 2;
+      }
+
+      .shape-green {
+        width: 200px;
+        height: 252px;
+        background-color: #71a4a4;
+        transform: rotate(-10deg);
+        top: -65%;
+        right: 5%;
+        z-index: 3;
+      }
+
+      .shape-teal {
+        width: 200px;
+        height: 252px;
+        background-color: #2d5a5a;
+        transform: rotate(13deg);
+        top: -25%;
+        right: -20%;
+        z-index: 4;
+      }
+
+      /* ── Logo ─────────────────────────────────────────────────── */
+      .logo-wrap {
+        padding: 22px 32px 6px;
+        text-align: center;
+      }
+
+      .logo {
+        /* Madimi One (display) → Georgia → system serif fallback */
+        font-family: "Madimi One", Georgia, "Times New Roman", serif;
+        font-size: 18px;
+        font-weight: 400;
+        letter-spacing: 6px;
+        text-transform: uppercase;
+        color: #e6f1f1;
+      }
+
+      /* ── Body ─────────────────────────────────────────────────── */
+      .body {
+        padding: 20px 28px 40px;
+      }
+
+      /* Bordered title badge */
+      .title-badge {
+        border: 1px solid #243737;
+        background-color: #182424;
+        border-radius: 10px;
+        padding: 13px 20px;
+        text-align: center;
+        margin-bottom: 26px;
+      }
+
+      .title-badge h1 {
+        font-size: 15px;
+        font-weight: 600;
+        color: #e6f1f1;
+        line-height: 1.45;
+      }
+
+      /* Greeting */
+      .greeting {
+        font-size: 22px;
+        font-weight: 700;
+        color: #e6f1f1;
+        text-align: center;
+        margin-bottom: 12px;
+      }
+
+      /* Body copy */
+      .copy {
+        font-size: 14px;
+        font-weight: 400;
+        color: #99a1af;
+        line-height: 1.8;
+        text-align: center;
+        margin-bottom: 30px;
+      }
+
+      /* CTA button */
+      .btn-wrap {
+        margin-bottom: 28px;
+      }
+
+      .btn {
+        display: block;
+        background-color: #2d5a5a;
+        color: #e6f1f1;
+        text-decoration: none;
+        padding: 16px 24px;
+        border-radius: 9999px;
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: 0.2px;
+        text-align: center;
+        width: 100%;
+      }
+
+      .btn:hover {
+        background-color: #3a7070;
+      }
+
+      /* Security / expiry notes */
+      .notes {
+        font-size: 12px;
+        color: #6a7282;
+        line-height: 1.9;
+        text-align: center;
+        margin-bottom: 28px;
+      }
+
+      /* Section divider */
+      .divider {
+        height: 1px;
+        background-color: #182424;
+        margin-bottom: 24px;
+      }
+
+      /* Closing du'a */
+      .dua {
+        font-size: 13px;
+        font-style: italic;
+        color: #99a1af;
+        line-height: 1.8;
+        text-align: center;
+        margin-bottom: 14px;
+      }
+
+      /* Team signature */
+      .team {
+        font-size: 13px;
+        font-weight: 600;
+        color: #71a4a4;
+        text-align: center;
+      }
+
+      /* ── Footer illustration ──────────────────────────────────── */
+      /*
+     * Mirrors the header shapes rising from the bottom edge.
+     */
+      .footer-illustration {
+        position: relative;
+        height: 110px;
+        background-color: #121a1a;
+        overflow: hidden;
+      }
+
+      /*
+       * Centred lane — position: absolute makes this a positioning context
+       * for the shape children (which anchor via bottom/left/right), while
+       * left: 50% + translateX(-50%) centres the whole group horizontally.
+       */
+      .footer-shapes {
+        position: absolute;
+        width: 240px;
+        height: 100%;
+        top: 0;
+        left: 50%;
+        /*
+         * dark is left:24, teal is right:58 — cluster isn't symmetric.
+         * (58 - 24) / 2 = 17px rightward nudge re-centres the visual mass.
+         */
+        transform: translateX(calc(-50% + 17px));
+      }
+
+      /* Gray card — bottom-right, tilted clockwise */
+      .footer-green {
+        width: 50px;
+        height: 50px;
+        background-color: #71a4a4;
+        transform: rotate(-10deg);
+        bottom: -10px;
+        right: 90px;
+        z-index: 3;
+      }
+
+      /* Teal card — bottom-center-right */
+      .footer-teal {
+        width: 50px;
+        height: 50px;
+        background-color: #2d5a5a;
+        transform: rotate(13deg);
+        bottom: -24px;
+        right: 58px;
+        z-index: 4;
+      }
+
+      /* Dark card — bottom-left, depth layer */
+      .footer-dark {
+        width: 50px;
+        height: 50px;
+        background-color: #182424;
+        border: 1px solid #243737;
+        transform: rotate(-10deg);
+        bottom: -15px;
+        left: 24px;
+        z-index: 1;
+      }
+      .footer-light {
+        width: 50px;
+        height: 50px;
+        background-color: #e5e7eb;
+        transform: rotate(13deg);
+        bottom: -24px;
+        left: 54px;
+        z-index: 2;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrapper">
+      <div class="card">
+        <!-- ── Header Illustration ─────────────────────────── -->
+        <div class="illustration">
+          <div class="shape shape-dark"></div>
+          <div class="shape shape-light"></div>
+          <div class="shape shape-green"></div>
+          <div class="shape shape-teal"></div>
+        </div>
+
+        <!-- ── Logo ───────────────────────────────────────── -->
+        <div class="logo-wrap">
+          <span class="logo">Muhasaba</span>
+        </div>
+
+        <!-- ── Body ───────────────────────────────────────── -->
+        <div class="body">
+          <div class="title-badge">
+            <h1>Verify Your Muhasaba Account</h1>
+          </div>
+
+          <p class="greeting">Assalamu alaikum, {{name}}!</p>
+
+          <p class="copy">
+            To complete your registration and secure your account, please verify
+            your email address by clicking the button below.
+          </p>
+
+          <div class="btn-wrap">
+            <a href="{{verification_url}}" class="btn">Verify Email Address</a>
+          </div>
+
+          <p class="notes">
+            This verification link will expire in 24 hours.<br />
+            If you did not create a Muhasaba account, you can safely ignore this
+            email.<br />
+            For your security, Muhasaba will never ask for your password via
+            email or phone.
+          </p>
+
+          <div class="divider"></div>
+
+          <p class="dua">
+            May Allah place barakah in your efforts and grant you<br />
+            consistency in all that is good. Ameen.
+          </p>
+
+          <p class="team">The Muhasaba Team</p>
+        </div>
+
+        <!-- ── Footer Illustration ─────────────────────────── -->
+        <div class="footer-illustration">
+          <div class="footer-shapes">
+            <div class="shape-bottom footer-dark"></div>
+            <div class="shape-bottom footer-light"></div>
+            <div class="shape-bottom footer-green"></div>
+            <div class="shape-bottom footer-teal"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

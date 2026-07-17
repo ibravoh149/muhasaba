@@ -56,8 +56,13 @@ export default function SetupLocationScreen() {
         accuracy: Location.Accuracy.Balanced,
       });
 
+      const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
       await api.patch("/users/profile", {
-        location: { latitude: coords.latitude, longitude: coords.longitude },
+        location: {
+          latitude: coords.latitude,
+          longitude: coords.longitude,
+          timezone,
+        },
         first_name: user?.firstName,
         last_name: user?.lastName,
       });
@@ -74,10 +79,9 @@ export default function SetupLocationScreen() {
   return (
     <AuthBackground variant="right">
       <View style={styles.container}>
-        <ThemedText style={styles.logo}>{t("common.appName")}</ThemedText>
-        <SetupProgress step={1} />
-
         <View style={styles.body}>
+          <ThemedText style={styles.logo}>{t("common.appName")}</ThemedText>
+          <SetupProgress step={2} total={4} />
           <ThemedText type="subtitle" style={styles.title}>
             {t("setup.setYourLocation")}
           </ThemedText>
@@ -109,13 +113,13 @@ const styles = StyleSheet.create({
   },
   body: {
     gap: Spacing.md,
-    alignItems: "center",
   },
   logo: {
     fontFamily: Fonts.display,
     fontSize: FontSizes.sm,
     lineHeight: FontSizes.xxl * 1.4,
     textTransform: "uppercase",
+    textAlign: "left",
   },
   title: {
     fontSize: FontSizes.xl,
