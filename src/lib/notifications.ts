@@ -134,7 +134,7 @@ export async function topUpAdhanIfNeeded(
   const all = await Notifications.getAllScheduledNotificationsAsync();
   const adhanCount = all.filter(n => n.identifier.startsWith(ADHAN_PREFIX)).length;
 
-  if (adhanCount < enabledPrayers.length * 3) {
+  if (adhanCount < enabledPrayers.length * 5) {
     await rescheduleAdhanNotifications(enabledPrayers, coords, prayerNames, notificationBody);
   }
 }

@@ -1,0 +1,262 @@
+import { useEffect, useState } from "react";
+import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { useTranslation } from "react-i18next";
+
+import { Image } from "expo-image";
+import { useRouter } from "expo-router";
+
+import { Ionicons } from "@expo/vector-icons";
+
+import {
+  BorderRadius,
+  Fonts,
+  FontSizes,
+  LineHeights,
+  Palette,
+  Spacing,
+} from "@/constants/theme";
+import { useAuth } from "@/context/auth";
+import {
+  formatCountdown,
+  type PrayerKey,
+  usePrayerTimes,
+} from "@/hooks/use-prayer-times";
+import { toHijri } from "@/lib/hijri";
+
+import { ThemedText } from "./themed-text";
+
+export const PRAYER_NAMES: Record<PrayerKey, string> = {
+  fajr: "prayerTimes.fajr",
+  dhuhr: "prayerTimes.dhuhr",
+  asr: "prayerTimes.asr",
+  maghrib: "prayerTimes.maghrib",
+  isha: "prayerTimes.isha",
+};
+
+export function NextPrayerCard() {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const { prayers, nextIndex, isLoading } = usePrayerTimes();
+  const [, setTick] = useState(0);
+  const { width } = useWindowDimensions();
+  const cardWidth = width - Spacing.lg * 2;
+  const cardHeight = Math.min(Math.round(cardWidth * 0.238), 120);
+  const mosqueGapWidth = Math.min(Math.round(cardWidth * 0.255), 160);
+
+  useEffect(() => {
+    const id = setInterval(() => setTick((n) => n + 1), 60000);
+    return () => clearInterval(id);
+  }, []);
+
+  const nextPrayer = nextIndex === null ? null : prayers[nextIndex];
+  const hijri = toHijri(new Date());
+
+  function prayerNameLabel(): string {
+    if (isLoading || nextPrayer === null) return "—";
+    return t(PRAYER_NAMES[nextPrayer.key] as never);
+  }
+
+  function countdownLabel(): string {
+    if (!nextPrayer) return "—";
+    const result = formatCountdown(nextPrayer.timeMs);
+    if (result === "passed") return t("prayerTimes.passed");
+    if (result.unit === "mins")
+      return t("prayerTimes.inMins", { count: result.count });
+    if (result.unit === "hrs")
+      return t("prayerTimes.inHrs", { count: result.count });
+    return t("prayerTimes.inDays", { count: result.count });
+  }
+
+  return (
+    <Pressable
+      style={[styles.prayerCard, { height: cardHeight }]}
+      onPress={() => router.push("/(screens)/prayer-times")}
+    >
+      <Image
+        source={require("@/assets/images/next-prayer-background.png")}
+        contentFit="cover"
+        contentPosition="left"
+        style={styles.cardBackground}
+      />
+      <View style={[styles.mosqueGap, { width: mosqueGapWidth }]} />
+
+      <View style={styles.prayerCenter}>
+        <ThemedText style={styles.prayerLabel}>
+          {t("dashboard.nextPrayer")}
+        </ThemedText>
+        <ThemedText style={styles.prayerName}>{prayerNameLabel()}</ThemedText>
+        <View style={styles.prayerBadge}>
+          <ThemedText style={styles.prayerBadgeText}>
+            {isLoading ? "..." : countdownLabel()}
+          </ThemedText>
+        </View>
+      </View>
+
+      <View style={styles.prayerRight}>
+        <ThemedText style={styles.islamicDate}>
+          {hijri.day} {hijri.dayName}
+        </ThemedText>
+        <Ionicons
+          name="chevron-forward"
+          size={14}
+          color={Palette.white}
+        />
+      </View>
+    </Pressable>
+  );
+}
+
+export function DashboardHeader() {
+  const { user } = useAuth();
+  const router = useRouter();
+  const initials =
+    `${user?.firstName?.[0] ?? ""}${user?.lastName?.[0] ?? ""}`.toUpperCase();
+  const [avatarError, setAvatarError] = useState(false);
+
+  const showAvatar = !!user?.avatar && !avatarError;
+
+  return (
+    <View style={styles.header}>
+      <View style={styles.headerIcons}>
+        <Pressable hitSlop={8}>
+          <Ionicons
+            name="information-circle-outline"
+            size={24}
+            color={Palette.white}
+          />
+        </Pressable>
+        <Pressable
+          hitSlop={8}
+          onPress={() => router.push("/(screens)/calendar")}
+        >
+          <Ionicons name="calendar-outline" size={24} color={Palette.white} />
+        </Pressable>
+        <Pressable hitSlop={8}>
+          <Ionicons
+            name="notifications-outline"
+            size={24}
+            color={Palette.white}
+          />
+        </Pressable>
+      </View>
+      <View style={styles.avatar}>
+        {showAvatar ? (
+          <Image
+            source={{ uri: user!.avatar! }}
+            style={styles.avatarImage}
+            contentFit="cover"
+            onError={() => setAvatarError(true)}
+          />
+        ) : (
+          <ThemedText style={styles.avatarInitials}>{initials}</ThemedText>
+        )}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: Palette.background,
+  },
+  scroll: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.md,
+    gap: Spacing.md,
+  },
+
+  // Header
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.sm,
+  },
+  headerIcons: {
+    flexDirection: "row",
+    gap: Spacing.md,
+  },
+  avatar: {
+    width: 40,
+    height: 40,
+    borderRadius: BorderRadius.full,
+    backgroundColor: Palette.primary,
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
+  },
+  avatarImage: {
+    width: 40,
+    height: 40,
+  },
+  avatarInitials: {
+    fontFamily: Fonts.semiBold,
+    fontSize: FontSizes.sm,
+    color: Palette.white,
+  },
+
+  // Prayer card
+  prayerCard: {
+    backgroundColor: Palette.primaryShade1,
+    borderRadius: BorderRadius.xl,
+    flexDirection: "row",
+    alignItems: "stretch",
+    overflow: "hidden",
+  },
+  mosqueGap: {},
+  cardBackground: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  prayerCenter: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 1,
+  },
+  prayerLabel: {
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.xs,
+    color: Palette.white,
+  },
+  prayerName: {
+    fontFamily: Fonts.bold,
+    fontSize: FontSizes.md,
+    color: Palette.white,
+  },
+  prayerBadge: {
+    backgroundColor: Palette.primary,
+    borderRadius: BorderRadius.full,
+    paddingHorizontal: Spacing.sm,
+    alignSelf: "center",
+  },
+  prayerBadgeText: {
+    fontFamily: Fonts.medium,
+    fontSize: FontSizes.xs,
+    color: Palette.white,
+  },
+  prayerRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: Spacing.xs,
+    paddingRight: Spacing.sm,
+  },
+  islamicDate: {
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.xs,
+    color: Palette.white,
+    lineHeight: LineHeights.xs,
+    textAlign: "right",
+    width: 68,
+  },
+});
