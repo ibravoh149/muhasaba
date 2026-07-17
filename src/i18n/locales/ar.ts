@@ -8,6 +8,8 @@ export default {
     error: 'حدث خطأ ما',
     retry: 'حاول مجدداً',
     home: 'الرئيسية',
+    goals: 'الأهداف',
+    challenge: 'التحدي',
   },
   auth: {
     login: 'تسجيل الدخول',

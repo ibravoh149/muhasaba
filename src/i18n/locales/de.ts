@@ -8,6 +8,8 @@ export default {
     error: 'Etwas ist schiefgelaufen',
     retry: 'Erneut versuchen',
     home: 'Startseite',
+    goals: 'Ziele',
+    challenge: 'Herausforderung',
   },
   auth: {
     login: 'Anmelden',

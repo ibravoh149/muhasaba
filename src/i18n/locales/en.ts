@@ -8,6 +8,8 @@ export default {
     error: 'Something went wrong',
     retry: 'Try again',
     home: 'Home',
+    goals: 'Goals',
+    challenge: 'Challenge',
   },
   auth: {
     login: 'Log in',

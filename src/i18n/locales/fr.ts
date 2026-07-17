@@ -8,6 +8,8 @@ export default {
     error: 'Une erreur est survenue',
     retry: 'Réessayer',
     home: 'Accueil',
+    goals: 'Objectifs',
+    challenge: 'Défi',
   },
   auth: {
     login: 'Se connecter',
