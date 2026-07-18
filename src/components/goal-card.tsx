@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
 
 import { CATEGORY_IMAGES } from "@/components/goal-config/category-images";
+import { ProgressBar } from "@/components/progress-bar";
 import { ThemedButton } from "@/components/themed-button";
 import { ThemedText } from "@/components/themed-text";
 import {
@@ -75,14 +76,7 @@ export function GoalCard({
               <ThemedText style={styles.progressText}>
                 {t("dashboard.progressThisMonth", { pct: config.progress?.percentage ?? 0 })}
               </ThemedText>
-              <View style={styles.progressTrack}>
-                <View
-                  style={[
-                    styles.progressFill,
-                    { width: `${config.progress?.percentage ?? 0}%` },
-                  ]}
-                />
-              </View>
+              <ProgressBar progress={config.progress?.percentage ?? 0} />
             </>
           ) : (
             <View style={styles.configureRow}>
@@ -255,18 +249,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.sm,
-  },
-  progressTrack: {
-    flex: 1,
-    height: 4,
-    backgroundColor: Palette.base700,
-    borderRadius: BorderRadius.full,
-    overflow: "hidden",
-  },
-  progressFill: {
-    height: "100%",
-    backgroundColor: Palette.primary,
-    borderRadius: BorderRadius.full,
   },
   progressText: {
     fontFamily: Fonts.medium,
