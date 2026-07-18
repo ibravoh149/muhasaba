@@ -214,6 +214,7 @@ export default {
     passed: 'Vorbei',
     inMins: 'In {{count}} Min.',
     inHrs: 'In {{count}} Std.',
+    inHrsMins: 'In {{hrs}} Std. {{mins}} Min.',
     inDays: 'In {{count}} Tagen',
     ah: 'n. H.',
     ce: 'n. Chr.',

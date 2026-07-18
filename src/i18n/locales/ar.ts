@@ -214,6 +214,7 @@ export default {
     passed: 'انتهت',
     inMins: 'بعد {{count}} دقيقة',
     inHrs: 'بعد {{count}} ساعة',
+    inHrsMins: 'بعد {{hrs}} ساعة و{{mins}} دقيقة',
     inDays: 'بعد {{count}} يوم',
     ah: 'هـ',
     ce: 'م',

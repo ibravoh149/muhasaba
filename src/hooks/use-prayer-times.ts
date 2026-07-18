@@ -92,12 +92,17 @@ export function usePrayerTimes(): PrayerTimesResult {
   }, [profile, isLoading, today]);
 }
 
-export function formatCountdown(targetMs: number): 'passed' | { unit: 'mins' | 'hrs' | 'days'; count: number } {
+export function formatCountdown(
+  targetMs: number,
+): 'passed' | { unit: 'mins'; count: number } | { unit: 'hrs'; hrs: number; mins: number } | { unit: 'days'; count: number } {
   const diff = targetMs - Date.now();
   if (diff <= 0) return 'passed';
-  const mins = Math.round(diff / 60_000);
-  if (mins < 60) return { unit: 'mins', count: mins };
-  const hrs = Math.round(mins / 60);
-  if (hrs < 24) return { unit: 'hrs', count: hrs };
-  return { unit: 'days', count: Math.round(hrs / 24) };
+  const totalMins = Math.floor(diff / 60_000);
+  if (totalMins < 60) return { unit: 'mins', count: totalMins };
+  if (totalMins < 24 * 60) {
+    const hrs = Math.floor(totalMins / 60);
+    const mins = totalMins % 60;
+    return { unit: 'hrs', hrs, mins };
+  }
+  return { unit: 'days', count: Math.round(diff / 86_400_000) };
 }

@@ -2,6 +2,8 @@ import * as SecureStore from "expo-secure-store";
 
 import axios from "axios";
 
+import i18n from "@/i18n";
+
 const BASE_URL = process.env.EXPO_PUBLIC_API_URL;
 export const REFRESH_TOKEN_KEY = "refresh_token";
 
@@ -42,6 +44,7 @@ api.interceptors.request.use((config) => {
   if (_accessToken) {
     config.headers.Authorization = `Bearer ${_accessToken}`;
   }
+  config.headers['Accept-Language'] = i18n.language;
   return config;
 });
 
