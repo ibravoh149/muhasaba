@@ -1,9 +1,9 @@
-import * as SecureStore from 'expo-secure-store';
+import * as SecureStore from "expo-secure-store";
 
-import axios from 'axios';
+import axios from "axios";
 
 const BASE_URL = process.env.EXPO_PUBLIC_API_URL;
-export const REFRESH_TOKEN_KEY = 'refresh_token';
+export const REFRESH_TOKEN_KEY = "refresh_token";
 
 let _accessToken: string | null = null;
 let _onUnauthorized: (() => void) | null = null;
@@ -24,7 +24,9 @@ export type TokenResponse = {
 };
 
 // Used by auth context to refresh without triggering the response interceptor
-export async function refreshTokens(refreshToken: string): Promise<TokenResponse> {
+export async function refreshTokens(
+  refreshToken: string,
+): Promise<TokenResponse> {
   const { data } = await axios.post<TokenResponse>(`${BASE_URL}/auth/refresh`, {
     refresh_token: refreshToken,
   });
@@ -33,7 +35,7 @@ export async function refreshTokens(refreshToken: string): Promise<TokenResponse
 
 export const api = axios.create({
   baseURL: BASE_URL,
-  headers: { 'Content-Type': 'application/json' },
+  headers: { "Content-Type": "application/json" },
 });
 
 api.interceptors.request.use((config) => {
@@ -52,7 +54,7 @@ api.interceptors.response.use(
       original._retry = true;
       try {
         const refreshToken = await SecureStore.getItemAsync(REFRESH_TOKEN_KEY);
-        if (!refreshToken) throw new Error('no refresh token');
+        if (!refreshToken) throw new Error("no refresh token");
 
         // Use a plain axios call (not `api`) to avoid re-triggering this interceptor
         const { data } = await axios.post(`${BASE_URL}/auth/refresh`, {

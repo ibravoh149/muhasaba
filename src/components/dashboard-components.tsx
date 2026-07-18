@@ -106,7 +106,7 @@ export function NextPrayerCard() {
   );
 }
 
-export function DashboardHeader() {
+export function DashboardHeader({ onInfoPress }: Readonly<{ onInfoPress?: () => void }> = {}) {
   const { user } = useAuth();
   const router = useRouter();
   const initials =
@@ -118,7 +118,7 @@ export function DashboardHeader() {
   return (
     <View style={styles.header}>
       <View style={styles.headerIcons}>
-        <Pressable hitSlop={8}>
+        <Pressable hitSlop={8} onPress={onInfoPress}>
           <Ionicons
             name="information-circle-outline"
             size={24}

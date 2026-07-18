@@ -1,0 +1,368 @@
+import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useTranslation } from "react-i18next";
+import { SafeAreaView } from "react-native-safe-area-context";
+
+import { Image } from "expo-image";
+import { LinearGradient } from "expo-linear-gradient";
+
+import { Ionicons } from "@expo/vector-icons";
+
+import { ThemedText } from "@/components/themed-text";
+import {
+  BorderRadius,
+  BottomTabInset,
+  Fonts,
+  FontSizes,
+  LineHeights,
+  Palette,
+  Spacing,
+} from "@/constants/theme";
+import { useAuth } from "@/context/auth";
+import {
+  LANGUAGE_LABELS,
+  SUPPORTED_LANGUAGES,
+  useLanguage,
+} from "@/context/language";
+import { useProfile } from "@/hooks/use-profile";
+import { api } from "@/lib/api";
+
+function ProfileCard() {
+  const { user } = useAuth();
+  const { data: profile } = useProfile();
+
+  const initials =
+    `${user?.firstName?.[0] ?? ""}${user?.lastName?.[0] ?? ""}`.toUpperCase();
+  const fullName = `${user?.firstName ?? ""} ${user?.lastName ?? ""}`.trim();
+
+  const location = [profile?.location?.city, profile?.location?.country]
+    .filter(Boolean)
+    .join(", ");
+
+  return (
+    <LinearGradient
+      colors={[Palette.primaryShade1, Palette.background]}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 0, y: 1 }}
+      style={styles.profileCard}
+    >
+      <Image
+        source={require("@/assets/images/cut-moon.png")}
+        style={styles.moonDecor}
+        contentFit="contain"
+      />
+      <View style={styles.avatarRing}>
+        {user?.avatar ? (
+          <Image
+            source={{ uri: user.avatar }}
+            style={styles.avatarImage}
+            contentFit="cover"
+          />
+        ) : (
+          <LinearGradient
+            colors={[Palette.primaryShade4, Palette.primary]}
+            style={styles.avatarGradient}
+          >
+            <ThemedText style={styles.avatarInitials}>{initials}</ThemedText>
+          </LinearGradient>
+        )}
+      </View>
+      <ThemedText style={styles.profileName}>{fullName}</ThemedText>
+      {location ? (
+        <View style={styles.locationRow}>
+          <Ionicons
+            name="location-outline"
+            size={12}
+            color={Palette.primaryShade4}
+          />
+          <ThemedText style={styles.locationText}>{location}</ThemedText>
+        </View>
+      ) : null}
+    </LinearGradient>
+  );
+}
+
+function SectionHeader({ label }: { label: string }) {
+  return <ThemedText style={styles.sectionHeader}>{label}</ThemedText>;
+}
+
+function SettingsRow({
+  icon,
+  label,
+  onPress,
+  destructive,
+  value,
+  selected,
+}: {
+  icon: string;
+  label: string;
+  onPress?: () => void;
+  destructive?: boolean;
+  value?: string;
+  selected?: boolean;
+}) {
+  return (
+    <Pressable
+      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+      onPress={onPress}
+    >
+      <View style={[styles.rowIcon, destructive && styles.rowIconDestructive]}>
+        <Ionicons
+          name={icon as never}
+          size={18}
+          color={destructive ? "#EF4444" : Palette.primaryShade4}
+        />
+      </View>
+      <ThemedText
+        style={[styles.rowLabel, destructive && styles.rowLabelDestructive]}
+      >
+        {label}
+      </ThemedText>
+      {value ? (
+        <ThemedText style={styles.rowValue}>{value}</ThemedText>
+      ) : selected !== undefined ? (
+        <View
+          style={[styles.radioCircle, selected && styles.radioCircleSelected]}
+        >
+          {selected && <View style={styles.radioDot} />}
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
+
+export default function SettingsScreen() {
+  const { t } = useTranslation();
+  const { signOut, accessToken, user } = useAuth();
+  const { language, setLanguage } = useLanguage();
+
+  function handleSignOut() {
+    Alert.alert(
+      t("settings.signOutConfirmTitle"),
+      t("settings.signOutConfirmMessage"),
+      [
+        { text: t("common.cancel"), style: "cancel" },
+        {
+          text: t("auth.signOut"),
+          style: "destructive",
+          onPress: () => signOut().catch(() => {}),
+        },
+      ],
+    );
+  }
+
+  return (
+    <SafeAreaView style={styles.root} edges={["top"]}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={{ paddingBottom: BottomTabInset + Spacing.xl }}
+        showsVerticalScrollIndicator={false}
+      >
+        <ProfileCard />
+
+        <View style={styles.sections}>
+          <View style={styles.section}>
+            <SectionHeader label={t("settings.language")} />
+            <View style={styles.card}>
+              {SUPPORTED_LANGUAGES.map((lang, index) => (
+                <View key={lang}>
+                  <SettingsRow
+                    icon="language-outline"
+                    label={LANGUAGE_LABELS[lang]}
+                    selected={language === lang}
+                    onPress={() => {
+                      if (accessToken && user) {
+                        api
+                          .patch("/users/profile", {
+                            first_name: user.firstName,
+                            last_name: user.lastName,
+                            language: lang,
+                          })
+                          .catch(() => {});
+                      }
+                      setLanguage(lang).catch(() => {});
+                    }}
+                  />
+                  {index < SUPPORTED_LANGUAGES.length - 1 && (
+                    <View style={styles.divider} />
+                  )}
+                </View>
+              ))}
+            </View>
+          </View>
+
+          <View style={styles.section}>
+            <SectionHeader label={t("settings.account")} />
+            <View style={styles.card}>
+              <SettingsRow
+                icon="log-out-outline"
+                label={t("auth.signOut")}
+                destructive
+                onPress={handleSignOut}
+              />
+            </View>
+          </View>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: Palette.background,
+  },
+  scroll: {
+    flex: 1,
+  },
+
+  // Profile card
+  profileCard: {
+    alignItems: "center",
+    paddingTop: Spacing.xl,
+    paddingBottom: Spacing.lg,
+    paddingHorizontal: Spacing.lg,
+    gap: Spacing.sm,
+    overflow: "hidden",
+  },
+  moonDecor: {
+    position: "absolute",
+    top: -20,
+    right: -20,
+    width: 140,
+    height: 140,
+    opacity: 0.08,
+  },
+  avatarRing: {
+    width: 88,
+    height: 88,
+    borderRadius: BorderRadius.full,
+    borderWidth: 2,
+    borderColor: Palette.primary,
+    padding: 3,
+    overflow: "hidden",
+  },
+  avatarImage: {
+    width: "100%",
+    height: "100%",
+    borderRadius: BorderRadius.full,
+  },
+  avatarGradient: {
+    width: "100%",
+    height: "100%",
+    borderRadius: BorderRadius.full,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  avatarInitials: {
+    fontFamily: Fonts.bold,
+    fontSize: FontSizes.xl,
+    color: Palette.white,
+  },
+  profileName: {
+    fontFamily: Fonts.bold,
+    fontSize: FontSizes.lg,
+    color: Palette.white,
+    textAlign: "center",
+  },
+  locationRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  locationText: {
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.xs,
+    color: Palette.primaryShade4,
+    lineHeight: LineHeights.xs,
+  },
+
+  // Sections
+  sections: {
+    padding: Spacing.lg,
+    gap: Spacing.lg,
+  },
+  section: {
+    gap: Spacing.sm,
+  },
+  sectionHeader: {
+    fontFamily: Fonts.semiBold,
+    fontSize: FontSizes.xs,
+    color: Palette.base500,
+    textTransform: "uppercase",
+    letterSpacing: 0.8,
+    paddingHorizontal: Spacing.xs,
+  },
+
+  // Card
+  card: {
+    backgroundColor: Palette.primaryShade1,
+    borderRadius: BorderRadius.lg,
+    overflow: "hidden",
+  },
+
+  // Row
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.md,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 14,
+  },
+  rowPressed: {
+    backgroundColor: Palette.secondaryTint,
+  },
+  rowIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: BorderRadius.md,
+    backgroundColor: Palette.secondaryTint,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  rowIconDestructive: {
+    backgroundColor: "rgba(239,68,68,0.12)",
+  },
+  rowLabel: {
+    flex: 1,
+    fontFamily: Fonts.medium,
+    fontSize: FontSizes.md,
+    color: Palette.white,
+  },
+  rowLabelDestructive: {
+    color: "#EF4444",
+  },
+  rowValue: {
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.sm,
+    color: Palette.base400,
+  },
+
+  // Radio
+  radioCircle: {
+    width: 20,
+    height: 20,
+    borderRadius: BorderRadius.full,
+    borderWidth: 1.5,
+    borderColor: Palette.base500,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  radioCircleSelected: {
+    borderColor: Palette.accent,
+    backgroundColor: Palette.accent,
+  },
+  radioDot: {
+    width: 7,
+    height: 7,
+    borderRadius: BorderRadius.full,
+    backgroundColor: Palette.background,
+  },
+
+  // Divider
+  divider: {
+    height: 1,
+    backgroundColor: Palette.background,
+    marginLeft: Spacing.md + 32 + Spacing.md,
+  },
+});

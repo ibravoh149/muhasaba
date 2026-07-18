@@ -1,19 +1,7 @@
-import { Pressable } from 'react-native';
+import { Stack } from 'expo-router';
 
-import { Stack, useRouter } from 'expo-router';
-
-import { Ionicons } from '@expo/vector-icons';
-
-import { Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
-
-function HeaderBack() {
-  const router = useRouter();
-  return (
-    <Pressable onPress={() => router.back()} hitSlop={8} style={{ marginRight: Spacing.sm }}>
-      <Ionicons name="chevron-back" size={24} color={Palette.white} />
-    </Pressable>
-  );
-}
+import { BackButton } from '@/components/back-button';
+import { Fonts, FontSizes, Palette } from '@/constants/theme';
 
 export default function ScreensLayout() {
   return (
@@ -24,7 +12,7 @@ export default function ScreensLayout() {
         headerShadowVisible: false,
         headerTitleStyle: { fontFamily: Fonts.semiBold, fontSize: FontSizes.md },
         contentStyle: { backgroundColor: Palette.background },
-        headerLeft: HeaderBack,
+        headerLeft: BackButton,
       }}
     />
   );
