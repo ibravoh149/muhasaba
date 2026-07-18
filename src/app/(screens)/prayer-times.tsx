@@ -20,16 +20,9 @@ const GREGORIAN_MONTHS = [
   'July', 'August', 'September', 'October', 'November', 'December',
 ];
 
-function CountdownBadge({ targetMs }: Readonly<{ targetMs: number }>) {
+function CountdownBadge({ targetMs, nowMs }: Readonly<{ targetMs: number; nowMs: number }>) {
   const { t } = useTranslation();
-  const [, setTick] = useState(0);
-
-  useEffect(() => {
-    const id = setInterval(() => setTick(n => n + 1), 30_000);
-    return () => clearInterval(id);
-  }, []);
-
-  const result = formatCountdown(targetMs);
+  const result = formatCountdown(targetMs, nowMs);
 
   let label: string;
   if (result === 'passed') {
@@ -60,14 +53,14 @@ export default function PrayerTimesScreen() {
   const router = useRouter();
   const { prayers, currentIndex, nextIndex, isLoading, hasLocation } = usePrayerTimes();
   const { isEnabled, togglePrayer } = useAdhanSettings();
-  const [, setTick] = useState(0);
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   useEffect(() => {
-    const id = setInterval(() => setTick(n => n + 1), 60_000);
+    const id = setInterval(() => setNowMs(Date.now()), 30_000);
     return () => clearInterval(id);
   }, []);
 
-  const now = new Date();
+  const now = new Date(nowMs);
   const hijri = toHijri(now);
 
   const gregorianDay = now.getDate();
@@ -103,7 +96,6 @@ export default function PrayerTimesScreen() {
       );
     }
 
-    const nowMs = now.getTime();
     const progress = currentPrayer && nextPrayer
       ? Math.min(1, (nowMs - currentPrayer.timeMs) / (nextPrayer.timeMs - currentPrayer.timeMs))
       : null;
@@ -121,7 +113,7 @@ export default function PrayerTimesScreen() {
               <ThemedText style={styles.nextPrayerTime}>{currentPrayer?.displayTime ?? ''}</ThemedText>
             </View>
             <View style={styles.nextPrayerCenter}>
-              {nextPrayer && <CountdownBadge targetMs={nextPrayer.timeMs} />}
+              {nextPrayer && <CountdownBadge targetMs={nextPrayer.timeMs} nowMs={nowMs} />}
             </View>
             <View style={[styles.nextPrayerSide, styles.nextPrayerSideRight]}>
               <ThemedText style={styles.nextPrayerName}>
@@ -150,7 +142,7 @@ export default function PrayerTimesScreen() {
                   </ThemedText>
                   <ThemedText style={styles.prayerTime}>{prayer.displayTime}</ThemedText>
                 </View>
-                <CountdownBadge targetMs={prayer.timeMs} />
+                <CountdownBadge targetMs={prayer.timeMs} nowMs={nowMs} />
                 <Pressable onPress={() => togglePrayer(prayer.key)} hitSlop={8}>
                   <Ionicons
                     name={isEnabled(prayer.key) ? 'volume-high' : 'volume-mute-outline'}
