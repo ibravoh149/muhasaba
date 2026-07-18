@@ -1,7 +1,6 @@
 import { useState } from "react";
 import {
   ActivityIndicator,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -15,10 +14,11 @@ import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 
 import { GoalCard } from "@/components/goal-card";
-import { ThemedButton } from "@/components/themed-button";
+import { AddGoalSheet } from "@/components/goals/add-goal-sheet";
+import { ManageGoalSheet } from "@/components/goals/manage-goal-sheet";
+import { RemoveGoalDialog } from "@/components/goals/remove-goal-dialog";
 import { ThemedText } from "@/components/themed-text";
 import {
-  BorderRadius,
   BottomTabInset,
   Fonts,
   FontSizes,
@@ -33,8 +33,6 @@ import {
 } from "@/hooks/use-deed-configs";
 import { toHijri } from "@/lib/hijri";
 import type { UserDeedConfig } from "@/types/deed";
-
-const ERROR_COLOR = "#E05252";
 
 const hijri = toHijri(new Date());
 
@@ -159,139 +157,30 @@ export default function GoalsScreen() {
         </ScrollView>
       )}
 
-      <Modal
+      <ManageGoalSheet
         visible={!!managing && !confirming}
-        transparent
-        animationType="slide"
-        onRequestClose={closeAll}
-      >
-        <Pressable style={styles.backdrop} onPress={closeAll} />
-        <View style={styles.sheet}>
-          <View style={styles.sheetHeader}>
-            <ThemedText style={styles.sheetTitle}>{t("goals.manageGoal")}</ThemedText>
-            <Pressable onPress={closeAll} hitSlop={8}>
-              <Ionicons name="close" size={20} color={Palette.white} />
-            </Pressable>
-          </View>
+        onClose={closeAll}
+        onEdit={handleEdit}
+        onRequestRemove={() => setConfirming(true)}
+      />
 
-          <Pressable style={styles.sheetOption} onPress={handleEdit}>
-            <ThemedText style={styles.sheetOptionText}>{t("goals.editGoal")}</ThemedText>
-          </Pressable>
-
-          <View style={styles.sheetDivider} />
-
-          <Pressable style={styles.sheetOption} onPress={() => setConfirming(true)}>
-            <ThemedText style={[styles.sheetOptionText, styles.sheetOptionDanger]}>
-              {t("goals.removeGoal")}
-            </ThemedText>
-          </Pressable>
-        </View>
-      </Modal>
-
-      <Modal
+      <RemoveGoalDialog
         visible={confirming}
-        transparent
-        animationType="fade"
-        onRequestClose={closeAll}
-      >
-        <Pressable style={styles.backdrop} onPress={closeAll} />
-        <View style={styles.dialog}>
-          <Pressable style={styles.dialogClose} onPress={closeAll} hitSlop={8}>
-            <Ionicons name="close" size={20} color={Palette.white} />
-          </Pressable>
-          <ThemedText style={styles.dialogTitle}>{t("goals.removeGoalTitle")}</ThemedText>
-          <ThemedText style={styles.dialogMessage}>
-            {t("goals.removeGoalMessage")}
-          </ThemedText>
-          <Pressable style={styles.keepBtn} onPress={closeAll}>
-            <ThemedText style={styles.keepBtnText}>{t("goals.keepGoal")}</ThemedText>
-          </Pressable>
-          <Pressable
-            style={styles.removeBtn}
-            onPress={handleRemove}
-            disabled={removeMutation.isPending}
-          >
-            {removeMutation.isPending ? (
-              <ActivityIndicator size="small" color={ERROR_COLOR} />
-            ) : (
-              <ThemedText style={styles.removeBtnText}>{t("goals.removeGoal")}</ThemedText>
-            )}
-          </Pressable>
-        </View>
-      </Modal>
+        onClose={closeAll}
+        onRemove={handleRemove}
+        isPending={removeMutation.isPending}
+      />
 
-      <Modal
+      <AddGoalSheet
         visible={addingGoal}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setAddingGoal(false)}
-      >
-        <Pressable style={styles.backdrop} onPress={() => setAddingGoal(false)} />
-        <View style={styles.addSheet}>
-          <View style={styles.sheetHeader}>
-            <ThemedText style={styles.sheetTitle}>{t("goals.addGoal")}</ThemedText>
-            <Pressable onPress={() => setAddingGoal(false)} hitSlop={8}>
-              <Ionicons name="close" size={20} color={Palette.white} />
-            </Pressable>
-          </View>
-
-          <ThemedText style={styles.addSubtitle}>{t("goals.addGoalSubtitle")}</ThemedText>
-
-          <ScrollView
-            style={styles.addScroll}
-            contentContainerStyle={styles.addScrollContent}
-            showsVerticalScrollIndicator={false}
-          >
-            {allCategories.map((cat) => {
-              const isActive = activeIds.has(cat.id);
-              const isSelected = selectedIds.has(cat.id);
-              return (
-                <Pressable
-                  key={cat.id}
-                  style={[
-                    styles.categoryRow,
-                    isSelected && styles.categoryRowSelected,
-                    isActive && styles.categoryRowActive,
-                  ]}
-                  onPress={() => !isActive && toggleCategory(cat.id)}
-                  disabled={isActive}
-                >
-                  <ThemedText
-                    style={[
-                      styles.categoryName,
-                      isActive && styles.categoryNameMuted,
-                    ]}
-                  >
-                    {t(`goals.${cat.key}`, { defaultValue: cat.name })}
-                  </ThemedText>
-                  {isActive ? (
-                    <View style={styles.addedBadge}>
-                      <ThemedText style={styles.addedBadgeText}>
-                        {t("goals.alreadyAdded")}
-                      </ThemedText>
-                    </View>
-                  ) : (
-                    <View style={[styles.checkCircle, isSelected && styles.checkCircleSelected]}>
-                      {isSelected && (
-                        <Ionicons name="checkmark" size={14} color={Palette.background} />
-                      )}
-                    </View>
-                  )}
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-
-          <View style={styles.addFooter}>
-            <ThemedButton
-              label={t("goals.confirmAdd")}
-              onPress={handleAddGoals}
-              disabled={selectedIds.size === 0 || addMutation.isPending}
-              loading={addMutation.isPending}
-            />
-          </View>
-        </View>
-      </Modal>
+        onClose={() => setAddingGoal(false)}
+        allCategories={allCategories}
+        activeIds={activeIds}
+        selectedIds={selectedIds}
+        onToggle={toggleCategory}
+        onConfirm={handleAddGoals}
+        isPending={addMutation.isPending}
+      />
     </SafeAreaView>
   );
 }
@@ -355,185 +244,5 @@ const styles = StyleSheet.create({
   },
   loader: {
     marginTop: Spacing.xl,
-  },
-  backdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(0,0,0,0.5)",
-  },
-  sheet: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: Palette.primaryShade1,
-    borderTopLeftRadius: BorderRadius.xl,
-    borderTopRightRadius: BorderRadius.xl,
-    paddingBottom: BottomTabInset + Spacing.md,
-  },
-  sheetHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: Palette.secondaryTint,
-  },
-  sheetTitle: {
-    fontFamily: Fonts.semiBold,
-    fontSize: FontSizes.md,
-    color: Palette.white,
-  },
-  sheetOption: {
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md,
-  },
-  sheetDivider: {
-    height: 1,
-    backgroundColor: Palette.secondaryTint,
-    marginHorizontal: Spacing.lg,
-  },
-  sheetOptionText: {
-    fontFamily: Fonts.regular,
-    fontSize: FontSizes.md,
-    color: Palette.white,
-  },
-  sheetOptionDanger: {
-    color: ERROR_COLOR,
-  },
-  dialog: {
-    position: "absolute",
-    bottom: BottomTabInset + Spacing.lg,
-    left: Spacing.lg,
-    right: Spacing.lg,
-    backgroundColor: Palette.primaryShade1,
-    borderRadius: BorderRadius.xl,
-    padding: Spacing.lg,
-    gap: Spacing.md,
-    alignItems: "center",
-  },
-  dialogClose: {
-    position: "absolute",
-    top: Spacing.md,
-    right: Spacing.md,
-  },
-  dialogTitle: {
-    fontFamily: Fonts.bold,
-    fontSize: FontSizes.lg,
-    color: Palette.white,
-    textAlign: "center",
-    marginTop: Spacing.sm,
-  },
-  dialogMessage: {
-    fontFamily: Fonts.regular,
-    fontSize: FontSizes.sm,
-    color: Palette.base400,
-    textAlign: "center",
-  },
-  keepBtn: {
-    width: "100%",
-    backgroundColor: Palette.primary,
-    borderRadius: BorderRadius.full,
-    paddingVertical: Spacing.md,
-    alignItems: "center",
-  },
-  keepBtnText: {
-    fontFamily: Fonts.semiBold,
-    fontSize: FontSizes.md,
-    color: Palette.white,
-  },
-  removeBtn: {
-    width: "100%",
-    backgroundColor: Palette.secondaryTint,
-    borderRadius: BorderRadius.full,
-    paddingVertical: Spacing.md,
-    alignItems: "center",
-  },
-  removeBtnText: {
-    fontFamily: Fonts.semiBold,
-    fontSize: FontSizes.md,
-    color: ERROR_COLOR,
-  },
-  addSheet: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    maxHeight: "80%",
-    backgroundColor: Palette.primaryShade1,
-    borderTopLeftRadius: BorderRadius.xl,
-    borderTopRightRadius: BorderRadius.xl,
-  },
-  addSubtitle: {
-    fontFamily: Fonts.regular,
-    fontSize: FontSizes.sm,
-    color: Palette.base400,
-    paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.sm,
-    paddingBottom: Spacing.xs,
-  },
-  addScroll: {
-    flex: 1,
-  },
-  addScrollContent: {
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.sm,
-    gap: Spacing.sm,
-  },
-  categoryRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.md,
-    borderWidth: 1,
-    borderColor: Palette.base700,
-    borderRadius: BorderRadius.lg,
-  },
-  categoryRowSelected: {
-    borderColor: Palette.primary,
-    backgroundColor: Palette.secondaryTint,
-  },
-  categoryRowActive: {
-    opacity: 0.45,
-  },
-  categoryName: {
-    fontFamily: Fonts.medium,
-    fontSize: FontSizes.sm,
-    color: Palette.white,
-    flex: 1,
-  },
-  categoryNameMuted: {
-    color: Palette.base400,
-  },
-  addedBadge: {
-    backgroundColor: Palette.secondaryTint,
-    borderRadius: BorderRadius.full,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 2,
-  },
-  addedBadgeText: {
-    fontFamily: Fonts.regular,
-    fontSize: FontSizes.xs,
-    color: Palette.base400,
-  },
-  checkCircle: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 1.5,
-    borderColor: Palette.base500,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  checkCircleSelected: {
-    borderColor: Palette.primary,
-    backgroundColor: Palette.primary,
-  },
-  addFooter: {
-    padding: Spacing.lg,
-    paddingBottom: BottomTabInset + Spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: Palette.secondaryTint,
   },
 });

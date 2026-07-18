@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next";
 
 import { Ionicons } from "@expo/vector-icons";
 
+import { CATEGORY_IMAGES } from "@/components/goal-config/category-images";
 import { ThemedButton } from "@/components/themed-button";
 import { ThemedText } from "@/components/themed-text";
 import {
@@ -23,22 +24,6 @@ import {
 import type { UserDeedConfig } from "@/types/deed";
 
 const CARD_WIDTH = 272;
-
-const CATEGORY_IMAGES: Record<string, number> = {
-  salat: require("@/assets/images/goals/salat.png"),
-  fard: require("@/assets/images/goals/salat.png"),
-  nawafil: require("@/assets/images/goals/salat.png"),
-  tahajjud: require("@/assets/images/goals/salat.png"),
-  jumaat: require("@/assets/images/goals/salat.png"),
-  quran: require("@/assets/images/goals/quran.png"),
-  kinship: require("@/assets/images/goals/kinship.png"),
-  fasting: require("@/assets/images/goals/fasting.png"),
-  adhkar: require("@/assets/images/goals/adhkar.png"),
-  almsGiving: require("@/assets/images/goals/almsGiving.png"),
-  islamicLearning: require("@/assets/images/goals/islamicLearning.png"),
-  kindness: require("@/assets/images/goals/kindness.png"),
-  visitation: require("@/assets/images/goals/visitation.png"),
-};
 
 export function GoalCard({
   config,
