@@ -13,7 +13,7 @@ export type DeedProgress = {
 };
 
 export type UserDeedConfig = {
-  _id: string;
+  id: string;
   user_id: string;
   category_id: DeedCategory;
   deed_sub_category_id: string | null;

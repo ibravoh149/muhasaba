@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   ActivityIndicator,
+  Image,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
@@ -8,16 +9,15 @@ import {
 } from "react-native";
 import { useTranslation } from "react-i18next";
 
-import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 
 import { AuthBackground } from "@/components/auth-background";
+import { CATEGORY_IMAGES } from "@/components/goal-config/category-images";
 import { SelectOption } from "@/components/select-option";
 import { SetupProgress } from "@/components/setup-progress";
 import { ThemedButton } from "@/components/themed-button";
 import { ThemedText } from "@/components/themed-text";
 import {
-  BorderRadius,
   Fonts,
   FontSizes,
   LineHeights,
@@ -27,22 +27,6 @@ import {
 import { useDeedCategories } from "@/hooks/use-deed-categories";
 import { useAddDeedCategories } from "@/hooks/use-deed-configs";
 import type { DeedCategory } from "@/types/deed";
-
-const CATEGORY_IMAGES: Record<string, ReturnType<typeof require>> = {
-  salat: require("../../../assets/images/goals/salat.png"),
-  fard: require("../../../assets/images/goals/salat.png"),
-  nawafil: require("../../../assets/images/goals/salat.png"),
-  tahajjud: require("../../../assets/images/goals/salat.png"),
-  jumaat: require("../../../assets/images/goals/salat.png"),
-  kinship: require("../../../assets/images/goals/kinship.png"),
-  almsGiving: require("../../../assets/images/goals/almsGiving.png"),
-  quran: require("../../../assets/images/goals/quran.png"),
-  visitation: require("../../../assets/images/goals/visitation.png"),
-  islamicLearning: require("../../../assets/images/goals/islamicLearning.png"),
-  kindness: require("../../../assets/images/goals/kindness.png"),
-  fasting: require("../../../assets/images/goals/fasting.png"),
-  adhkar: require("../../../assets/images/goals/adhkar.png"),
-};
 
 function CategoryRow({
   category,
@@ -54,7 +38,7 @@ function CategoryRow({
   onToggle: () => void;
 }>) {
   const { t } = useTranslation();
-  const source = CATEGORY_IMAGES[category.key];
+  const goalImage = CATEGORY_IMAGES[category.key];
   return (
     <SelectOption
       label={t(`goals.${category.key}`)}
@@ -62,9 +46,7 @@ function CategoryRow({
       selected={isSelected}
       multiSelect
       onPress={onToggle}
-      icon={
-        source ? <Image source={source} style={styles.categoryImage} /> : null
-      }
+      icon={goalImage ? <Image source={goalImage} style={styles.categoryIcon} /> : null}
     />
   );
 }
@@ -193,11 +175,6 @@ const styles = StyleSheet.create({
   listContent: {
     gap: Spacing.sm,
   },
-  categoryImage: {
-    width: 100,
-    height: 90,
-    borderRadius: BorderRadius.md,
-  },
   centered: {
     flex: 1,
     justifyContent: "center",
@@ -211,5 +188,9 @@ const styles = StyleSheet.create({
   retryText: {
     color: Palette.accent,
     fontSize: FontSizes.md,
+  },
+  categoryIcon: {
+    width: 72,
+    height: 72,
   },
 });
