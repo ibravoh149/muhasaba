@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Image } from 'expo-image';
 import { Stack, useRouter } from 'expo-router';
@@ -11,7 +12,12 @@ import { ProgressBar } from '@/components/progress-bar';
 import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, LineHeights, Palette, Spacing } from '@/constants/theme';
 import { useAdhanSettings } from '@/hooks/use-adhan-settings';
-import { formatCountdown, type PrayerKey,usePrayerTimes } from '@/hooks/use-prayer-times';
+import {
+  CALCULATION_METHODS,
+  type CalculationMethodKey,
+  useCalculationMethod,
+} from '@/hooks/use-calculation-method';
+import { formatCountdown, type PrayerKey, usePrayerTimes } from '@/hooks/use-prayer-times';
 import { toHijri } from '@/lib/hijri';
 
 const GREGORIAN_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -48,12 +54,56 @@ function CountdownBadge({ targetMs, nowMs }: Readonly<{ targetMs: number; nowMs:
   );
 }
 
+function MethodPickerSheet({
+  visible,
+  current,
+  onSelect,
+  onClose,
+}: Readonly<{
+  visible: boolean;
+  current: CalculationMethodKey;
+  onSelect: (key: CalculationMethodKey) => void;
+  onClose: () => void;
+}>) {
+  const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
+
+  return (
+    <Modal visible={visible} transparent animationType="slide" statusBarTranslucent onRequestClose={onClose}>
+      <Pressable style={styles.sheetOverlay} onPress={onClose} />
+      <View style={[styles.sheet, { paddingBottom: insets.bottom + Spacing.md }]}>
+        <View style={styles.sheetHandle} />
+        <ThemedText style={styles.sheetTitle}>{t('prayerTimes.calculationMethod')}</ThemedText>
+        <ScrollView showsVerticalScrollIndicator={false}>
+          {(Object.entries(CALCULATION_METHODS) as [CalculationMethodKey, string][]).map(([key, name]) => {
+            const isActive = key === current;
+            return (
+              <Pressable
+                key={key}
+                style={[styles.sheetRow, isActive && styles.sheetRowActive]}
+                onPress={() => { onSelect(key); onClose(); }}
+              >
+                <ThemedText style={[styles.sheetRowLabel, isActive && styles.sheetRowLabelActive]}>
+                  {name}
+                </ThemedText>
+                {isActive && <Ionicons name="checkmark" size={18} color={Palette.primary} />}
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </View>
+    </Modal>
+  );
+}
+
 export default function PrayerTimesScreen() {
   const { t } = useTranslation();
   const router = useRouter();
-  const { prayers, currentIndex, nextIndex, isLoading, hasLocation } = usePrayerTimes();
+  const { methodKey, setMethodKey } = useCalculationMethod();
+  const { prayers, currentIndex, nextIndex, isLoading, hasLocation } = usePrayerTimes(methodKey);
   const { isEnabled, togglePrayer } = useAdhanSettings();
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [methodPickerVisible, setMethodPickerVisible] = useState(false);
 
   useEffect(() => {
     const id = setInterval(() => setNowMs(Date.now()), 30_000);
@@ -159,12 +209,22 @@ export default function PrayerTimesScreen() {
   }
 
   return (
+    <View style={styles.flex}>
     <ScrollView
       style={styles.screen}
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
-      <Stack.Screen options={{ title: t('prayerTimes.title') }} />
+      <Stack.Screen
+        options={{
+          title: t('prayerTimes.title'),
+          headerRight: () => (
+            <Pressable onPress={() => setMethodPickerVisible(true)} hitSlop={8}>
+              <Ionicons name="options-outline" size={22} color={Palette.white} />
+            </Pressable>
+          ),
+        }}
+      />
 
       <Image
         source={require('@/assets/images/goals/salat.png')}
@@ -205,6 +265,14 @@ export default function PrayerTimesScreen() {
 
       {renderPrayerContent()}
     </ScrollView>
+
+    <MethodPickerSheet
+      visible={methodPickerVisible}
+      current={methodKey}
+      onSelect={setMethodKey}
+      onClose={() => setMethodPickerVisible(false)}
+    />
+    </View>
   );
 }
 
@@ -381,5 +449,55 @@ const styles = StyleSheet.create({
   },
   badgeTextPassed: {
     color: Palette.base500,
+  },
+
+  flex: { flex: 1, backgroundColor: Palette.background },
+
+  sheetOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+  },
+  sheet: {
+    backgroundColor: Palette.primaryShade1,
+    borderTopLeftRadius: BorderRadius.xl,
+    borderTopRightRadius: BorderRadius.xl,
+    padding: Spacing.lg,
+    maxHeight: '70%',
+    gap: Spacing.sm,
+  },
+  sheetHandle: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: Palette.base600,
+    alignSelf: 'center',
+    marginBottom: Spacing.sm,
+  },
+  sheetTitle: {
+    fontFamily: Fonts.semiBold,
+    fontSize: FontSizes.md,
+    color: Palette.white,
+    marginBottom: Spacing.xs,
+  },
+  sheetRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.sm,
+    borderRadius: BorderRadius.md,
+  },
+  sheetRowActive: {
+    backgroundColor: Palette.background,
+  },
+  sheetRowLabel: {
+    flex: 1,
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.sm,
+    color: Palette.base400,
+  },
+  sheetRowLabelActive: {
+    fontFamily: Fonts.semiBold,
+    color: Palette.white,
   },
 });
