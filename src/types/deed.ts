@@ -8,6 +8,7 @@ export type DeedCategory = {
 
 export type DeedProgress = {
   completed: number;
+  exempt: number;
   expected: number;
   percentage: number;
 };
@@ -20,4 +21,35 @@ export type UserDeedConfig = {
   isConfigured: boolean;
   config: Record<string, unknown>;
   progress?: DeedProgress;
+};
+
+export type DeedStatus = 'completed' | 'exempt';
+
+export type LogDeedPayload = {
+  category_id: string;
+  user_deed_config_id: string;
+  date: string; // YYYY-MM-DD
+  status?: DeedStatus; // defaults to 'completed' on server
+  value?: Record<string, unknown>; // not required for exempt; shape varies by category key
+};
+
+export type HeatmapEntry = {
+  date: string; // YYYY-MM-DD
+  score: number | null; // null = no categories expected that day
+};
+
+export type DailySummaryCategory = {
+  category: { id: string; name: string; key: string };
+  was_expected: boolean;
+  status: DeedStatus | null;
+  score: number | null;
+  value: Record<string, unknown> | null;
+  target_snapshot: Record<string, unknown> | null;
+  logged_at: string | null;
+};
+
+export type DailySummary = {
+  date: string;
+  combined_score: number | null;
+  categories: DailySummaryCategory[];
 };
