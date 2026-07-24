@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Image } from 'expo-image';
 import { Stack, useRouter } from 'expo-router';
 
 import { Ionicons } from '@expo/vector-icons';
 
+import { BottomSheet } from '@/components/bottom-sheet';
 import { ProgressBar } from '@/components/progress-bar';
 import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, LineHeights, Palette, Spacing } from '@/constants/theme';
@@ -66,13 +66,10 @@ function MethodPickerSheet({
   onClose: () => void;
 }>) {
   const { t } = useTranslation();
-  const insets = useSafeAreaInsets();
 
   return (
-    <Modal visible={visible} transparent animationType="slide" statusBarTranslucent onRequestClose={onClose}>
-      <Pressable style={styles.sheetOverlay} onPress={onClose} />
-      <View style={[styles.sheet, { paddingBottom: insets.bottom + Spacing.md }]}>
-        <View style={styles.sheetHandle} />
+    <BottomSheet visible={visible} onClose={onClose} maxHeight="70%">
+      <View style={styles.sheetContent}>
         <ThemedText style={styles.sheetTitle}>{t('prayerTimes.calculationMethod')}</ThemedText>
         <ScrollView showsVerticalScrollIndicator={false}>
           {(Object.entries(CALCULATION_METHODS) as [CalculationMethodKey, string][]).map(([key, name]) => {
@@ -92,7 +89,7 @@ function MethodPickerSheet({
           })}
         </ScrollView>
       </View>
-    </Modal>
+    </BottomSheet>
   );
 }
 
@@ -255,7 +252,7 @@ export default function PrayerTimesScreen() {
 
         <Pressable
           style={styles.viewCalendarLink}
-          onPress={() => router.push('/(screens)/calendar')}
+          onPress={() => router.navigate('/(screens)/calendar')}
           hitSlop={8}
         >
           <ThemedText style={styles.viewCalendarText}>{t('prayerTimes.viewCalendar')}</ThemedText>
@@ -453,25 +450,9 @@ const styles = StyleSheet.create({
 
   flex: { flex: 1, backgroundColor: Palette.background },
 
-  sheetOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-  },
-  sheet: {
-    backgroundColor: Palette.primaryShade1,
-    borderTopLeftRadius: BorderRadius.xl,
-    borderTopRightRadius: BorderRadius.xl,
+  sheetContent: {
     padding: Spacing.lg,
-    maxHeight: '70%',
     gap: Spacing.sm,
-  },
-  sheetHandle: {
-    width: 40,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: Palette.base600,
-    alignSelf: 'center',
-    marginBottom: Spacing.sm,
   },
   sheetTitle: {
     fontFamily: Fonts.semiBold,

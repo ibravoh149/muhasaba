@@ -9,7 +9,8 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/expo.icon",
-      "bundleIdentifier": "com.muhasaba.ibadah"
+      "bundleIdentifier": "com.muhasaba.ibadah",
+      "supportsTablet": false
     },
     "android": {
       "adaptiveIcon": {
