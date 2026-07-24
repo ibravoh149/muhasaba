@@ -1,0 +1,19 @@
+import { Stack } from 'expo-router';
+
+import { BackButton } from '@/components/back-button';
+import { Fonts, FontSizes, Palette } from '@/constants/theme';
+
+export default function QuestionnaireLayout() {
+  return (
+    <Stack
+      screenOptions={{
+        headerStyle: { backgroundColor: Palette.primary },
+        headerTintColor: Palette.white,
+        headerShadowVisible: false,
+        headerTitleStyle: { fontFamily: Fonts.semiBold, fontSize: FontSizes.md },
+        contentStyle: { backgroundColor: Palette.primary },
+        headerLeft: BackButton,
+      }}
+    />
+  );
+}

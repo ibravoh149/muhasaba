@@ -1,7 +1,9 @@
-import { Image, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+
+import { Ionicons } from '@expo/vector-icons';
 
 import { CATEGORY_IMAGES } from '@/components/goal-config/category-images';
 import { PrayerPickerConfig } from '@/components/goal-config/prayer-picker';
@@ -9,6 +11,20 @@ import { TahajjudConfig } from '@/components/goal-config/tahajjud-config';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
 import { useUserDeedConfigs } from '@/hooks/use-deed-configs';
+
+function ReturnToGoalButton() {
+  const router = useRouter();
+  const { returnToGoalId } = useLocalSearchParams<{ returnToGoalId?: string }>();
+  return (
+    <Pressable
+      onPress={() => router.replace(`/(screens)/goal/${returnToGoalId!}`)}
+      hitSlop={8}
+      style={{ marginRight: Spacing.sm }}
+    >
+      <Ionicons name="chevron-back" size={24} color={Palette.white} />
+    </Pressable>
+  );
+}
 
 function GenericConfigPlaceholder({ categoryKey }: Readonly<{ categoryKey: string }>) {
   const { t } = useTranslation();
@@ -25,10 +41,11 @@ function GenericConfigPlaceholder({ categoryKey }: Readonly<{ categoryKey: strin
 }
 
 export default function GoalConfigScreen() {
-  const { categoryId, categoryKey } = useLocalSearchParams<{
+  const { categoryId, categoryKey, returnToGoalId } = useLocalSearchParams<{
     categoryId: string;
     categoryKey: string;
     categoryName: string;
+    returnToGoalId?: string;
   }>();
   const { data: configs } = useUserDeedConfigs();
 
@@ -36,16 +53,28 @@ export default function GoalConfigScreen() {
 
   const existingConfig = configs.find((c) => c.id === categoryId)?.config;
 
+  let content: React.ReactNode;
   switch (categoryKey) {
     case 'fard':
     case 'nawafil':
-      return <PrayerPickerConfig configId={categoryId} categoryKey={categoryKey} existingConfig={existingConfig} />;
+      content = <PrayerPickerConfig configId={categoryId} categoryKey={categoryKey} existingConfig={existingConfig} />;
+      break;
     case 'tahajjud':
     // case 'jumaat':
-      return <TahajjudConfig configId={categoryId} categoryKey={categoryKey} existingConfig={existingConfig} />;
+      content = <TahajjudConfig configId={categoryId} categoryKey={categoryKey} existingConfig={existingConfig} />;
+      break;
     default:
-      return <GenericConfigPlaceholder categoryKey={categoryKey} />;
+      content = <GenericConfigPlaceholder categoryKey={categoryKey} />;
   }
+
+  return (
+    <>
+      {!!returnToGoalId && (
+        <Stack.Screen options={{ headerLeft: ReturnToGoalButton }} />
+      )}
+      {content}
+    </>
+  );
 }
 
 const styles = StyleSheet.create({
