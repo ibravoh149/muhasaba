@@ -22,6 +22,7 @@ import {
   Palette,
   Spacing,
 } from "@/constants/theme";
+import { useAuth } from "@/context/auth";
 import type { UserDeedConfig } from "@/types/deed";
 
 const CARD_WIDTH = 272;
@@ -62,7 +63,11 @@ export function GoalCard({
               {t(`goals.${key}`)}
             </ThemedText>
             {onManage && (
-              <Pressable onPress={onManage} hitSlop={8} style={styles.menuButton}>
+              <Pressable
+                onPress={onManage}
+                hitSlop={8}
+                style={styles.menuButton}
+              >
                 <Ionicons
                   name="ellipsis-vertical"
                   size={18}
@@ -74,13 +79,15 @@ export function GoalCard({
           {config.isConfigured ? (
             <>
               <ThemedText style={styles.progressText}>
-                {t("dashboard.progressThisMonth", { pct: config.progress?.percentage ?? 0 })}
+                {t("dashboard.progressThisMonth", {
+                  pct: config.progress?.percentage ?? 0,
+                })}
               </ThemedText>
               <ProgressBar progress={config.progress?.percentage ?? 0} />
             </>
           ) : (
             <View style={styles.configureRow}>
-              <ThemedText style={styles.goalHint}>
+              <ThemedText style={styles.goalHint} numberOfLines={1}>
                 {t("dashboard.notConfigured")}
               </ThemedText>
               <View style={styles.configureBadge}>
@@ -97,7 +104,7 @@ export function GoalCard({
           )}
         </View>
         {!!config.isConfigured && (
-          <ThemedText style={styles.goalHint}>
+          <ThemedText style={styles.goalHint} numberOfLines={1}>
             {t("dashboard.tapToUpdate")}
           </ThemedText>
         )}
@@ -135,6 +142,8 @@ export function GoalsList({
   onViewAll?: () => void;
 }>) {
   const { t } = useTranslation();
+  const { user } = useAuth();
+  const MAX_VISIBLE_CARDS = 3;
 
   if (isLoading) {
     return <ActivityIndicator style={styles.loader} color={Palette.primary} />;
@@ -147,29 +156,31 @@ export function GoalsList({
   }
 
   const cardPress = (config: UserDeedConfig) => {
-    if (!config.isConfigured) onNavigate(config);
+    onNavigate(config);
   };
 
   return (
     <View>
-      <View style={styles.sectionHeader}>
-        <ThemedText style={styles.sectionTitle}>
-          {t("dashboard.ongoingGoals")}
-        </ThemedText>
-        {onViewAll && (
-          <Pressable style={styles.viewAllRow} onPress={onViewAll}>
-            <View style={styles.viewAllDot} />
-            <ThemedText style={styles.viewAllText}>
-              {t("dashboard.allGoodDeeds")}
-            </ThemedText>
-            <Ionicons
-              name="chevron-forward"
-              size={12}
-              color={Palette.base400}
-            />
-          </Pressable>
-        )}
-      </View>
+      {user?.has_activity && (
+        <View style={styles.sectionHeader}>
+          <ThemedText style={styles.sectionTitle}>
+            {t("dashboard.ongoingGoals")}
+          </ThemedText>
+          {onViewAll && (
+            <Pressable style={styles.viewAllRow} onPress={onViewAll}>
+              <View style={styles.viewAllDot} />
+              <ThemedText style={styles.viewAllText}>
+                {t("dashboard.allGoodDeeds")}
+              </ThemedText>
+              <Ionicons
+                name="chevron-forward"
+                size={12}
+                color={Palette.base400}
+              />
+            </Pressable>
+          )}
+        </View>
+      )}
 
       {horizontal ? (
         <ScrollView
@@ -178,7 +189,7 @@ export function GoalsList({
           style={styles.horizontalScroll}
           contentContainerStyle={styles.horizontalContent}
         >
-          {configs.map((config) => (
+          {configs.slice(0, MAX_VISIBLE_CARDS).map((config) => (
             <GoalCard
               key={config.id}
               config={config}
@@ -189,13 +200,25 @@ export function GoalsList({
         </ScrollView>
       ) : (
         <View style={styles.goalsList}>
-          {configs.map((config) => (
+          {configs.slice(0, MAX_VISIBLE_CARDS).map((config) => (
             <GoalCard
               key={config.id}
               config={config}
               onPress={() => cardPress(config)}
             />
           ))}
+          {configs.length > MAX_VISIBLE_CARDS && (
+            <Pressable style={[styles.viewAllRow, { alignSelf: "center" }]} onPress={onViewAll}>
+              <ThemedText style={styles.viewAllText}>
+                {t("dashboard.allGoodDeeds")}
+              </ThemedText>
+              <Ionicons
+                name="chevron-forward"
+                size={12}
+                color={Palette.base400}
+              />
+            </Pressable>
+          )}
         </View>
       )}
     </View>

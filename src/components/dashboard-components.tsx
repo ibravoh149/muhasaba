@@ -16,12 +16,13 @@ import {
   Spacing,
 } from "@/constants/theme";
 import { useAuth } from "@/context/auth";
+import { useCalendarPreference } from "@/hooks/use-calendar-preference";
 import {
   formatCountdown,
   type PrayerKey,
   usePrayerTimes,
 } from "@/hooks/use-prayer-times";
-import { toHijri } from "@/lib/hijri";
+import { GREGORIAN_MONTHS, toHijri } from "@/lib/hijri";
 
 import { ThemedText } from "./themed-text";
 
@@ -49,7 +50,9 @@ export function NextPrayerCard() {
   }, []);
 
   const nextPrayer = nextIndex === null ? null : prayers[nextIndex];
-  const hijri = toHijri(new Date());
+  const calendarType = useCalendarPreference();
+  const now = new Date();
+  const hijri = toHijri(now);
 
   function prayerNameLabel(): string {
     if (isLoading || nextPrayer === null) return "—";
@@ -94,7 +97,9 @@ export function NextPrayerCard() {
 
       <View style={styles.prayerRight}>
         <ThemedText style={styles.islamicDate}>
-          {hijri.day} {hijri.dayName}
+          {calendarType === 'hijri'
+            ? `${hijri.day} ${hijri.dayName}`
+            : `${now.getDate()} ${GREGORIAN_MONTHS[now.getMonth()].slice(0, 3)}`}
         </ThemedText>
         <Ionicons
           name="chevron-forward"

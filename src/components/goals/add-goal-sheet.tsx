@@ -1,11 +1,12 @@
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { Ionicons } from '@expo/vector-icons';
 
+import { BottomSheet } from '@/components/bottom-sheet';
 import { ThemedButton } from '@/components/themed-button';
 import { ThemedText } from '@/components/themed-text';
-import { BorderRadius, BottomTabInset, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
+import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
 import type { DeedCategory } from '@/types/deed';
 
 function CategoryRow({
@@ -69,76 +70,38 @@ export function AddGoalSheet({
   const { t } = useTranslation();
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose} />
-      <View style={styles.addSheet}>
-        <View style={styles.sheetHeader}>
-          <ThemedText style={styles.sheetTitle}>{t('goals.addGoal')}</ThemedText>
-          <Pressable onPress={onClose} hitSlop={8}>
-            <Ionicons name="close" size={20} color={Palette.white} />
-          </Pressable>
-        </View>
+    <BottomSheet visible={visible} onClose={onClose} title={t('goals.addGoal')} maxHeight="80%">
+      <ThemedText style={styles.addSubtitle}>{t('goals.addGoalSubtitle')}</ThemedText>
 
-        <ThemedText style={styles.addSubtitle}>{t('goals.addGoalSubtitle')}</ThemedText>
-
-        <ScrollView
-          style={styles.addScroll}
-          contentContainerStyle={styles.addScrollContent}
-          showsVerticalScrollIndicator={false}
-        >
-          {allCategories.map((cat) => (
-            <CategoryRow
-              key={cat.id}
-              category={cat}
-              isActive={activeIds.has(cat.id)}
-              isSelected={selectedIds.has(cat.id)}
-              onToggle={() => onToggle(cat.id)}
-            />
-          ))}
-        </ScrollView>
-
-        <View style={styles.addFooter}>
-          <ThemedButton
-            label={t('goals.confirmAdd')}
-            onPress={onConfirm}
-            disabled={selectedIds.size === 0 || isPending}
-            loading={isPending}
+      <ScrollView
+        style={styles.addScroll}
+        contentContainerStyle={styles.addScrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {allCategories.map((cat) => (
+          <CategoryRow
+            key={cat.id}
+            category={cat}
+            isActive={activeIds.has(cat.id)}
+            isSelected={selectedIds.has(cat.id)}
+            onToggle={() => onToggle(cat.id)}
           />
-        </View>
+        ))}
+      </ScrollView>
+
+      <View style={styles.addFooter}>
+        <ThemedButton
+          label={t('goals.confirmAdd')}
+          onPress={onConfirm}
+          disabled={selectedIds.size === 0 || isPending}
+          loading={isPending}
+        />
       </View>
-    </Modal>
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-  },
-  addSheet: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    maxHeight: '80%',
-    backgroundColor: Palette.primaryShade1,
-    borderTopLeftRadius: BorderRadius.xl,
-    borderTopRightRadius: BorderRadius.xl,
-  },
-  sheetHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: Palette.secondaryTint,
-  },
-  sheetTitle: {
-    fontFamily: Fonts.semiBold,
-    fontSize: FontSizes.md,
-    color: Palette.white,
-  },
   addSubtitle: {
     fontFamily: Fonts.regular,
     fontSize: FontSizes.sm,
@@ -207,7 +170,6 @@ const styles = StyleSheet.create({
   },
   addFooter: {
     padding: Spacing.lg,
-    paddingBottom: BottomTabInset + Spacing.md,
     borderTopWidth: 1,
     borderTopColor: Palette.secondaryTint,
   },

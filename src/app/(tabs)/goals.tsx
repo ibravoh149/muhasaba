@@ -41,6 +41,7 @@ export default function GoalsScreen() {
   const router = useRouter();
   const { data: configs = [], isLoading } = useUserDeedConfigs();
   const { data: allCategories = [] } = useDeedCategories();
+
   const removeMutation = useRemoveDeedCategory();
   const addMutation = useAddDeedCategories();
 
@@ -140,7 +141,9 @@ export default function GoalsScreen() {
               key={config.id}
               config={config}
               onPress={() => {
-                if (!config.isConfigured) {
+                if (config.isConfigured) {
+                  router.push(`/(screens)/goal/${config.id}`);
+                } else {
                   router.push({
                     pathname: "/(goal-config)/[categoryId]",
                     params: {

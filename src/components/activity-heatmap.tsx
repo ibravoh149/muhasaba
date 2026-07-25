@@ -1,5 +1,5 @@
-import { useMemo } from "react";
-import { Modal, Platform, Pressable, StyleSheet, View } from "react-native";
+import { useEffect, useMemo, useState } from "react";
+import { Animated, Easing, Modal, Pressable, StyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { Ionicons } from "@expo/vector-icons";
@@ -13,7 +13,6 @@ import {
   Palette,
   Spacing,
 } from "@/constants/theme";
-import { toHijri } from "@/lib/hijri";
 
 const HEAT_LEVELS = [
   { max: 0, color: "#1E2C2C" as const, label: "0%" },
@@ -120,6 +119,12 @@ export function ActivityHeatmap({
   title,
   subtitle,
   onInfoPress,
+  onSeeAllPress,
+  onCellPress,
+  isLoading = false,
+  showLegend = false,
+  showNavArrows = true,
+  showNavBackground = true,
 }: Readonly<{
   data: Record<string, number>;
   month: number;
@@ -128,9 +133,14 @@ export function ActivityHeatmap({
   title?: string;
   subtitle?: string;
   onInfoPress?: () => void;
+  onSeeAllPress?: () => void;
+  onCellPress?: (dateKey: string) => void;
+  isLoading?: boolean;
+  showLegend?: boolean;
+  showNavArrows?: boolean;
+  showNavBackground?: boolean;
 }>) {
-  const { i18n } = useTranslation();
-
+  const { i18n, t } = useTranslation();
   const now = new Date();
   const todayKey = [
     now.getFullYear(),
@@ -140,10 +150,38 @@ export function ActivityHeatmap({
 
   const isCurrentMonth = year === now.getFullYear() && month === now.getMonth();
 
-  const viewedHijri = useMemo(
-    () => toHijri(new Date(year, month, 15)),
-    [year, month],
+  const [monthPickerVisible, setMonthPickerVisible] = useState(false);
+  const [pickerYear, setPickerYear] = useState(year);
+
+  const monthNames = useMemo(
+    () =>
+      Array.from({ length: 12 }, (_, i) =>
+        new Intl.DateTimeFormat(i18n.language, { month: 'short' }).format(new Date(2024, i, 1)),
+      ),
+    [i18n.language],
   );
+
+  function openMonthPicker() {
+    setPickerYear(year);
+    setMonthPickerVisible(true);
+  }
+
+  const [gridOpacityAnim] = useState(() => new Animated.Value(1));
+
+  useEffect(() => {
+    if (isLoading) {
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(gridOpacityAnim, { toValue: 0.3, duration: 600, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+          Animated.timing(gridOpacityAnim, { toValue: 1, duration: 600, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+        ]),
+      ).start();
+    } else {
+      gridOpacityAnim.stopAnimation();
+      Animated.timing(gridOpacityAnim, { toValue: 1, duration: 200, useNativeDriver: true }).start();
+    }
+    return () => gridOpacityAnim.stopAnimation();
+  }, [isLoading, gridOpacityAnim]);
 
   const dayLabels = useMemo(
     () =>
@@ -197,19 +235,18 @@ export function ActivityHeatmap({
       {!!title && (
         <View style={styles.sectionHeader}>
           <ThemedText style={styles.sectionTitle}>{title}</ThemedText>
-          {!!onInfoPress && (
-            <Pressable
-              onPress={onInfoPress}
-              hitSlop={16}
-              style={styles.infoButton}
-            >
-              <Ionicons
-                name="information-circle-outline"
-                size={18}
-                color={Palette.base400}
-              />
-            </Pressable>
-          )}
+          <View style={styles.sectionHeaderRight}>
+            {!!onInfoPress && (
+              <Pressable onPress={onInfoPress} hitSlop={16} style={styles.infoButton}>
+                <Ionicons name="information-circle-outline" size={18} color={Palette.base400} />
+              </Pressable>
+            )}
+            {!!onSeeAllPress && (
+              <Pressable onPress={onSeeAllPress} hitSlop={8}>
+                <ThemedText style={styles.seeAll}>{t('dashboard.seeAll')}</ThemedText>
+              </Pressable>
+            )}
+          </View>
         </View>
       )}
 
@@ -217,20 +254,26 @@ export function ActivityHeatmap({
         <ThemedText style={styles.sectionSubtitle}>{subtitle}</ThemedText>
       )}
 
-      <View style={styles.navCard}>
-        <Pressable onPress={goToPrev} hitSlop={12} style={styles.chevronRing}>
-          <Ionicons name="chevron-back" size={16} color={Palette.white} />
+      <View style={[styles.navCard, !showNavBackground && styles.navCardTransparent]}>
+        {showNavArrows && (
+          <Pressable onPress={goToPrev} hitSlop={12} style={styles.chevronRing}>
+            <Ionicons name="chevron-back" size={16} color={Palette.white} />
+          </Pressable>
+        )}
+        <Pressable onPress={openMonthPicker} hitSlop={8} style={styles.navTitleBtn}>
+          <ThemedText style={styles.navTitle}>
+            {new Intl.DateTimeFormat(i18n.language, { month: 'long', year: 'numeric' }).format(new Date(year, month, 1))}
+          </ThemedText>
         </Pressable>
-        <ThemedText style={styles.navTitle}>
-          {viewedHijri.monthName} {viewedHijri.year}
-        </ThemedText>
-        <Pressable
-          onPress={goToNext}
-          hitSlop={12}
-          style={[styles.chevronRing, { opacity: isCurrentMonth ? 0.3 : 1 }]}
-        >
-          <Ionicons name="chevron-forward" size={16} color={Palette.white} />
-        </Pressable>
+        {showNavArrows && (
+          <Pressable
+            onPress={goToNext}
+            hitSlop={12}
+            style={[styles.chevronRing, { opacity: isCurrentMonth ? 0.3 : 1 }]}
+          >
+            <Ionicons name="chevron-forward" size={16} color={Palette.white} />
+          </Pressable>
+        )}
       </View>
 
       <View style={styles.gridSection}>
@@ -242,7 +285,7 @@ export function ActivityHeatmap({
           ))}
         </View>
 
-        <View style={styles.grid}>
+        <Animated.View style={[styles.grid, { opacity: gridOpacityAnim }]}>
           {weeks.map((week, wi) => {
             const rowKey = week.find((d) => d !== null) ?? `row-${wi}`;
             return (
@@ -261,7 +304,12 @@ export function ActivityHeatmap({
                   const dayNum = Number.parseInt(dateKey.split("-")[2], 10);
 
                   return (
-                    <View key={cellKey} style={styles.cell}>
+                    <Pressable
+                      key={cellKey}
+                      style={styles.cell}
+                      onPress={() => onCellPress?.(dateKey)}
+                      disabled={!onCellPress || isFuture}
+                    >
                       <View
                         style={[
                           styles.tile,
@@ -275,15 +323,15 @@ export function ActivityHeatmap({
                           </ThemedText>
                         )}
                       </View>
-                    </View>
+                    </Pressable>
                   );
                 })}
               </View>
             );
           })}
-        </View>
+        </Animated.View>
 
-        {Platform.OS === "android" && (
+        {showLegend && (
           <View style={styles.legend}>
             {HEAT_LEVELS.map((level) => (
               <View key={level.label} style={styles.legendItem}>
@@ -298,6 +346,75 @@ export function ActivityHeatmap({
           </View>
         )}
       </View>
+
+      {/* Month picker modal */}
+      <Modal
+        visible={monthPickerVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setMonthPickerVisible(false)}
+        statusBarTranslucent
+      >
+        <View style={styles.mpOverlay}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setMonthPickerVisible(false)} />
+          <View style={styles.mpCard}>
+            {/* Year row */}
+            <View style={styles.mpYearRow}>
+              <Pressable onPress={() => setPickerYear(y => y - 1)} hitSlop={12}>
+                <Ionicons name="chevron-back" size={20} color={Palette.white} />
+              </Pressable>
+              <ThemedText style={styles.mpYearLabel}>{pickerYear}</ThemedText>
+              <Pressable
+                onPress={() => setPickerYear(y => y + 1)}
+                disabled={pickerYear >= now.getFullYear()}
+                hitSlop={12}
+              >
+                <Ionicons
+                  name="chevron-forward"
+                  size={20}
+                  color={pickerYear >= now.getFullYear() ? Palette.base600 : Palette.white}
+                />
+              </Pressable>
+            </View>
+
+            {/* 3 rows × 4 months */}
+            {[0, 4, 8].map(rowStart => (
+              <View key={rowStart} style={styles.mpMonthRow}>
+                {monthNames.slice(rowStart, rowStart + 4).map((name, i) => {
+                  const mi = rowStart + i;
+                  const isFuture =
+                    pickerYear === now.getFullYear() && mi > now.getMonth();
+                  const isSelected = pickerYear === year && mi === month;
+                  return (
+                    <Pressable
+                      key={mi}
+                      style={[
+                        styles.mpMonthBtn,
+                        isSelected && styles.mpMonthBtnSelected,
+                      ]}
+                      onPress={() => {
+                        onMonthChange(pickerYear, mi);
+                        setMonthPickerVisible(false);
+                      }}
+                      disabled={isFuture}
+                    >
+                      <ThemedText
+                        style={[
+                          styles.mpMonthText,
+                          isSelected && styles.mpMonthTextSelected,
+                          isFuture && styles.mpMonthTextDisabled,
+                        ]}
+                      >
+                        {name}
+                      </ThemedText>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ))}
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -310,6 +427,16 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+  },
+  sectionHeaderRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
+  seeAll: {
+    fontFamily: Fonts.medium,
+    fontSize: FontSizes.xs,
+    color: Palette.base400,
   },
   sectionTitle: {
     fontFamily: Fonts.semiBold,
@@ -336,6 +463,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
     height: 50,
+  },
+  navCardTransparent: {
+    backgroundColor: 'transparent',
+    borderRadius: 0,
+  },
+  navTitleBtn: {
+    flex: 1,
+    alignItems: 'center',
   },
   navTitle: {
     fontFamily: Fonts.semiBold,
@@ -506,5 +641,55 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.semiBold,
     fontSize: FontSizes.md,
     color: Palette.white,
+  },
+  mpOverlay: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: "rgba(0,0,0,0.6)",
+    padding: Spacing.lg,
+  },
+  mpCard: {
+    backgroundColor: Palette.primaryShade1,
+    borderRadius: BorderRadius.xl,
+    padding: Spacing.lg,
+    width: "100%",
+    gap: Spacing.md,
+  },
+  mpYearRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  mpYearLabel: {
+    fontFamily: Fonts.semiBold,
+    fontSize: FontSizes.md,
+    color: Palette.white,
+  },
+  mpMonthRow: {
+    flexDirection: "row",
+    gap: Spacing.xs,
+  },
+  mpMonthBtn: {
+    flex: 1,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.md,
+    alignItems: "center",
+    backgroundColor: Palette.secondaryTint,
+  },
+  mpMonthBtnSelected: {
+    backgroundColor: Palette.primary,
+  },
+  mpMonthText: {
+    fontFamily: Fonts.medium,
+    fontSize: FontSizes.sm,
+    color: Palette.base300,
+  },
+  mpMonthTextSelected: {
+    color: Palette.white,
+    fontFamily: Fonts.semiBold,
+  },
+  mpMonthTextDisabled: {
+    opacity: 0.35,
   },
 });

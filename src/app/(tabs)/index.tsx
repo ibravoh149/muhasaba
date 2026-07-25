@@ -9,6 +9,7 @@ import {
   ActivityHeatmap,
   ActivityInfoModal,
 } from "@/components/activity-heatmap";
+import { DailySummarySheet } from "@/components/daily-summary-sheet";
 import {
   DashboardHeader,
   NextPrayerCard,
@@ -36,24 +37,29 @@ export default function HomeScreen() {
     : 49 + insets.bottom + Spacing.xl;
   const router = useRouter();
   const [heatmapInfoVisible, setHeatmapInfoVisible] = useState(false);
+  const [summaryDate, setSummaryDate] = useState<string | null>(null);
   const { data: configs = [], isLoading } = useUserDeedConfigs();
   const now = new Date();
   const [activityYear, setActivityYear] = useState(now.getFullYear());
   const [activityMonth, setActivityMonth] = useState(now.getMonth());
-  const { data: activityData } = useMonthlyActivity(activityYear, activityMonth);
+  const { data: activityData, isLoading: activityLoading } = useMonthlyActivity(activityYear, activityMonth);
 
   const allUnconfigured = configs.every((c) => !c.isConfigured);
   const hasActivity = user?.has_activity;
 
   function navigateToConfig(config: UserDeedConfig) {
-    router.push({
-      pathname: "/(goal-config)/[categoryId]",
-      params: {
-        categoryId: config.id,
-        categoryKey: config.category_id.key,
-        categoryName: config.category_id.name,
-      },
-    });
+    if (config.isConfigured) {
+      router.push(`/(screens)/goal/${config.id}`);
+    } else {
+      router.push({
+        pathname: "/(goal-config)/[categoryId]",
+        params: {
+          categoryId: config.id,
+          categoryKey: config.category_id.key,
+          categoryName: config.category_id.name,
+        },
+      });
+    }
   }
 
   return (
@@ -97,7 +103,12 @@ export default function HomeScreen() {
             month={activityMonth}
             year={activityYear}
             onMonthChange={(y, m) => { setActivityYear(y); setActivityMonth(m); }}
+            onCellPress={setSummaryDate}
+            isLoading={activityLoading}
+            title={t("dashboard.activityTitle")}
             subtitle={t("dashboard.activitySubtitle")}
+            onSeeAllPress={() => router.push("/(screens)/stats")}
+            showLegend={Platform.OS === "android"}
           />
         )}
       </ScrollView>
@@ -105,6 +116,11 @@ export default function HomeScreen() {
       <ActivityInfoModal
         visible={heatmapInfoVisible}
         onClose={() => setHeatmapInfoVisible(false)}
+      />
+      <DailySummarySheet
+        visible={!!summaryDate}
+        date={summaryDate}
+        onClose={() => setSummaryDate(null)}
       />
     </SafeAreaView>
   );
