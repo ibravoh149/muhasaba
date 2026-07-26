@@ -7,11 +7,11 @@ export default function QuestionnaireLayout() {
   return (
     <Stack
       screenOptions={{
-        headerStyle: { backgroundColor: Palette.primary },
+        headerStyle: { backgroundColor: Palette.background },
         headerTintColor: Palette.white,
         headerShadowVisible: false,
         headerTitleStyle: { fontFamily: Fonts.semiBold, fontSize: FontSizes.md },
-        contentStyle: { backgroundColor: Palette.primary },
+        contentStyle: { backgroundColor: Palette.background },
         headerLeft: BackButton,
       }}
     />

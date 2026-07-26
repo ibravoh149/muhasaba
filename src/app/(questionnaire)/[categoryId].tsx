@@ -1,0 +1,46 @@
+import { useTranslation } from "react-i18next";
+
+import { Stack, useLocalSearchParams } from "expo-router";
+
+import { JumaatQuestionnaire } from "@/components/questionnaire/jumaat-questionnaire";
+import { PrayerQuestionnaire } from "@/components/questionnaire/prayer-questionnaire";
+import { TahajjudQuestionnaire } from "@/components/questionnaire/tahajjud-questionnaire";
+import { useUserDeedConfigs } from "@/hooks/use-deed-configs";
+
+export default function QuestionnaireScreen() {
+  const { t } = useTranslation();
+  const { categoryId, categoryKey } = useLocalSearchParams<{
+    categoryId: string;
+    categoryKey: string;
+  }>();
+
+  const { data: configs } = useUserDeedConfigs();
+
+  const config = configs?.find((c) => c.id === categoryId);
+  const screenTitle = categoryKey
+    ? t("questionnaire.updateTitle", { name: t(`goals.${categoryKey}`) })
+    : "";
+
+  let content: React.ReactNode = null;
+  if (categoryKey && categoryId && configs) {
+    switch (categoryKey) {
+      case "fard":
+      case "nawafil":
+        content = <PrayerQuestionnaire configId={categoryId} categoryKey={categoryKey} config={config} />;
+        break;
+      case "jumaat":
+        content = <JumaatQuestionnaire configId={categoryId} config={config} />;
+        break;
+      case "tahajjud":
+        content = <TahajjudQuestionnaire configId={categoryId} config={config} />;
+        break;
+    }
+  }
+
+  return (
+    <>
+      <Stack.Screen options={{ title: screenTitle }} />
+      {content}
+    </>
+  );
+}
