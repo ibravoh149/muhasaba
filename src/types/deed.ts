@@ -1,3 +1,8 @@
+export enum DeedFrequency {
+  Daily = "daily",
+  Weekly = "weekly",
+}
+
 export type DeedCategory = {
   id: string;
   key: string;

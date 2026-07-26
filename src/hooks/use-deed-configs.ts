@@ -1,13 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api } from '@/lib/api';
-import type { UserDeedConfig } from '@/types/deed';
+import { type DeedFrequency, type UserDeedConfig } from '@/types/deed';
+
+type BasePayload = { user_deed_config_id: string };
 
 type UpdateCategoryPayload =
-  | { user_deed_config_id: string; key: 'fard'; fard: { prayers: string[] } }
-  | { user_deed_config_id: string; key: 'nawafil'; nawafil: { prayers: string[] } }
-  | { user_deed_config_id: string; key: 'tahajjud'; tahajjud: { target: number } }
-  | { user_deed_config_id: string; key: 'jumaat'; jumaat: { target: number } };
+  | (BasePayload & { key: 'fard'; fard: { prayers: string[]; frequency?: DeedFrequency } }) // we must not send frequency for fard to the backend
+  | (BasePayload & { key: 'nawafil'; nawafil: { prayers: string[]; frequency?: DeedFrequency } }) // we must not send frequency for nwafil to the backend
+  | (BasePayload & { key: 'tahajjud'; tahajjud: { target: number; frequency?: DeedFrequency } }) // we must not send frequency for tahajjud to the backend
+  | (BasePayload & { key: 'jumaat'; jumaat: { target: number; frequency?: DeedFrequency } }); // we must not send frequency for jumaat to the backend
+  // other goal types can have frequency sent
 
 export function useUserDeedConfigs() {
   return useQuery({
