@@ -157,6 +157,7 @@ export function PrayerQuestionnaire({
   return (
     <QuestionnaireShell
       goalName={goalName}
+      goalSubtitle={t(`questionnaire.goalSubtitles.${categoryKey}`)}
       isExempt={isExempt}
       showExemption={showExemption}
       onExemptChange={setIsExempt}

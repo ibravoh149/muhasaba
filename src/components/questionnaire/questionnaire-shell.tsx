@@ -45,6 +45,7 @@ function formatChipDate(
 
 export function QuestionnaireShell({
   goalName,
+  goalSubtitle,
   isExempt = false,
   showExemption = false,
   showDateChip = true,
@@ -58,6 +59,7 @@ export function QuestionnaireShell({
   children,
 }: Readonly<{
   goalName: string;
+  goalSubtitle?: string;
   isExempt?: boolean;
   showExemption?: boolean;
   showDateChip?: boolean;
@@ -103,7 +105,7 @@ export function QuestionnaireShell({
         <View style={styles.goalHeader}>
           <ThemedText style={styles.goalName}>{goalName}</ThemedText>
           <ThemedText style={styles.goalSubtitle}>
-            {t("questionnaire.reflectOnPrayers")}
+            {goalSubtitle ?? t("questionnaire.reflectOnPrayers")}
           </ThemedText>
         </View>
 

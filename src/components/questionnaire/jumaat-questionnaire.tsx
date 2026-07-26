@@ -130,6 +130,7 @@ export function JumaatQuestionnaire({
   return (
     <QuestionnaireShell
       goalName={goalName}
+      goalSubtitle={t("questionnaire.goalSubtitles.jumaat")}
       isExempt={isExempt}
       showExemption={isFemale}
       onExemptChange={setIsExempt}

@@ -102,6 +102,7 @@ export function TahajjudQuestionnaire({
   return (
     <QuestionnaireShell
       goalName={goalName}
+      goalSubtitle={t("questionnaire.goalSubtitles.tahajjud")}
       isExempt={isExempt}
       showExemption={isFemale}
       onExemptChange={setIsExempt}

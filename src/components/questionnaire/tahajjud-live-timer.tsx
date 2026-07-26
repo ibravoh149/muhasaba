@@ -205,6 +205,7 @@ export function TahajjudLiveTimer({
   return (
     <QuestionnaireShell
       goalName={goalName}
+      goalSubtitle={t("questionnaire.goalSubtitles.tahajjud")}
       showDateChip={false}
       footer={timerFooter}
     >

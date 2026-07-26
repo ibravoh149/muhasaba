@@ -160,6 +160,7 @@ export function TahajjudLogDuration({
     <>
       <QuestionnaireShell
         goalName={goalName}
+        goalSubtitle={t("questionnaire.goalSubtitles.tahajjud")}
         onSubmit={handleSubmit}
         isPending={isPending}
         canSubmit={canSubmit}
