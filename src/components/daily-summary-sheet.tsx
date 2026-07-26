@@ -81,6 +81,31 @@ function LoggedDetail({ value }: Readonly<{ value: Record<string, unknown> }>) {
     );
   }
 
+  if (typeof value.attended === 'boolean') {
+    const rituals = Array.isArray(value.rituals) ? (value.rituals as string[]) : [];
+    return (
+      <View style={styles.detailSection}>
+        <View style={styles.detailRow}>
+          <ThemedText style={styles.detailKey}>{t('questionnaire.jumaat.attendanceLabel')}</ThemedText>
+          <ThemedText style={styles.detailVal}>
+            {value.attended ? t('questionnaire.jumaat.yes') : t('questionnaire.jumaat.no')}
+          </ThemedText>
+        </View>
+        {rituals.length > 0 && (
+          <View style={styles.prayerChips}>
+            {rituals.map((r) => (
+              <View key={r} style={styles.prayerChip}>
+                <ThemedText style={styles.prayerChipText}>
+                  {t(`questionnaire.jumaat.${r}`, { defaultValue: r.replaceAll('_', ' ') })}
+                </ThemedText>
+              </View>
+            ))}
+          </View>
+        )}
+      </View>
+    );
+  }
+
   const entries = Object.entries(value).filter(([, v]) => v !== null && v !== undefined);
   if (entries.length === 0) return null;
 

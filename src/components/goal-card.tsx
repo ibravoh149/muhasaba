@@ -1,12 +1,13 @@
 import {
   ActivityIndicator,
-  Image,
   Pressable,
   ScrollView,
   StyleSheet,
   View,
 } from "react-native";
 import { useTranslation } from "react-i18next";
+
+import { Image } from "expo-image";
 
 import { Ionicons } from "@expo/vector-icons";
 
@@ -208,7 +209,10 @@ export function GoalsList({
             />
           ))}
           {configs.length > MAX_VISIBLE_CARDS && (
-            <Pressable style={[styles.viewAllRow, { alignSelf: "center" }]} onPress={onViewAll}>
+            <Pressable
+              style={[styles.viewAllRow, { alignSelf: "center" }]}
+              onPress={onViewAll}
+            >
               <ThemedText style={styles.viewAllText}>
                 {t("dashboard.allGoodDeeds")}
               </ThemedText>
