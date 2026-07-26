@@ -121,6 +121,12 @@ export default function HomeScreen() {
         visible={!!summaryDate}
         date={summaryDate}
         onClose={() => setSummaryDate(null)}
+        onGoalPress={(categoryId) => {
+          const config = configs.find((c) => c.category_id.id === categoryId);
+          if (!config) return;
+          setSummaryDate(null);
+          router.push(`/(screens)/goal/${config.id}`);
+        }}
       />
     </SafeAreaView>
   );

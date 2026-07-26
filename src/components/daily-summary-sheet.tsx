@@ -121,30 +121,46 @@ function LoggedDetail({ value }: Readonly<{ value: Record<string, unknown> }>) {
   );
 }
 
-function CategoryRow({ item }: Readonly<{ item: DailySummaryCategory }>) {
+function CategoryRow({
+  item,
+  onGoalPress,
+}: Readonly<{
+  item: DailySummaryCategory;
+  onGoalPress?: (categoryId: string, categoryKey: string) => void;
+}>) {
   const [expanded, setExpanded] = useState(false);
   const pct = item.score !== null ? Math.round(item.score * 100) : null;
   const hasDetail = item.value !== null && Object.keys(item.value).length > 0;
 
   return (
     <View style={styles.categoryRow}>
-      <Pressable
-        style={styles.categoryRowTop}
-        onPress={() => setExpanded((e) => !e)}
-        disabled={!hasDetail}
-      >
-        <ThemedText style={styles.categoryName} numberOfLines={1}>
-          {item.category.name}
-        </ThemedText>
-        <StatusBadge status={item.status} wasExpected={item.was_expected} />
-        {hasDetail && (
-          <Ionicons
-            name={expanded ? 'chevron-up' : 'chevron-down'}
-            size={14}
-            color={Palette.base500}
-          />
+      <View style={styles.categoryRowTop}>
+        <Pressable
+          style={styles.categoryRowMain}
+          onPress={() => setExpanded((e) => !e)}
+          disabled={!hasDetail}
+        >
+          <ThemedText style={styles.categoryName} numberOfLines={1}>
+            {item.category.name}
+          </ThemedText>
+          <StatusBadge status={item.status} wasExpected={item.was_expected} />
+          {hasDetail && (
+            <Ionicons
+              name={expanded ? 'chevron-up' : 'chevron-down'}
+              size={14}
+              color={Palette.base500}
+            />
+          )}
+        </Pressable>
+        {onGoalPress && (
+          <Pressable
+            onPress={() => onGoalPress(item.category.id, item.category.key)}
+            hitSlop={8}
+          >
+            <Ionicons name="arrow-forward-circle-outline" size={22} color={Palette.base400} />
+          </Pressable>
         )}
-      </Pressable>
+      </View>
 
       {pct !== null && item.was_expected && (
         <View style={styles.categoryRowBottom}>
@@ -165,11 +181,13 @@ export function DailySummarySheet({
   onClose,
   date,
   filterCategoryId,
+  onGoalPress,
 }: Readonly<{
   visible: boolean;
   onClose: () => void;
   date: string | null;
   filterCategoryId?: string;
+  onGoalPress?: (categoryId: string, categoryKey: string) => void;
 }>) {
   const { t, i18n } = useTranslation();
   const { data, isLoading } = useDailySummary(date);
@@ -240,7 +258,7 @@ export function DailySummarySheet({
                   <View style={styles.divider} />
                   <View style={styles.categories}>
                     {rows.map(item => (
-                      <CategoryRow key={item.category.id} item={item} />
+                      <CategoryRow key={item.category.id} item={item} onGoalPress={onGoalPress} />
                     ))}
                   </View>
                 </>
@@ -348,7 +366,12 @@ const styles = StyleSheet.create({
   categoryRowTop: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: Spacing.sm,
+  },
+  categoryRowMain: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: Spacing.sm,
   },
   categoryName: {
