@@ -5,7 +5,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { SelectOption } from '@/components/select-option';
 import { ThemedText } from '@/components/themed-text';
-import { Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
+import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
 
 const FARD_ICONS: Record<string, string> = {
   fajr:    'weather-sunset-up',
@@ -40,24 +40,28 @@ export function PrayerCheckList({
 
       <View style={styles.list}>
         {prayers.map(key => {
-          const icon = FARD_ICONS[key];
+          const iconName = FARD_ICONS[key];
+          const isSelected = selected.has(key);
 
           return (
             <SelectOption
               key={key}
               label={t(`questionnaire.prayers.${key}`, { defaultValue: key })}
-              description={icon ? t(`questionnaire.prayerSubtitles.${key}`) : undefined}
+              description={iconName ? t(`questionnaire.prayerSubtitles.${key}`) : undefined}
               icon={
-                icon ? (
-                  <MaterialCommunityIcons
-                    name={icon as never}
-                    size={26}
-                    color={Palette.accent}
-                  />
+                iconName ? (
+                  <View style={styles.iconCircle}>
+                    <MaterialCommunityIcons
+                      name={iconName as never}
+                      size={22}
+                      color={Palette.accent}
+                    />
+                  </View>
                 ) : undefined
               }
-              selected={selected.has(key)}
+              selected={isSelected}
               onPress={() => onToggle(key)}
+              style={isSelected ? styles.rowSelected : styles.row}
               multiSelect
             />
           );
@@ -86,5 +90,19 @@ const styles = StyleSheet.create({
   },
   list: {
     gap: Spacing.xs,
+  },
+  row: {
+    borderColor: Palette.base700,
+  },
+  rowSelected: {
+    borderColor: Palette.accent,
+  },
+  iconCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: BorderRadius.full,
+    backgroundColor: Palette.background,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });
