@@ -690,6 +690,11 @@
   resolved "https://registry.npmjs.org/@expo-google-fonts/material-symbols/-/material-symbols-0.4.38.tgz"
   integrity sha512-IJkBtN1o8u9BW5fvSii1MyHPQ7Q0HxbWcVBvOrOzgMLpVtZw7R2w94wBTVR7kZwv3w1JNTESMmLA5Sqn1+Z36A==
 
+"@expo-google-fonts/orbitron@^0.4.2":
+  version "0.4.2"
+  resolved "https://registry.yarnpkg.com/@expo-google-fonts/orbitron/-/orbitron-0.4.2.tgz#3c8284a0832f9b2af7afe84626fcedc33324265e"
+  integrity sha512-lp92oZ6FF1tA9dzJxKYPHae8hVxfVJzh5jRvjPCN8P1kkF615n/mq0U4ZQ7EXiEJvO7Cpwg+lZlkSbRw7CiDug==
+
 "@expo/cli@^56.1.17":
   version "56.1.17"
   resolved "https://registry.yarnpkg.com/@expo/cli/-/cli-56.1.17.tgz#e09e85bcd9c020f21a2681ec35f5413778f5102e"

@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { useFonts } from 'expo-font';
-import { DarkTheme, DefaultTheme, Slot, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 
 import { Ionicons } from '@expo/vector-icons';
@@ -18,14 +18,17 @@ import {
   DMSans_700Bold,
 } from '@expo-google-fonts/dm-sans';
 import { MadimiOne_400Regular } from '@expo-google-fonts/madimi-one';
+import { Orbitron_700Bold } from '@expo-google-fonts/orbitron';
 import { QueryClientProvider } from '@tanstack/react-query';
 
 import { AdhanNotificationManager } from '@/components/adhan-notification-manager';
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
+import { FloatingTimerBar } from '@/components/floating-timer-bar';
 import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, LineHeights, Palette, Spacing } from '@/constants/theme';
 import { AuthProvider, useAuth } from '@/context/auth';
 import { LanguageProvider } from '@/context/language';
+import { TahajjudTimerProvider } from '@/context/tahajjud-timer-context';
 import { usePushNotifications } from '@/hooks/use-push-notifications';
 import { queryClient } from '@/lib/query-client';
 
@@ -75,6 +78,7 @@ export default function RootLayout() {
     DMSans_600SemiBold,
     DMSans_700Bold,
     MadimiOne_400Regular,
+    Orbitron_700Bold,
   });
 
   return (
@@ -84,12 +88,17 @@ export default function RootLayout() {
           <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
             <LanguageProvider>
               <AuthProvider>
-                <PushNotificationRegistrar />
-                <AdhanNotificationManager />
-                <SplashController fontsLoaded={fontsLoaded} />
-                <OfflineGate>
-                  <Slot />
-                </OfflineGate>
+                <TahajjudTimerProvider>
+                  <PushNotificationRegistrar />
+                  <AdhanNotificationManager />
+                  <SplashController fontsLoaded={fontsLoaded} />
+                  <OfflineGate>
+                    <Stack screenOptions={{ headerShown: false }} />
+                  </OfflineGate>
+                  <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+                    <FloatingTimerBar />
+                  </View>
+                </TahajjudTimerProvider>
               </AuthProvider>
             </LanguageProvider>
           </ThemeProvider>

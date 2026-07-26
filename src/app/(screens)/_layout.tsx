@@ -6,7 +6,6 @@ import { Fonts, FontSizes, Palette } from '@/constants/theme';
 export default function ScreensLayout() {
   return (
     <Stack
-      initialRouteName="index"
       screenOptions={{
         headerStyle: { backgroundColor: Palette.background },
         headerTintColor: Palette.white,

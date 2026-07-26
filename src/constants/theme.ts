@@ -56,6 +56,7 @@ export const Fonts = {
   semiBold: "DMSans_600SemiBold",
   bold: "DMSans_700Bold",
   display: "MadimiOne_400Regular",
+  digital: "Orbitron_700Bold",
   mono: Platform.select({ ios: "ui-monospace", default: "monospace" }),
 } as const;
 
