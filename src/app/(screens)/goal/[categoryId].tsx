@@ -1,12 +1,14 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Image,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
   View,
 } from "react-native";
 import { useTranslation } from "react-i18next";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 
@@ -91,6 +93,18 @@ function GoalSwitcherSheet({
   );
 }
 
+// Module-level ref — lets GoalMenuButton be passed directly to headerRight (no inline arrow)
+// without needing props. Safe because only one GoalDetailScreen is ever mounted at a time.
+const goalMenuCallback = { current: undefined as (() => void) | undefined };
+
+function GoalMenuButton() {
+  return (
+    <Pressable onPress={() => goalMenuCallback.current?.()} hitSlop={8}>
+      <Ionicons name="ellipsis-vertical" size={20} color={Palette.white} />
+    </Pressable>
+  );
+}
+
 export default function GoalDetailScreen() {
   const { t } = useTranslation();
   const router = useRouter();
@@ -105,6 +119,14 @@ export default function GoalDetailScreen() {
   const { data: activityData, isLoading: activityLoading } = useCategoryMonthlyActivity(config?.category_id.id, year, month);
   const [switcherVisible, setSwitcherVisible] = useState(false);
   const [summaryDate, setSummaryDate] = useState<string | null>(null);
+  const [menuVisible, setMenuVisible] = useState(false);
+  const insets = useSafeAreaInsets();
+
+  useEffect(() => {
+    goalMenuCallback.current = () => setMenuVisible(true);
+    return () => { goalMenuCallback.current = undefined; };
+  }, []);
+
 
   if (!config) return null;
 
@@ -117,6 +139,19 @@ export default function GoalDetailScreen() {
     key: c.category_id.key,
     name: t(`goals.${c.category_id.key}`),
   }));
+
+  function handleEditConfig() {
+    setMenuVisible(false);
+    router.navigate({
+      pathname: "/(goal-config)/[categoryId]",
+      params: {
+        categoryId: categoryId!,
+        categoryKey,
+        categoryName: config?.category_id.name,
+        returnToGoalId: categoryId,
+      },
+    });
+  }
 
   function handleGoalSwitch(id: string, key: string) {
     const selected = configs?.find((c) => c.id === id);
@@ -137,7 +172,9 @@ export default function GoalDetailScreen() {
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen options={{ title: t(`goals.${categoryKey}`) }} />
+      <Stack.Screen
+        options={{ title: t(`goals.${categoryKey}`), headerRight: GoalMenuButton }}
+      />
 
       <ScrollView
         style={styles.flex}
@@ -229,6 +266,22 @@ export default function GoalDetailScreen() {
         onSelect={(id, key) => handleGoalSwitch(id, key)}
         onClose={() => setSwitcherVisible(false)}
       />
+
+      <Modal
+        visible={menuVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setMenuVisible(false)}
+      >
+        <Pressable style={styles.menuBackdrop} onPress={() => setMenuVisible(false)}>
+          <View style={[styles.menuCard, { top: insets.top + 52 }]}>
+            <Pressable style={styles.menuItem} onPress={handleEditConfig}>
+              <Ionicons name="settings-outline" size={15} color={Palette.base300} />
+              <ThemedText style={styles.menuItemText}>{t("goalDetail.editConfig")}</ThemedText>
+            </Pressable>
+          </View>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -340,6 +393,36 @@ const styles = StyleSheet.create({
   },
   sheetRowLabelActive: {
     fontFamily: Fonts.semiBold,
+    color: Palette.white,
+  },
+
+  menuBackdrop: {
+    flex: 1,
+  },
+  menuCard: {
+    position: "absolute",
+    right: Spacing.md,
+    backgroundColor: Palette.primaryShade1,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+    borderColor: Palette.base700,
+    minWidth: 160,
+    elevation: 8,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 6,
+  },
+  menuItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm + 2,
+  },
+  menuItemText: {
+    fontFamily: Fonts.medium,
+    fontSize: FontSizes.sm,
     color: Palette.white,
   },
 });

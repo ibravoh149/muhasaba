@@ -1,7 +1,8 @@
 import { type ReactNode, type RefObject } from 'react';
-import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
+import { Image } from 'expo-image';
 import { Stack } from 'expo-router';
 
 import { Palette, Spacing } from '@/constants/theme';
@@ -31,7 +32,7 @@ export function GoalConfigShell({
         contentContainerStyle={styles.screenContent}
         showsVerticalScrollIndicator={false}
       >
-        {!!heroImage && <Image source={heroImage} style={styles.heroImage} />}
+        {!!heroImage && <Image source={heroImage} style={styles.heroImage} contentFit="contain" />}
         {children}
       </ScrollView>
       <View style={styles.footer}>{footer}</View>
@@ -45,7 +46,6 @@ const styles = StyleSheet.create({
     width: 180,
     height: 180,
     alignSelf: 'center',
-    resizeMode: 'contain',
   },
   screen: {
     flex: 1,

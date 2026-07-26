@@ -6,6 +6,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
 import { CATEGORY_IMAGES } from '@/components/goal-config/category-images';
+import { JumaatConfig } from '@/components/goal-config/jumaat-config';
 import { PrayerPickerConfig } from '@/components/goal-config/prayer-picker';
 import { TahajjudConfig } from '@/components/goal-config/tahajjud-config';
 import { ThemedText } from '@/components/themed-text';
@@ -59,8 +60,10 @@ export default function GoalConfigScreen() {
     case 'nawafil':
       content = <PrayerPickerConfig configId={categoryId} categoryKey={categoryKey} existingConfig={existingConfig} />;
       break;
+    case 'jumaat':
+      content = <JumaatConfig configId={categoryId} />;
+      break;
     case 'tahajjud':
-    // case 'jumaat':
       content = <TahajjudConfig configId={categoryId} categoryKey={categoryKey} existingConfig={existingConfig} />;
       break;
     default:
@@ -69,9 +72,9 @@ export default function GoalConfigScreen() {
 
   return (
     <>
-      {!!returnToGoalId && (
-        <Stack.Screen options={{ headerLeft: ReturnToGoalButton }} />
-      )}
+      <Stack.Screen
+        options={returnToGoalId ? { headerLeft: ReturnToGoalButton } : undefined}
+      />
       {content}
     </>
   );

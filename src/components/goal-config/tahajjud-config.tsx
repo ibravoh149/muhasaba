@@ -1,38 +1,26 @@
 import { useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { useRouter } from 'expo-router';
 
+import { SelectOption } from '@/components/select-option';
 import { ThemedButton } from '@/components/themed-button';
 import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
 import { useUpdateDeedCategory } from '@/hooks/use-deed-configs';
+import { DeedFrequency } from '@/types/deed';
 
 import { DURATION_OPTIONS } from './category-images';
 import { GoalConfigShell } from './goal-config-shell';
 import { SuccessModal } from './success-modal';
 
-function DurationOption({
-  label,
-  selected,
-  onPress,
-}: Readonly<{ label: string; selected: boolean; onPress: () => void }>) {
-  return (
-    <Pressable style={styles.durationRow} onPress={onPress}>
-      <ThemedText style={styles.durationLabel}>{label}</ThemedText>
-      <View style={[styles.circle, selected && styles.circleSelected]}>
-        {selected && <View style={styles.circleDot} />}
-      </View>
-    </Pressable>
-  );
-}
 
 export function TahajjudConfig({
   configId,
   categoryKey,
   existingConfig,
-}: Readonly<{ configId: string; categoryKey: 'tahajjud' | 'jumaat'; existingConfig?: Record<string, unknown> }>) {
+}: Readonly<{ configId: string; categoryKey: 'tahajjud'; existingConfig?: Record<string, unknown> }>) {
   const { t } = useTranslation();
   const router = useRouter();
   const updateMutation = useUpdateDeedCategory();
@@ -50,11 +38,11 @@ export function TahajjudConfig({
 
   async function handleSubmit() {
     const target = Number.parseInt(selectedDuration ?? customDuration, 10);
-    await updateMutation.mutateAsync(
-      categoryKey === 'jumaat'
-        ? { user_deed_config_id: configId, key: 'jumaat', jumaat: { target } }
-        : { user_deed_config_id: configId, key: 'tahajjud', tahajjud: { target } },
-    );
+    await updateMutation.mutateAsync({
+      user_deed_config_id: configId,
+      key: 'tahajjud',
+      tahajjud: { target },
+    });
     setShowSuccess(true);
   }
 
@@ -82,7 +70,7 @@ export function TahajjudConfig({
           <ThemedText style={styles.subtitle}>{t('goalConfig.timeSubtitle')}</ThemedText>
           <View style={styles.durationList}>
             {DURATION_OPTIONS.map(({ key, labelKey }) => (
-              <DurationOption
+              <SelectOption
                 key={key}
                 label={t(labelKey)}
                 selected={selectedDuration === key}
@@ -137,40 +125,6 @@ const styles = StyleSheet.create({
   },
   durationList: {
     gap: 2,
-  },
-  durationRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderWidth: 1,
-    borderColor: Palette.base700,
-    borderRadius: BorderRadius.md,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.md,
-  },
-  durationLabel: {
-    fontFamily: Fonts.medium,
-    fontSize: FontSizes.md,
-    color: Palette.white,
-  },
-  circle: {
-    width: 18,
-    height: 18,
-    borderRadius: BorderRadius.full,
-    borderWidth: 1.5,
-    borderColor: Palette.base500,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  circleSelected: {
-    borderColor: Palette.accent,
-    backgroundColor: Palette.accent,
-  },
-  circleDot: {
-    width: 7,
-    height: 7,
-    borderRadius: BorderRadius.full,
-    backgroundColor: Palette.background,
   },
   customInput: {
     borderWidth: 1,
