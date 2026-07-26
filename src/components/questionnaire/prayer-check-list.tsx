@@ -7,13 +7,24 @@ import { SelectOption } from '@/components/select-option';
 import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
 
-const FARD_ICONS: Record<string, string> = {
-  fajr:    'weather-sunset-up',
-  duhr:    'weather-sunny',
-  dhuhr:   'weather-sunny',
-  asr:     'weather-partly-cloudy',
-  maghrib: 'weather-sunset',
-  isha:    'weather-night',
+const PRAYER_ICONS: Record<string, string> = {
+  // Fard
+  fajr:               'weather-sunset-up',
+  duhr:               'weather-sunny',
+  dhuhr:              'weather-sunny',
+  asr:                'weather-partly-cloudy',
+  maghrib:            'weather-sunset',
+  isha:               'weather-night',
+  // Nawafil
+  sunnah_fajr:        'star-crescent',
+  sunnah_duhr_before: 'white-balance-sunny',
+  sunnah_duhr_after:  'weather-sunny',
+  sunnah_asr:         'weather-partly-cloudy',
+  sunnah_asr_after:   'weather-cloudy',
+  sunnah_maghrib:     'weather-sunset',
+  sunnah_isha_before: 'moon-waxing-crescent',
+  sunnah_isha_after:  'weather-night',
+  witr:               'star-four-points',
 };
 
 export function PrayerCheckList({
@@ -23,8 +34,8 @@ export function PrayerCheckList({
   selected,
   onToggle,
 }: Readonly<{
-  sectionTitle: string;
-  sectionSubtitle: string;
+  sectionTitle?: string;
+  sectionSubtitle?: string;
   prayers: readonly string[];
   selected: Set<string>;
   onToggle: (key: string) => void;
@@ -33,37 +44,43 @@ export function PrayerCheckList({
 
   return (
     <View style={styles.section}>
-      <View style={styles.sectionHeader}>
-        <ThemedText style={styles.sectionTitle}>{sectionTitle}</ThemedText>
-        <ThemedText style={styles.sectionSubtitle}>{sectionSubtitle}</ThemedText>
-      </View>
+      {(sectionTitle || sectionSubtitle) && (
+        <View style={styles.sectionHeader}>
+          {sectionTitle && <ThemedText style={styles.sectionTitle}>{sectionTitle}</ThemedText>}
+          {sectionSubtitle && <ThemedText style={styles.sectionSubtitle}>{sectionSubtitle}</ThemedText>}
+        </View>
+      )}
 
-      <View style={styles.list}>
-        {prayers.map(key => {
-          const iconName = FARD_ICONS[key];
-          const isSelected = selected.has(key);
+      <View style={styles.card}>
+        {prayers.map((key, index) => {
+          const iconName = PRAYER_ICONS[key];
+          const subtitle = iconName
+            ? t(`questionnaire.prayerSubtitles.${key}`, { defaultValue: '' })
+            : '';
 
           return (
-            <SelectOption
-              key={key}
-              label={t(`questionnaire.prayers.${key}`, { defaultValue: key })}
-              description={iconName ? t(`questionnaire.prayerSubtitles.${key}`) : undefined}
-              icon={
-                iconName ? (
-                  <View style={styles.iconCircle}>
-                    <MaterialCommunityIcons
-                      name={iconName as never}
-                      size={22}
-                      color={Palette.accent}
-                    />
-                  </View>
-                ) : undefined
-              }
-              selected={isSelected}
-              onPress={() => onToggle(key)}
-              style={isSelected ? styles.rowSelected : styles.row}
-              multiSelect
-            />
+            <View key={key}>
+              {index > 0 && <View style={styles.divider} />}
+              <SelectOption
+                label={t(`questionnaire.prayers.${key}`, { defaultValue: key })}
+                description={subtitle || undefined}
+                icon={
+                  iconName ? (
+                    <View style={styles.iconCircle}>
+                      <MaterialCommunityIcons
+                        name={iconName as never}
+                        size={22}
+                        color={Palette.accent}
+                      />
+                    </View>
+                  ) : undefined
+                }
+                selected={selected.has(key)}
+                onPress={() => onToggle(key)}
+                style={styles.row}
+                multiSelect
+              />
+            </View>
           );
         })}
       </View>
@@ -88,14 +105,23 @@ const styles = StyleSheet.create({
     fontSize: FontSizes.xs,
     color: Palette.base400,
   },
-  list: {
-    gap: Spacing.xs,
+  card: {
+    backgroundColor: Palette.primaryShade1,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    borderColor: Palette.base700,
+    overflow: 'hidden',
   },
   row: {
-    borderColor: Palette.base700,
+    backgroundColor: 'transparent',
+    borderRadius: 0,
+    borderWidth: 0,
+    borderColor: 'transparent',
   },
-  rowSelected: {
-    borderColor: Palette.accent,
+  divider: {
+    height: 1,
+    backgroundColor: Palette.base700,
+    marginHorizontal: Spacing.md,
   },
   iconCircle: {
     width: 40,
