@@ -1,12 +1,14 @@
 import '@/i18n';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Pressable, StyleSheet, useColorScheme, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { useFonts } from 'expo-font';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import * as Notifications from 'expo-notifications';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 
 import { Ionicons } from '@expo/vector-icons';
@@ -28,6 +30,7 @@ import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, LineHeights, Palette, Spacing } from '@/constants/theme';
 import { AuthProvider, useAuth } from '@/context/auth';
 import { LanguageProvider } from '@/context/language';
+import { QuranSessionProvider } from '@/context/quran-session-context';
 import { TahajjudTimerProvider } from '@/context/tahajjud-timer-context';
 import { usePushNotifications } from '@/hooks/use-push-notifications';
 import { queryClient } from '@/lib/query-client';
@@ -36,6 +39,26 @@ SplashScreen.preventAutoHideAsync();
 
 function PushNotificationRegistrar() {
   usePushNotifications();
+  return null;
+}
+
+function NotificationDeepLinker() {
+  const response = Notifications.useLastNotificationResponse();
+  const router = useRouter();
+  const { accessToken } = useAuth();
+  const handled = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!response || !accessToken) return;
+    const notif = response.notification;
+    const key = `${notif.request.identifier}-${notif.date}`;
+    if (key === handled.current) return;
+    handled.current = key;
+    if (notif.request.identifier === 'daily-reminder') {
+      router.push('/(screens)/daily-check');
+    }
+  }, [response, accessToken, router]);
+
   return null;
 }
 
@@ -79,30 +102,34 @@ export default function RootLayout() {
     DMSans_700Bold,
     MadimiOne_400Regular,
     Orbitron_700Bold,
+    AmiriQuran: require('../../assets/fonts/AmiriQuran.ttf'),
   });
 
   return (
     <QueryClientProvider client={queryClient}>
       <SafeAreaProvider>
-        <View style={{ flex: 1 }}>
+        <GestureHandlerRootView style={{ flex: 1 }}>
           <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
             <LanguageProvider>
               <AuthProvider>
                 <TahajjudTimerProvider>
-                  <PushNotificationRegistrar />
-                  <AdhanNotificationManager />
-                  <SplashController fontsLoaded={fontsLoaded} />
-                  <OfflineGate>
-                    <Stack screenOptions={{ headerShown: false }} />
-                  </OfflineGate>
-                  <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-                    <FloatingTimerBar />
-                  </View>
+                  <QuranSessionProvider>
+                    <PushNotificationRegistrar />
+                    <NotificationDeepLinker />
+                    <AdhanNotificationManager />
+                    <SplashController fontsLoaded={fontsLoaded} />
+                    <OfflineGate>
+                      <Stack screenOptions={{ headerShown: false }} />
+                    </OfflineGate>
+                    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+                      <FloatingTimerBar />
+                    </View>
+                  </QuranSessionProvider>
                 </TahajjudTimerProvider>
               </AuthProvider>
             </LanguageProvider>
           </ThemeProvider>
-        </View>
+        </GestureHandlerRootView>
       </SafeAreaProvider>
     </QueryClientProvider>
   );

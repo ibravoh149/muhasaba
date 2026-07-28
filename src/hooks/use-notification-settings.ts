@@ -8,7 +8,7 @@ export function useNotificationSettings() {
   return useQuery({
     queryKey: ['notification-settings'],
     queryFn: () =>
-      api.get<NotificationSettings>('/users/notification-settings').then((r) => r.data),
+      api.get<{ notification: NotificationSettings }>('/users/notification-settings').then((r) => r.data),
   });
 }
 

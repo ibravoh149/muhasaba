@@ -4,6 +4,7 @@ import { Stack, useLocalSearchParams } from "expo-router";
 
 import { JumaatQuestionnaire } from "@/components/questionnaire/jumaat-questionnaire";
 import { PrayerQuestionnaire } from "@/components/questionnaire/prayer-questionnaire";
+import { QuranQuestionnaire } from "@/components/questionnaire/quran-questionnaire";
 import { TahajjudQuestionnaire } from "@/components/questionnaire/tahajjud-questionnaire";
 import { useUserDeedConfigs } from "@/hooks/use-deed-configs";
 
@@ -33,6 +34,9 @@ export default function QuestionnaireScreen() {
         break;
       case "tahajjud":
         content = <TahajjudQuestionnaire configId={categoryId} config={config} />;
+        break;
+      case "quran":
+        content = <QuranQuestionnaire configId={categoryId} config={config} />;
         break;
     }
   }

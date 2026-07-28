@@ -15,6 +15,7 @@ const LANGUAGE_KEY = 'app_language';
 
 type LanguageContextValue = {
   language: SupportedLanguage;
+  languageLoaded: boolean;
   setLanguage: (lang: SupportedLanguage) => Promise<void>;
 };
 
@@ -44,6 +45,7 @@ async function applyLanguage(lang: SupportedLanguage) {
 
 export function LanguageProvider({ children }: Readonly<{ children: React.ReactNode }>) {
   const [language, setLanguage] = useState<SupportedLanguage>('en');
+  const [languageLoaded, setLanguageLoaded] = useState(false);
 
   useEffect(() => {
     async function init() {
@@ -51,6 +53,7 @@ export function LanguageProvider({ children }: Readonly<{ children: React.ReactN
       const resolved = isSupportedLanguage(stored ?? '') ? (stored as SupportedLanguage) : resolveDeviceLanguage();
       await applyLanguage(resolved);
       setLanguage(resolved);
+      setLanguageLoaded(true);
     }
     init();
   }, []);
@@ -58,13 +61,14 @@ export function LanguageProvider({ children }: Readonly<{ children: React.ReactN
   const value = useMemo<LanguageContextValue>(
     () => ({
       language,
+      languageLoaded,
       setLanguage: async (lang) => {
         await AsyncStorage.setItem(LANGUAGE_KEY, lang);
         await applyLanguage(lang);
         setLanguage(lang);
       },
     }),
-    [language],
+    [language, languageLoaded],
   );
 
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;

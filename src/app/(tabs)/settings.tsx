@@ -1,12 +1,15 @@
+import { useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
+import { useRouter } from "expo-router";
 
 import { Ionicons } from "@expo/vector-icons";
 
+import { BottomSheet } from "@/components/bottom-sheet";
 import { ThemedText } from "@/components/themed-text";
 import {
   BorderRadius,
@@ -81,25 +84,19 @@ function ProfileCard() {
   );
 }
 
-function SectionHeader({ label }: { label: string }) {
+function SectionHeader({ label }: Readonly<{ label: string }>) {
   return <ThemedText style={styles.sectionHeader}>{label}</ThemedText>;
 }
 
-function SettingsRow({
-  icon,
-  label,
-  onPress,
-  destructive,
-  value,
-  selected,
-}: {
+type SettingsRowProps = Readonly<{
   icon: string;
   label: string;
   onPress?: () => void;
   destructive?: boolean;
   value?: string;
-  selected?: boolean;
-}) {
+}>;
+
+function SettingsRow({ icon, label, onPress, destructive, value }: SettingsRowProps) {
   return (
     <Pressable
       style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
@@ -112,18 +109,13 @@ function SettingsRow({
           color={destructive ? "#EF4444" : Palette.primaryShade4}
         />
       </View>
-      <ThemedText
-        style={[styles.rowLabel, destructive && styles.rowLabelDestructive]}
-      >
+      <ThemedText style={[styles.rowLabel, destructive && styles.rowLabelDestructive]}>
         {label}
       </ThemedText>
       {value ? (
-        <ThemedText style={styles.rowValue}>{value}</ThemedText>
-      ) : selected !== undefined ? (
-        <View
-          style={[styles.radioCircle, selected && styles.radioCircleSelected]}
-        >
-          {selected && <View style={styles.radioDot} />}
+        <View style={styles.rowValueGroup}>
+          <ThemedText style={styles.rowValue}>{value}</ThemedText>
+          <Ionicons name="chevron-forward" size={16} color={Palette.base500} />
         </View>
       ) : null}
     </Pressable>
@@ -134,6 +126,22 @@ export default function SettingsScreen() {
   const { t } = useTranslation();
   const { signOut, accessToken, user } = useAuth();
   const { language, setLanguage } = useLanguage();
+  const router = useRouter();
+  const [showLangSheet, setShowLangSheet] = useState(false);
+
+  function handleSelectLanguage(lang: (typeof SUPPORTED_LANGUAGES)[number]) {
+    if (accessToken && user) {
+      api
+        .patch("/users/profile", {
+          first_name: user.firstName,
+          last_name: user.lastName,
+          language: lang,
+        })
+        .catch(() => {});
+    }
+    setLanguage(lang).catch(() => {});
+    setShowLangSheet(false);
+  }
 
   function handleSignOut() {
     Alert.alert(
@@ -163,30 +171,23 @@ export default function SettingsScreen() {
           <View style={styles.section}>
             <SectionHeader label={t("settings.language")} />
             <View style={styles.card}>
-              {SUPPORTED_LANGUAGES.map((lang, index) => (
-                <View key={lang}>
-                  <SettingsRow
-                    icon="language-outline"
-                    label={LANGUAGE_LABELS[lang]}
-                    selected={language === lang}
-                    onPress={() => {
-                      if (accessToken && user) {
-                        api
-                          .patch("/users/profile", {
-                            first_name: user.firstName,
-                            last_name: user.lastName,
-                            language: lang,
-                          })
-                          .catch(() => {});
-                      }
-                      setLanguage(lang).catch(() => {});
-                    }}
-                  />
-                  {index < SUPPORTED_LANGUAGES.length - 1 && (
-                    <View style={styles.divider} />
-                  )}
-                </View>
-              ))}
+              <SettingsRow
+                icon="language-outline"
+                label={t("settings.language")}
+                value={LANGUAGE_LABELS[language]}
+                onPress={() => setShowLangSheet(true)}
+              />
+            </View>
+          </View>
+
+          <View style={styles.section}>
+            <SectionHeader label={t("settings.preferences")} />
+            <View style={styles.card}>
+              <SettingsRow
+                icon="notifications-outline"
+                label={t("settings.notifications")}
+                onPress={() => router.push("/(screens)/notifications")}
+              />
             </View>
           </View>
 
@@ -203,6 +204,30 @@ export default function SettingsScreen() {
           </View>
         </View>
       </ScrollView>
+
+      <BottomSheet
+        visible={showLangSheet}
+        onClose={() => setShowLangSheet(false)}
+        title={t("settings.language")}
+        maxHeight={320}
+      >
+        <View style={styles.langList}>
+          {SUPPORTED_LANGUAGES.map((lang, index) => (
+            <View key={lang}>
+              <Pressable
+                style={({ pressed }) => [styles.langRow, pressed && styles.langRowPressed]}
+                onPress={() => handleSelectLanguage(lang)}
+              >
+                <ThemedText style={styles.langLabel}>{LANGUAGE_LABELS[lang]}</ThemedText>
+                <View style={[styles.radio, language === lang && styles.radioSelected]}>
+                  {language === lang && <View style={styles.radioDot} />}
+                </View>
+              </Pressable>
+              {index < SUPPORTED_LANGUAGES.length - 1 && <View style={styles.divider} />}
+            </View>
+          ))}
+        </View>
+      </BottomSheet>
     </SafeAreaView>
   );
 }
@@ -332,14 +357,37 @@ const styles = StyleSheet.create({
   rowLabelDestructive: {
     color: "#EF4444",
   },
+  rowValueGroup: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.xs,
+  },
   rowValue: {
     fontFamily: Fonts.regular,
     fontSize: FontSizes.sm,
     color: Palette.base400,
   },
 
-  // Radio
-  radioCircle: {
+  // Language sheet
+  langList: {
+    paddingHorizontal: Spacing.lg,
+    paddingBottom: Spacing.md,
+  },
+  langRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 14,
+  },
+  langRowPressed: {
+    opacity: 0.6,
+  },
+  langLabel: {
+    flex: 1,
+    fontFamily: Fonts.medium,
+    fontSize: FontSizes.md,
+    color: Palette.white,
+  },
+  radio: {
     width: 20,
     height: 20,
     borderRadius: BorderRadius.full,
@@ -348,7 +396,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  radioCircleSelected: {
+  radioSelected: {
     borderColor: Palette.accent,
     backgroundColor: Palette.accent,
   },
@@ -358,11 +406,9 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.full,
     backgroundColor: Palette.background,
   },
-
-  // Divider
   divider: {
     height: 1,
-    backgroundColor: Palette.background,
-    marginLeft: Spacing.md + 32 + Spacing.md,
+    backgroundColor: Palette.primaryShade1,
+    marginLeft: Spacing.xs,
   },
 });

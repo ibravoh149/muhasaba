@@ -57,7 +57,8 @@ export function TahajjudLiveTimer({
 }>) {
   const { t } = useTranslation();
   const router = useRouter();
-  const { timerStatus, startTimer, stopTimer, cancelTimer, clearStopped } = useTahajjudTimer();
+  const { timerStatus, startTimer, stopTimer, cancelTimer, clearStopped } =
+    useTahajjudTimer();
   const { methodKey } = useCalculationMethod();
   const { prayers, hasLocation } = usePrayerTimes(methodKey);
   const { mutate: logActivity, isPending } = useLogActivity();
@@ -65,7 +66,8 @@ export function TahajjudLiveTimer({
 
   const [phase, setPhase] = useState<Phase>("timer");
 
-  const startedAt = timerStatus.status === "running" ? timerStatus.startedAt : null;
+  const startedAt =
+    timerStatus.status === "running" ? timerStatus.startedAt : null;
   const elapsedSeconds = useElapsedSeconds(startedAt);
 
   // When timer transitions to stopped, seed editable duration from durationSeconds
@@ -82,7 +84,9 @@ export function TahajjudLiveTimer({
   if (timerStatus.status !== prevTimerStatus) {
     setPrevTimerStatus(timerStatus.status);
     if (timerStatus.status === "stopped") {
-      setEditedMinutes(String(Math.max(1, Math.round(timerStatus.durationSeconds / 60))));
+      setEditedMinutes(
+        String(Math.max(1, Math.round(timerStatus.durationSeconds / 60))),
+      );
     }
     if (timerStatus.status === "idle") {
       setEditedMinutes("");
@@ -122,7 +126,8 @@ export function TahajjudLiveTimer({
 
     const timerDateKey =
       timerStatus.status === "stopped" ? timerStatus.dateKey : todayKey();
-    const targetMinutes = (config?.config as { target?: number } | undefined)?.target ?? 0;
+    const targetMinutes =
+      (config?.config as { target?: number } | undefined)?.target ?? 0;
 
     logActivity(
       {
@@ -212,7 +217,9 @@ export function TahajjudLiveTimer({
       {/* Clock display */}
       <View style={styles.clockContainer}>
         <View style={styles.clockFace}>
-          <ThemedText style={[styles.clockText, isRunning && styles.clockTextRunning]}>
+          <ThemedText
+            style={[styles.clockText, isRunning && styles.clockTextRunning]}
+          >
             {formatElapsed(clockSeconds)}
           </ThemedText>
         </View>
@@ -275,10 +282,10 @@ const styles = StyleSheet.create({
     borderColor: Palette.base700,
     paddingHorizontal: Spacing.xl,
     paddingVertical: Spacing.md,
-    flex:1, 
-    justifyContent:"center", 
-    alignItems:'center',
-    width:"80%"
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    width: "90%",
   },
   clockText: {
     fontFamily: Fonts.digital,

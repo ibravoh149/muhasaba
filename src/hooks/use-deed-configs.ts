@@ -9,7 +9,17 @@ type UpdateCategoryPayload =
   | (BasePayload & { key: 'fard'; fard: { prayers: string[]; frequency?: DeedFrequency } }) // we must not send frequency for fard to the backend
   | (BasePayload & { key: 'nawafil'; nawafil: { prayers: string[]; frequency?: DeedFrequency } }) // we must not send frequency for nwafil to the backend
   | (BasePayload & { key: 'tahajjud'; tahajjud: { target: number; frequency?: DeedFrequency } }) // we must not send frequency for tahajjud to the backend
-  | (BasePayload & { key: 'jumaat'; jumaat: { target: number; frequency?: DeedFrequency } }); // we must not send frequency for jumaat to the backend
+  | (BasePayload & { key: 'jumaat'; jumaat: { target: number; frequency?: DeedFrequency } }) // we must not send frequency for jumaat to the backend
+  | (BasePayload & {
+      key: 'quran';
+      quran: {
+        target: number | string;
+        target_format: 'fixed' | 'range';
+        unit: 'pages' | 'minutes';
+        frequency: DeedFrequency;
+        target_days?: string[];
+      };
+    });
   // other goal types can have frequency sent
 
 export function useUserDeedConfigs() {

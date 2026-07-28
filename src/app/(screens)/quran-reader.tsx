@@ -1,0 +1,880 @@
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  AppState,
+  FlatList,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+  type ViewToken,
+} from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+
+import { Ionicons } from '@expo/vector-icons';
+import { useQueryClient } from '@tanstack/react-query';
+
+import { ProgressBar } from '@/components/progress-bar';
+import { ThemedButton } from '@/components/themed-button';
+import { ThemedText } from '@/components/themed-text';
+import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
+import { useLanguage } from '@/context/language';
+import { useQuranSession } from '@/context/quran-session-context';
+import { useLogActivity } from '@/hooks/use-activity-log';
+import { useQuranChapters } from '@/hooks/use-quran-chapters';
+import { useQuranPage } from '@/hooks/use-quran-page';
+import {
+  fetchPageVerses,
+  type QuranChapter,
+  type QuranVerse,
+  toArabicNumerals,
+  TOTAL_QURAN_PAGES,
+  TRANSLATION_IDS,
+} from '@/lib/quran-api';
+
+type Params = {
+  configId: string;
+  categoryId: string;
+  mode: string;
+  target: string;
+  targetMin: string;
+  startPage: string;
+};
+
+type PageItem =
+  | { type: 'surah'; chapter: QuranChapter }
+  | { type: 'verse'; verse: QuranVerse };
+
+type BlobItem =
+  | { type: 'surah'; chapter: QuranChapter }
+  | { type: 'blob'; key: string; verses: QuranVerse[] };
+
+type PaperMode = 'light' | 'dark';
+
+type PaperTheme = {
+  pageBg: string;
+  cardBg: string;
+  arabicText: string;
+  translationText: string;
+  verseRefColor: string;
+  verseRefBg: string;
+  divider: string;
+  surahBorderColor: string;
+  bismillahText: string;
+  surahArabicColor: string;
+  pageNumColor: string;
+};
+
+const LIGHT_THEME: PaperTheme = {
+  pageBg: '#F5EDD8',
+  cardBg: 'rgba(0,0,0,0.05)',
+  arabicText: '#1A1008',
+  translationText: '#4A3520',
+  verseRefColor: '#8B6914',
+  verseRefBg: 'rgba(139,105,20,0.14)',
+  divider: 'rgba(0,0,0,0.1)',
+  surahBorderColor: '#C9B99A',
+  bismillahText: '#1A1008',
+  surahArabicColor: '#3D2008',
+  pageNumColor: '#8B6914',
+};
+
+const DARK_THEME: PaperTheme = {
+  pageBg: Palette.background,
+  cardBg: Palette.primaryShade1,
+  arabicText: Palette.white,
+  translationText: Palette.base400,
+  verseRefColor: Palette.primaryShade4,
+  verseRefBg: Palette.secondaryTint,
+  divider: Palette.background,
+  surahBorderColor: Palette.primaryShade1,
+  bismillahText: Palette.white,
+  surahArabicColor: Palette.primaryShade4,
+  pageNumColor: Palette.base500,
+};
+
+// Pages ordered right-to-left so page 1 appears on the right and
+// swiping right advances forward — matching a physical Quran.
+const ALL_PAGES_RTL = Array.from({ length: TOTAL_QURAN_PAGES }, (_, i) => TOTAL_QURAN_PAGES - i);
+const VIEWABILITY_CONFIG = { viewAreaCoveragePercentThreshold: 50 };
+
+function todayKey(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function getChapterIdForVerse(verseKey: string): number {
+  return Number.parseInt(verseKey.split(':')[0], 10);
+}
+
+function stripHtml(text: string): string {
+  let result = '';
+  let inTag = false;
+  for (const ch of text) {
+    if (ch === '<') { inTag = true; continue; }
+    if (ch === '>') { inTag = false; continue; }
+    if (!inTag) result += ch;
+  }
+  return result.trim();
+}
+
+// ─── Progress header ──────────────────────────────────────────────────────────
+
+function ProgressHeader({
+  mode,
+  pagesRead,
+  liveSeconds,
+  targetMin,
+  paperMode,
+  showTranslation,
+  hasTranslationSupport,
+  onBack,
+  onTogglePaper,
+  onToggleTranslation,
+}: Readonly<{
+  mode: string;
+  pagesRead: number;
+  liveSeconds: number;
+  targetMin: number;
+  paperMode: PaperMode;
+  showTranslation: boolean;
+  hasTranslationSupport: boolean;
+  onBack: () => void;
+  onTogglePaper: () => void;
+  onToggleTranslation: () => void;
+}>) {
+  const { t } = useTranslation();
+  const isPages = mode === 'pages';
+  const done = isPages ? pagesRead : Math.floor(liveSeconds / 60);
+  const progress = targetMin > 0 ? Math.min(done / targetMin, 1) * 100 : 0;
+  const progressLabel = isPages
+    ? t('quranReader.pagesProgress', { done, target: targetMin })
+    : t('quranReader.timeProgress', { done, target: targetMin });
+
+  return (
+    <View style={styles.header}>
+      <Pressable style={styles.headerBtn} onPress={onBack} hitSlop={8}>
+        <Ionicons name="chevron-back" size={22} color={Palette.white} />
+      </Pressable>
+      <View style={styles.progressArea}>
+        <ThemedText style={styles.progressLabel}>{progressLabel}</ThemedText>
+        <ProgressBar progress={progress} />
+      </View>
+      {hasTranslationSupport ? (
+        <Pressable style={styles.headerBtn} onPress={onToggleTranslation} hitSlop={8}>
+          <Ionicons
+            name="globe-outline"
+            size={20}
+            color={showTranslation ? Palette.accent : Palette.base500}
+          />
+        </Pressable>
+      ) : null}
+      <Pressable style={styles.headerBtn} onPress={onTogglePaper} hitSlop={8}>
+        <Ionicons
+          name={paperMode === 'light' ? 'moon-outline' : 'sunny-outline'}
+          size={20}
+          color={Palette.white}
+        />
+      </Pressable>
+    </View>
+  );
+}
+
+// ─── Surah banner ─────────────────────────────────────────────────────────────
+
+function SurahBanner({
+  chapter,
+  theme,
+}: Readonly<{
+  chapter: QuranChapter;
+  theme: PaperTheme;
+}>) {
+  const showBismillah = chapter.id !== 1 && chapter.id !== 9;
+  return (
+    <View
+      style={[
+        styles.surahBanner,
+        { borderTopColor: theme.surahBorderColor, borderBottomColor: theme.surahBorderColor },
+      ]}
+    >
+      <ThemedText style={[styles.surahNameArabic, { color: theme.surahArabicColor }]}>
+        {chapter.name_arabic}
+      </ThemedText>
+      {showBismillah ? (
+        <ThemedText style={[styles.bismillah, { color: theme.bismillahText }]}>
+          {'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ'}
+        </ThemedText>
+      ) : null}
+    </View>
+  );
+}
+
+// ─── Verse card (translation mode) ───────────────────────────────────────────
+
+function VerseCard({
+  verse,
+  theme,
+}: Readonly<{
+  verse: QuranVerse;
+  theme: PaperTheme;
+}>) {
+  const rawTranslation = verse.translations?.[0]?.text;
+  const translation = rawTranslation ? stripHtml(rawTranslation) : undefined;
+
+  return (
+    <View style={[styles.verseCard, { backgroundColor: theme.cardBg }]}>
+      <View style={[styles.verseRefBadge, { backgroundColor: theme.verseRefBg }]}>
+        <ThemedText style={[styles.verseRefText, { color: theme.verseRefColor }]}>
+          {verse.verse_key}
+        </ThemedText>
+      </View>
+      <ThemedText style={[styles.arabicText, { color: theme.arabicText }]}>
+        {verse.text_uthmani}
+      </ThemedText>
+      {translation ? (
+        <>
+          <View style={[styles.verseDivider, { backgroundColor: theme.divider }]} />
+          <ThemedText style={[styles.translationText, { color: theme.translationText }]}>
+            {translation}
+          </ThemedText>
+        </>
+      ) : null}
+    </View>
+  );
+}
+
+// ─── Blob page content (no translation) ──────────────────────────────────────
+
+function BlobPageContent({
+  pageNumber,
+  verses,
+  chapters,
+  theme,
+}: Readonly<{
+  pageNumber: number;
+  verses: QuranVerse[];
+  chapters: QuranChapter[] | undefined;
+  theme: PaperTheme;
+}>) {
+  const { t } = useTranslation();
+
+  const blobItems = useMemo<BlobItem[]>(() => {
+    const result: BlobItem[] = [];
+    let currentChapterId = -1;
+    let groupVerses: QuranVerse[] = [];
+
+    for (const v of verses) {
+      const chapterId = getChapterIdForVerse(v.verse_key);
+
+      if (chapterId !== currentChapterId) {
+        if (groupVerses.length > 0) {
+          result.push({ type: 'blob', key: groupVerses[0].verse_key, verses: [...groupVerses] });
+          groupVerses = [];
+        }
+        if (v.verse_number === 1) {
+          const ch = chapters?.find((c) => c.id === chapterId);
+          if (ch) result.push({ type: 'surah', chapter: ch });
+        }
+        currentChapterId = chapterId;
+      }
+      groupVerses.push(v);
+    }
+
+    if (groupVerses.length > 0) {
+      result.push({ type: 'blob', key: groupVerses[0].verse_key, verses: [...groupVerses] });
+    }
+
+    return result;
+  }, [verses, chapters]);
+
+  return (
+    <ScrollView
+      style={[styles.pageScroll, { backgroundColor: theme.pageBg }]}
+      contentContainerStyle={styles.pageContent}
+      showsVerticalScrollIndicator={false}
+    >
+      {blobItems.map((item) => {
+        if (item.type === 'surah') {
+          return <SurahBanner key={`surah-${item.chapter.id}`} chapter={item.chapter} theme={theme} />;
+        }
+        return (
+          <ThemedText key={item.key} style={[styles.verseText, { color: theme.arabicText }]}>
+            {item.verses.map((v, i) => (
+              <Fragment key={v.verse_key}>
+                {v.text_uthmani}
+                {' '}
+                <ThemedText style={{ color: theme.verseRefColor }}>
+                  {'۝'}{toArabicNumerals(v.verse_number)}
+                </ThemedText>
+                {i < item.verses.length - 1 ? '  ' : ''}
+              </Fragment>
+            ))}
+          </ThemedText>
+        );
+      })}
+      <ThemedText style={[styles.pageNumber, { color: theme.pageNumColor }]}>
+        {t('quranReader.pageIndicator', { page: pageNumber })}
+      </ThemedText>
+    </ScrollView>
+  );
+}
+
+// ─── Card page content (with translation) ────────────────────────────────────
+
+function CardPageContent({
+  pageNumber,
+  verses,
+  chapters,
+  theme,
+}: Readonly<{
+  pageNumber: number;
+  verses: QuranVerse[];
+  chapters: QuranChapter[] | undefined;
+  theme: PaperTheme;
+}>) {
+  const { t } = useTranslation();
+
+  const pageItems = useMemo<PageItem[]>(() => {
+    if (!chapters) return verses.map((v) => ({ type: 'verse' as const, verse: v }));
+    const result: PageItem[] = [];
+    let lastChapterId = -1;
+    for (const v of verses) {
+      const chapterId = getChapterIdForVerse(v.verse_key);
+      if (v.verse_number === 1 && chapterId !== lastChapterId) {
+        const ch = chapters.find((c) => c.id === chapterId);
+        if (ch) result.push({ type: 'surah', chapter: ch });
+        lastChapterId = chapterId;
+      }
+      result.push({ type: 'verse', verse: v });
+    }
+    return result;
+  }, [verses, chapters]);
+
+  return (
+    <ScrollView
+      style={[styles.pageScroll, { backgroundColor: theme.pageBg }]}
+      contentContainerStyle={styles.pageContent}
+      showsVerticalScrollIndicator={false}
+    >
+      {pageItems.map((item) => {
+        if (item.type === 'surah') {
+          return <SurahBanner key={`surah-${item.chapter.id}`} chapter={item.chapter} theme={theme} />;
+        }
+        return <VerseCard key={item.verse.verse_key} verse={item.verse} theme={theme} />;
+      })}
+      <ThemedText style={[styles.pageNumber, { color: theme.pageNumColor }]}>
+        {t('quranReader.pageIndicator', { page: pageNumber })}
+      </ThemedText>
+    </ScrollView>
+  );
+}
+
+// ─── Page container ───────────────────────────────────────────────────────────
+
+function QuranPageView({
+  pageNumber,
+  chapters,
+  translationId,
+  theme,
+}: Readonly<{
+  pageNumber: number;
+  chapters: QuranChapter[] | undefined;
+  translationId: number | undefined;
+  theme: PaperTheme;
+}>) {
+  const { t } = useTranslation();
+  const { data: verses, isPending, isError, refetch } = useQuranPage(pageNumber, translationId);
+
+  if (isPending) {
+    return (
+      <View style={[styles.pageCenter, { backgroundColor: theme.pageBg }]}>
+        <ActivityIndicator color={Palette.primary} />
+      </View>
+    );
+  }
+
+  if (isError || !verses) {
+    return (
+      <View style={[styles.pageCenter, { backgroundColor: theme.pageBg }]}>
+        <ThemedText style={styles.errorText}>{t('common.error')}</ThemedText>
+        <Pressable style={styles.retryBtn} onPress={() => refetch()}>
+          <ThemedText style={styles.retryLabel}>{t('quranReader.retryPage')}</ThemedText>
+        </Pressable>
+      </View>
+    );
+  }
+
+  if (translationId !== undefined) {
+    return (
+      <CardPageContent pageNumber={pageNumber} verses={verses} chapters={chapters} theme={theme} />
+    );
+  }
+
+  return (
+    <BlobPageContent pageNumber={pageNumber} verses={verses} chapters={chapters} theme={theme} />
+  );
+}
+
+// ─── Target met prompt ────────────────────────────────────────────────────────
+
+function TargetMetPrompt({
+  mode,
+  pagesRead,
+  liveSeconds,
+  onSubmit,
+  onKeepReading,
+  isLogging,
+}: Readonly<{
+  mode: string;
+  pagesRead: number;
+  liveSeconds: number;
+  onSubmit: () => void;
+  onKeepReading: () => void;
+  isLogging: boolean;
+}>) {
+  const { t } = useTranslation();
+  const isPages = mode === 'pages';
+  const summaryValue = isPages ? pagesRead : Math.floor(liveSeconds / 60);
+  const summaryLabel = isPages
+    ? t('goalConfig.quran.pages', { count: summaryValue })
+    : t('goalConfig.quran.mins', { count: summaryValue });
+
+  return (
+    <View style={styles.promptOverlay}>
+      <View style={styles.promptCard}>
+        <Ionicons name="checkmark-circle" size={48} color={Palette.accent} />
+        <ThemedText style={styles.promptTitle}>{t('quranReader.targetMetTitle')}</ThemedText>
+        <ThemedText style={styles.promptSubtitle}>
+          {t('quranReader.targetMetSubtitle', { value: summaryLabel })}
+        </ThemedText>
+        <View style={styles.promptActions}>
+          <ThemedButton
+            label={t('quranReader.submitProgress')}
+            onPress={onSubmit}
+            loading={isLogging}
+            fullWidth
+          />
+          <ThemedButton
+            label={t('quranReader.keepReading')}
+            variant="secondary"
+            onPress={onKeepReading}
+            fullWidth
+          />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+// ─── Reader screen ────────────────────────────────────────────────────────────
+
+export default function QuranReaderScreen() {
+  const router = useRouter();
+  const { width } = useWindowDimensions();
+  const params = useLocalSearchParams<Params>();
+  const startPageNum = Number.parseInt(params.startPage ?? '1', 10) || 1;
+  const targetMinNum = Number.parseInt(params.targetMin ?? '1', 10) || 1;
+
+  const { language, languageLoaded } = useLanguage();
+  const hasTranslationSupport = languageLoaded && TRANSLATION_IDS[language] !== undefined;
+  const [showTranslation, setShowTranslation] = useState(true);
+  const [paperMode, setPaperMode] = useState<PaperMode>('light');
+
+  const theme = paperMode === 'light' ? LIGHT_THEME : DARK_THEME;
+  const effectiveTranslationId =
+    showTranslation && hasTranslationSupport ? TRANSLATION_IDS[language] : undefined;
+
+  const {
+    session,
+    pagesRead,
+    liveSeconds,
+    isTargetMet,
+    initSession,
+    onPageChange,
+    pauseReading,
+    resumeReading,
+    clearSession,
+  } = useQuranSession();
+  const { data: chapters } = useQuranChapters();
+  const { mutate: logActivity, isPending: isLogging } = useLogActivity();
+  const queryClient = useQueryClient();
+
+  const [showPrompt, setShowPrompt] = useState(false);
+  const prevTargetMet = useRef(false);
+  const currentPageRef = useRef(startPageNum);
+
+  const pauseRef = useRef(pauseReading);
+  const resumeRef = useRef(resumeReading);
+  const onPageChangeRef = useRef(onPageChange);
+  const translationIdRef = useRef(effectiveTranslationId);
+
+  function prefetchAhead(fromPage: number) {
+    const tid = translationIdRef.current;
+    for (let i = 1; i <= 3; i++) {
+      const p = fromPage + i;
+      if (p > TOTAL_QURAN_PAGES) break;
+      queryClient.prefetchQuery({
+        queryKey: ['quran-page', p, tid ?? 0],
+        queryFn: () => fetchPageVerses(p, tid),
+        staleTime: Infinity,
+      }).catch(() => {});
+    }
+  }
+
+  const prefetchAheadRef = useRef(prefetchAhead);
+
+  useLayoutEffect(() => {
+    pauseRef.current = pauseReading;
+    resumeRef.current = resumeReading;
+    onPageChangeRef.current = onPageChange;
+    translationIdRef.current = effectiveTranslationId;
+    prefetchAheadRef.current = prefetchAhead;
+  });
+
+  useEffect(() => {
+    initSession({
+      configId: params.configId ?? '',
+      categoryId: params.categoryId ?? '',
+      mode: params.mode === 'minutes' ? 'minutes' : 'pages',
+      target: params.target ?? '',
+      targetMin: targetMinNum,
+      startPage: startPageNum,
+    }).catch(() => {});
+    prefetchAheadRef.current(startPageNum);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      resumeRef.current();
+      return () => { pauseRef.current(); };
+    }, []),
+  );
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') resumeRef.current();
+      else pauseRef.current();
+    });
+    return () => sub.remove();
+  }, []);
+
+  useEffect(() => {
+    if (isTargetMet && !prevTargetMet.current) {
+      setShowPrompt(true);
+    }
+    prevTargetMet.current = isTargetMet;
+  }, [isTargetMet]);
+
+  const getItemLayout = useCallback(
+    (_: unknown, index: number) => ({ length: width, offset: width * index, index }),
+    [width],
+  );
+
+  const onViewableItemsChanged = useCallback(({ viewableItems }: { viewableItems: ViewToken[] }) => {
+    if (viewableItems.length === 0) return;
+    // Data is ordered RTL [604..1], so page = TOTAL - index
+    const newPage = TOTAL_QURAN_PAGES - (viewableItems[0].index ?? 0);
+    const prev = currentPageRef.current;
+    if (newPage !== prev) {
+      onPageChangeRef.current(prev, newPage);
+      currentPageRef.current = newPage;
+      prefetchAheadRef.current(newPage);
+    }
+  }, []);
+
+  function handleSubmit() {
+    const isPages = params.mode !== 'minutes';
+    const value = isPages
+      ? { pages: pagesRead }
+      : { duration: Math.floor(liveSeconds / 60) };
+    logActivity(
+      {
+        category_id: params.categoryId ?? '',
+        user_deed_config_id: params.configId ?? '',
+        date: todayKey(),
+        value,
+      },
+      {
+        onSuccess: () => { clearSession().catch(() => {}); router.back(); },
+        onError: () => { clearSession().catch(() => {}); router.back(); },
+      },
+    );
+  }
+
+  function handleKeepReading() {
+    const isPages = params.mode !== 'minutes';
+    const value = isPages
+      ? { pages: pagesRead }
+      : { duration: Math.floor(liveSeconds / 60) };
+    logActivity({
+      category_id: params.categoryId ?? '',
+      user_deed_config_id: params.configId ?? '',
+      date: todayKey(),
+      value,
+    });
+    setShowPrompt(false);
+  }
+
+  function handleBack() {
+    pauseReading();
+    router.back();
+  }
+
+  const renderItem = useCallback(
+    (info: { item: number }) => (
+      <View style={[styles.page, { width }]}>
+        <QuranPageView
+          pageNumber={info.item}
+          chapters={chapters}
+          translationId={effectiveTranslationId}
+          theme={theme}
+        />
+      </View>
+    ),
+    [width, chapters, effectiveTranslationId, theme],
+  );
+
+  const keyExtractor = useCallback((n: number) => String(n), []);
+
+  return (
+    <SafeAreaView style={styles.root} edges={['top']}>
+      <Stack.Screen options={{ headerShown: false }} />
+
+      <ProgressHeader
+        mode={params.mode ?? 'pages'}
+        pagesRead={pagesRead}
+        liveSeconds={liveSeconds}
+        targetMin={targetMinNum}
+        paperMode={paperMode}
+        showTranslation={showTranslation}
+        hasTranslationSupport={hasTranslationSupport}
+        onBack={handleBack}
+        onTogglePaper={() => setPaperMode((m) => (m === 'light' ? 'dark' : 'light'))}
+        onToggleTranslation={() => setShowTranslation((v) => !v)}
+      />
+
+      <FlatList
+        style={styles.flatList}
+        data={ALL_PAGES_RTL}
+        renderItem={renderItem}
+        keyExtractor={keyExtractor}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        getItemLayout={getItemLayout}
+        initialScrollIndex={TOTAL_QURAN_PAGES - startPageNum}
+        onViewableItemsChanged={onViewableItemsChanged}
+        viewabilityConfig={VIEWABILITY_CONFIG}
+        windowSize={3}
+        initialNumToRender={3}
+        maxToRenderPerBatch={3}
+        removeClippedSubviews
+      />
+
+      {showPrompt && (
+        <TargetMetPrompt
+          mode={params.mode ?? 'pages'}
+          pagesRead={pagesRead}
+          liveSeconds={liveSeconds}
+          onSubmit={handleSubmit}
+          onKeepReading={handleKeepReading}
+          isLogging={isLogging}
+        />
+      )}
+
+      {!session && (
+        <View style={styles.initOverlay} pointerEvents="none">
+          <ActivityIndicator color={Palette.primary} />
+        </View>
+      )}
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: Palette.background,
+  },
+
+  // Header
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    gap: Spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: Palette.primaryShade1,
+  },
+  headerBtn: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  progressArea: {
+    flex: 1,
+    gap: 6,
+  },
+  progressLabel: {
+    fontFamily: Fonts.medium,
+    fontSize: FontSizes.xs,
+    color: Palette.base400,
+  },
+
+  flatList: {
+    flex: 1,
+  },
+
+  // Page
+  page: {
+    flex: 1,
+  },
+  pageScroll: {
+    flex: 1,
+  },
+  pageContent: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.lg,
+    gap: Spacing.sm,
+  },
+  pageCenter: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.md,
+  },
+  pageNumber: {
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.xs,
+    textAlign: 'center',
+    marginTop: Spacing.md,
+    marginBottom: Spacing.sm,
+  },
+
+  // Surah banner
+  surahBanner: {
+    alignItems: 'center',
+    gap: Spacing.sm,
+    paddingVertical: Spacing.md,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+  },
+  surahNameArabic: {
+    fontFamily: 'AmiriQuran',
+    fontSize: FontSizes.xl,
+    textAlign: 'center',
+  },
+  bismillah: {
+    fontFamily: 'AmiriQuran',
+    fontSize: FontSizes.lg,
+    textAlign: 'center',
+    writingDirection: 'rtl',
+  },
+
+  // Blob text (no-translation mode)
+  verseText: {
+    fontFamily: 'AmiriQuran',
+    fontSize: 22,
+    lineHeight: 62,
+    textAlign: 'justify',
+    writingDirection: 'rtl',
+  },
+
+  // Verse card (translation mode)
+  verseCard: {
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.md,
+    gap: Spacing.sm,
+  },
+  verseRefBadge: {
+    alignSelf: 'flex-end',
+    borderRadius: BorderRadius.full,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 3,
+  },
+  verseRefText: {
+    fontFamily: Fonts.medium,
+    fontSize: FontSizes.xs,
+  },
+  arabicText: {
+    fontFamily: 'AmiriQuran',
+    fontSize: 22,
+    lineHeight: 62,
+    textAlign: 'right',
+    writingDirection: 'rtl',
+  },
+  verseDivider: {
+    height: 1,
+  },
+  translationText: {
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.sm,
+    lineHeight: 21,
+  },
+
+  // Error/retry
+  errorText: {
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.md,
+    color: Palette.base400,
+  },
+  retryBtn: {
+    backgroundColor: Palette.primary,
+    borderRadius: BorderRadius.full,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
+  },
+  retryLabel: {
+    fontFamily: Fonts.semiBold,
+    fontSize: FontSizes.sm,
+    color: Palette.white,
+  },
+
+  // Target met prompt
+  promptOverlay: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(0,0,0,0.75)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.lg,
+  },
+  promptCard: {
+    backgroundColor: Palette.primaryShade1,
+    borderRadius: BorderRadius.xl,
+    padding: Spacing.xl,
+    alignItems: 'center',
+    gap: Spacing.md,
+    width: '100%',
+  },
+  promptTitle: {
+    fontFamily: Fonts.bold,
+    fontSize: FontSizes.xl,
+    color: Palette.white,
+    textAlign: 'center',
+  },
+  promptSubtitle: {
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.md,
+    color: Palette.base400,
+    textAlign: 'center',
+  },
+  promptActions: {
+    width: '100%',
+    gap: Spacing.sm,
+    marginTop: Spacing.sm,
+  },
+
+  // Init overlay
+  initOverlay: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});
