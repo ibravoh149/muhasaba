@@ -72,15 +72,27 @@ export function DatePickerSheet({
   selectedDate,
   onSelect,
   calendarType,
+  minDate,
+  maxDate,
 }: Readonly<{
   visible: boolean;
   onClose: () => void;
   selectedDate: Date;
   onSelect: (date: Date) => void;
   calendarType: CalendarType;
+  minDate?: Date;
+  maxDate?: Date;
 }>) {
   const { i18n } = useTranslation();
   const today = useMemo(() => startOfDay(new Date()), []);
+  // When minDate is set (future-date mode) and no maxDate is given, don't cap at today.
+  // When neither prop is passed, cap at today (existing questionnaire behavior).
+  const effectiveMax = useMemo(() => {
+    if (maxDate) return startOfDay(maxDate);
+    if (minDate) return new Date(9999, 11, 31);
+    return today;
+  }, [maxDate, minDate, today]);
+  const effectiveMin = useMemo(() => (minDate ? startOfDay(minDate) : null), [minDate]);
   const [view, setView] = useState(() => initView(selectedDate, calendarType));
   const [prevVisible, setPrevVisible] = useState(false);
 
@@ -117,19 +129,29 @@ export function DatePickerSheet({
     [i18n.language],
   );
 
-  // Disable next-month button if its first day is in the future
   const canGoNext = useMemo(() => {
     if (isGregorian) {
       const nm = view.month === 11 ? 0 : view.month + 1;
       const ny = view.month === 11 ? view.year + 1 : view.year;
-      return startOfDay(new Date(ny, nm, 1)) <= today;
+      return startOfDay(new Date(ny, nm, 1)) <= effectiveMax;
     }
     const nm = view.month === 12 ? 1 : view.month + 1;
     const ny = view.month === 12 ? view.year + 1 : view.year;
-    return startOfDay(hijriMonthStart(ny, nm)) <= today;
-  }, [isGregorian, view.year, view.month, today]);
+    return startOfDay(hijriMonthStart(ny, nm)) <= effectiveMax;
+  }, [isGregorian, view.year, view.month, effectiveMax]);
+
+  const canGoPrev = useMemo(() => {
+    if (!effectiveMin) return true;
+    if (isGregorian) {
+      return view.year > effectiveMin.getFullYear() ||
+        (view.year === effectiveMin.getFullYear() && view.month > effectiveMin.getMonth());
+    }
+    const hMin = toHijri(effectiveMin);
+    return view.year > hMin.year || (view.year === hMin.year && view.month > hMin.month);
+  }, [isGregorian, view.year, view.month, effectiveMin]);
 
   function prevMonth() {
+    if (!canGoPrev) return;
     setView((v) => {
       if (isGregorian) {
         return v.month === 0 ? { year: v.year - 1, month: 11 } : { ...v, month: v.month - 1 };
@@ -150,7 +172,8 @@ export function DatePickerSheet({
 
   function handleCellPress(cell: NonNullable<Cell>) {
     const d = startOfDay(cell.date);
-    if (d > today) return;
+    if (d > effectiveMax) return;
+    if (effectiveMin && d < effectiveMin) return;
     onSelect(d);
     onClose();
   }
@@ -159,8 +182,8 @@ export function DatePickerSheet({
     <BottomSheet visible={visible} onClose={onClose}>
       <View style={styles.content}>
         <View style={styles.monthNav}>
-          <Pressable onPress={prevMonth} hitSlop={12}>
-            <Ionicons name="chevron-back" size={20} color={Palette.white} />
+          <Pressable onPress={prevMonth} hitSlop={12} disabled={!canGoPrev}>
+            <Ionicons name="chevron-back" size={20} color={canGoPrev ? Palette.white : Palette.base600} />
           </Pressable>
           <ThemedText style={styles.monthLabel}>{monthLabel}</ThemedText>
           <Pressable onPress={nextMonth} hitSlop={12} disabled={!canGoNext}>
@@ -186,16 +209,16 @@ export function DatePickerSheet({
               return <View key={`e${i}`} style={styles.cell} />;
             }
             const d = startOfDay(cell.date);
-            const isFuture = d > today;
+            const isDisabled = d > effectiveMax || (effectiveMin !== null && d < effectiveMin);
             const isToday = isSameDay(d, today);
             const isSelected = isSameDay(cell.date, selectedDate);
             return (
               <Pressable
-                 
+
                 key={i}
                 style={styles.cell}
                 onPress={() => handleCellPress(cell)}
-                disabled={isFuture}
+                disabled={isDisabled}
               >
                 <View
                   style={[
@@ -208,7 +231,7 @@ export function DatePickerSheet({
                     style={[
                       styles.cellText,
                       isSelected && styles.cellTextSelected,
-                      isFuture && styles.cellTextFuture,
+                      isDisabled && styles.cellTextFuture,
                       isToday && !isSelected && styles.cellTextToday,
                     ]}
                   >
