@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -26,7 +26,7 @@ import {
   SUPPORTED_LANGUAGES,
   useLanguage,
 } from "@/context/language";
-import { useProfile } from "@/hooks/use-profile";
+import { useProfile, useUpdateProfile } from "@/hooks/use-profile";
 import { api } from "@/lib/api";
 
 function ProfileCard() {
@@ -122,12 +122,56 @@ function SettingsRow({ icon, label, onPress, destructive, value }: SettingsRowPr
   );
 }
 
+function ToggleRow({
+  icon,
+  label,
+  subtitle,
+  isOn,
+  onToggle,
+}: Readonly<{
+  icon: string;
+  label: string;
+  subtitle?: string;
+  isOn: boolean;
+  onToggle: () => void;
+}>) {
+  return (
+    <View style={styles.toggleRow}>
+      <View style={styles.toggleIcon}>
+        <Ionicons name={icon as never} size={18} color={Palette.primaryShade4} />
+      </View>
+      <View style={styles.toggleTextGroup}>
+        <ThemedText style={styles.toggleLabel}>{label}</ThemedText>
+        {subtitle ? (
+          <ThemedText style={styles.toggleSubtitle}>{subtitle}</ThemedText>
+        ) : null}
+      </View>
+      <Switch
+        value={isOn}
+        onValueChange={onToggle}
+        trackColor={{ false: Palette.base700, true: Palette.primary }}
+        thumbColor={Palette.white}
+        ios_backgroundColor={Palette.base700}
+      />
+    </View>
+  );
+}
+
 export default function SettingsScreen() {
   const { t } = useTranslation();
   const { signOut, accessToken, user } = useAuth();
   const { language, setLanguage } = useLanguage();
   const router = useRouter();
   const [showLangSheet, setShowLangSheet] = useState(false);
+
+  const { data: profile } = useProfile();
+  const { mutate: updateProfile } = useUpdateProfile();
+
+  const discoverable = profile?.is_discoverable ?? false;
+
+  function handleDiscoverableChange() {
+    updateProfile({ is_discoverable: !discoverable });
+  }
 
   function handleSelectLanguage(lang: (typeof SUPPORTED_LANGUAGES)[number]) {
     if (accessToken && user) {
@@ -187,6 +231,19 @@ export default function SettingsScreen() {
                 icon="notifications-outline"
                 label={t("settings.notifications")}
                 onPress={() => router.push("/(screens)/notifications")}
+              />
+            </View>
+          </View>
+
+          <View style={styles.section}>
+            <SectionHeader label={t("settings.privacy")} />
+            <View style={styles.card}>
+              <ToggleRow
+                icon="eye-outline"
+                label={t("settings.discoverability")}
+                subtitle={t("settings.discoverabilityDesc")}
+                isOn={discoverable}
+                onToggle={handleDiscoverableChange}
               />
             </View>
           </View>
@@ -363,6 +420,35 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
   },
   rowValue: {
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.sm,
+    color: Palette.base400,
+  },
+  toggleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.md,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 14,
+  },
+  toggleIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: BorderRadius.md,
+    backgroundColor: Palette.secondaryTint,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  toggleTextGroup: {
+    flex: 1,
+    gap: 2,
+  },
+  toggleLabel: {
+    fontFamily: Fonts.medium,
+    fontSize: FontSizes.md,
+    color: Palette.white,
+  },
+  toggleSubtitle: {
     fontFamily: Fonts.regular,
     fontSize: FontSizes.sm,
     color: Palette.base400,

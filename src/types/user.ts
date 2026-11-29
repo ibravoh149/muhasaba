@@ -44,6 +44,7 @@ export type ProfileResponse = {
   createdAt: string;
   updatedAt: string;
   has_activity: boolean;
+  is_discoverable: boolean;
 };
 
 export type UpdateProfileBody = {
@@ -53,6 +54,7 @@ export type UpdateProfileBody = {
   avatar?: string;
   language?: string;
   location?: Partial<UserLocation>;
+  is_discoverable?: boolean;
 };
 
 export type UpdateNotificationSettingBody = {
