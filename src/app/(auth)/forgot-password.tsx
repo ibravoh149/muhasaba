@@ -101,7 +101,7 @@ export default function ForgotPasswordScreen() {
           <View style={styles.actions}>
             <ThemedButton
               label={t("auth.sendResetLink")}
-              onPress={handleSubmit(onSubmit)}
+              onPress={() => handleSubmit(onSubmit)()}
               disabled={isSubmitting}
             />
 

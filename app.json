@@ -34,6 +34,7 @@
     "plugins": [
       "./plugins/withAndroidBuildConfig",
       "./plugins/withRNScreensFix",
+      "./plugins/withPodsDeploymentTarget",
       "expo-router",
       [
         "expo-splash-screen",
@@ -62,7 +63,9 @@
           "icon": "./assets/images/icon.png",
           "color": "#121A1A"
         }
-      ]
+      ],
+      "expo-status-bar",
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true,

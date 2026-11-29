@@ -189,7 +189,7 @@ export default function RegisterScreen() {
           <View style={styles.form}>
             <ThemedButton
               label={t("auth.createAccount")}
-              onPress={handleSubmit(onSubmit)}
+              onPress={() => handleSubmit(onSubmit)()}
               disabled={isSubmitting || Object.keys(errors).length > 0}
             />
             <View style={styles.linkRow}>

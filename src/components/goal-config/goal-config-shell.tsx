@@ -1,5 +1,5 @@
 import { type ReactNode, type RefObject } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, type ScrollViewInstance, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { Image } from 'expo-image';
@@ -17,7 +17,7 @@ export function GoalConfigShell({
 }: Readonly<{
   categoryKey: string;
   footer: ReactNode;
-  scrollRef?: RefObject<ScrollView | null>;
+  scrollRef?: RefObject<ScrollViewInstance | null>;
   children: ReactNode;
 }>) {
   const { t } = useTranslation();

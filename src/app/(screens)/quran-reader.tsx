@@ -3,12 +3,12 @@ import {
   ActivityIndicator,
   AppState,
   FlatList,
+  type ListViewToken,
   Pressable,
   ScrollView,
   StyleSheet,
   useWindowDimensions,
   View,
-  type ViewToken,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -575,7 +575,7 @@ export default function QuranReaderScreen() {
     [width],
   );
 
-  const onViewableItemsChanged = useCallback(({ viewableItems }: { viewableItems: ViewToken[] }) => {
+  const onViewableItemsChanged = useCallback(({ viewableItems }: { viewableItems: ListViewToken[] }) => {
     if (viewableItems.length === 0) return;
     // Data is ordered RTL [604..1], so page = TOTAL - index
     const newPage = TOTAL_QURAN_PAGES - (viewableItems[0].index ?? 0);

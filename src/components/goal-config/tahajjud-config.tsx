@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { type ScrollViewInstance, StyleSheet, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { useRouter } from 'expo-router';
@@ -24,7 +24,7 @@ export function TahajjudConfig({
   const { t } = useTranslation();
   const router = useRouter();
   const updateMutation = useUpdateDeedCategory();
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
 
   const savedTarget = (existingConfig as { target?: number } | undefined)?.target;
   const savedKey = savedTarget == null ? null : String(savedTarget);

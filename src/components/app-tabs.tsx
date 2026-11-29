@@ -37,7 +37,7 @@ export default function AppTabs() {
               <Ionicons
                 name={focused ? "home" : "home-outline"}
                 size={22}
-                color={color}
+                color={color as string}
               />
             ),
           }}
@@ -50,7 +50,7 @@ export default function AppTabs() {
               <Ionicons
                 name={focused ? "list" : "list-outline"}
                 size={22}
-                color={color}
+                color={color as string}
               />
             ),
           }}
@@ -63,7 +63,7 @@ export default function AppTabs() {
               <Ionicons
                 name={focused ? "trophy" : "trophy-outline"}
                 size={22}
-                color={color}
+                color={color as string}
               />
             ),
           }}
@@ -76,7 +76,7 @@ export default function AppTabs() {
               <Ionicons
                 name={focused ? "settings" : "settings-outline"}
                 size={22}
-                color={color}
+                color={color as string}
               />
             ),
           }}

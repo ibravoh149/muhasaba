@@ -116,7 +116,7 @@ export default function ResetPasswordScreen() {
 
           <ThemedButton
             label={t("auth.resetPassword")}
-            onPress={handleSubmit(onSubmit)}
+            onPress={() => handleSubmit(onSubmit)()}
             disabled={isSubmitting}
           />
         </View>

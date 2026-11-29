@@ -142,7 +142,7 @@ export default function LoginScreen() {
           <View style={styles.form}>
             <ThemedButton
               label={t("auth.logIn")}
-              onPress={handleSubmit(onSubmit)}
+              onPress={() => handleSubmit(onSubmit)()}
               disabled={isSubmitting}
             />
 

@@ -2,11 +2,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Dimensions,
   FlatList,
+  ListViewToken,
   Platform,
   StyleSheet,
   View,
   type ViewStyle,
-  ViewToken,
 } from "react-native";
 import { useTranslation } from "react-i18next";
 import Animated, {
@@ -183,7 +183,7 @@ export default function OnboardingScreen() {
   const listRef = useRef<FlatList<SlideKey>>(null);
 
   const onViewableItemsChanged = useCallback(
-    ({ viewableItems }: { viewableItems: ViewToken[] }) => {
+    ({ viewableItems }: { viewableItems: ListViewToken[] }) => {
       if (
         viewableItems[0]?.index !== null &&
         viewableItems[0]?.index !== undefined
