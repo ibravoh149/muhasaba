@@ -10,7 +10,8 @@
     "ios": {
       "icon": "./assets/expo.icon",
       "bundleIdentifier": "com.muhasaba.ibadah",
-      "supportsTablet": false
+      "supportsTablet": false,
+      "appleTeamId": "LK42P468FB"
     },
     "android": {
       "adaptiveIcon": {
@@ -20,7 +21,11 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.muhasaba.ibadah"
+      "package": "com.muhasaba.ibadah",
+      "permissions": [
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION"
+      ]
     },
     "web": {
       "output": "static",
