@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
+import { AndroidImportance } from 'expo-notifications';
 
 import { CalculationMethod, Coordinates, PrayerTimes } from 'adhan';
 
@@ -36,7 +37,7 @@ export async function requestNotificationPermission(): Promise<boolean> {
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync(DAILY_REMINDER_ID, {
       name: 'Daily Reminders',
-      importance: Notifications.AndroidImportance.HIGH,
+      importance: AndroidImportance.HIGH,
       vibrationPattern: [0, 250, 250, 250],
       lightColor: '#208AEF',
     });
@@ -90,7 +91,7 @@ export async function rescheduleAdhanNotifications(
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync(ADHAN_CHANNEL_ID, {
       name: 'Prayer Adhan',
-      importance: Notifications.AndroidImportance.MAX,
+      importance: AndroidImportance.MAX,
       vibrationPattern: [0, 250, 250, 250],
       lightColor: '#208AEF',
     });
