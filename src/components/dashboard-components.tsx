@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { Image } from "expo-image";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 
 import { Ionicons } from "@expo/vector-icons";
 
@@ -38,20 +38,23 @@ export function NextPrayerCard() {
   const { t } = useTranslation();
   const router = useRouter();
   const { prayers, nextIndex, isLoading } = usePrayerTimes();
-  const [, setTick] = useState(0);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const { width } = useWindowDimensions();
   const cardWidth = width - Spacing.lg * 2;
   const cardHeight = Math.min(Math.round(cardWidth * 0.238), 120);
   const mosqueGapWidth = Math.min(Math.round(cardWidth * 0.255), 160);
 
-  useEffect(() => {
-    const id = setInterval(() => setTick((n) => n + 1), 60000);
-    return () => clearInterval(id);
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      setNowMs(Date.now());
+      const id = setInterval(() => setNowMs(Date.now()), 1000);
+      return () => clearInterval(id);
+    }, []),
+  );
 
   const nextPrayer = nextIndex === null ? null : prayers[nextIndex];
   const calendarType = useCalendarPreference();
-  const now = new Date();
+  const now = new Date(nowMs);
   const hijri = toHijri(now);
 
   function prayerNameLabel(): string {
@@ -61,12 +64,14 @@ export function NextPrayerCard() {
 
   function countdownLabel(): string {
     if (!nextPrayer) return "—";
-    const result = formatCountdown(nextPrayer.timeMs);
+    const result = formatCountdown(nextPrayer.timeMs, nowMs);
     if (result === "passed") return t("prayerTimes.passed");
     if (result.unit === "mins")
       return t("prayerTimes.inMins", { count: result.count });
     if (result.unit === "hrs")
-      return t("prayerTimes.inHrs", { count: result.count });
+      return result.mins > 0
+        ? t("prayerTimes.inHrsMins", { hrs: result.hrs, mins: result.mins })
+        : t("prayerTimes.inHrs", { count: result.hrs });
     return t("prayerTimes.inDays", { count: result.count });
   }
 
