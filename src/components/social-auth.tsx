@@ -11,6 +11,7 @@ import {
   Palette,
   Spacing,
 } from "@/constants/theme";
+import { API_URL } from "@/lib/api-url";
 
 import { ThemedText } from "./themed-text";
 
@@ -19,7 +20,7 @@ const SOCIAL_ICONS = {
   facebook: require("@/assets/images/facebook-icon.png"),
 };
 
-const AUTH_BASE_URL = process.env.EXPO_PUBLIC_API_URL;
+const AUTH_BASE_URL = API_URL;
 
 type Provider = "google" | "facebook";
 

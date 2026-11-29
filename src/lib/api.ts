@@ -4,7 +4,9 @@ import axios from "axios";
 
 import i18n from "@/i18n";
 
-const BASE_URL = process.env.EXPO_PUBLIC_API_URL;
+import { API_URL } from "./api-url";
+
+const BASE_URL = API_URL;
 export const REFRESH_TOKEN_KEY = "refresh_token";
 
 let _accessToken: string | null = null;
