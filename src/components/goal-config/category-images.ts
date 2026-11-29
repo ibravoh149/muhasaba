@@ -1,9 +1,9 @@
-import type { ImageSourcePropType } from 'react-native';
+import type { ImageRequireSource } from 'react-native';
 
-export const CATEGORY_IMAGES: Record<string, ImageSourcePropType> = {
+export const CATEGORY_IMAGES: Record<string, ImageRequireSource> = {
   salat: require('@/assets/images/goals/salat.png'),
   fard: require('@/assets/images/goals/salat.png'),
-  nawafil: require('@/assets/images/goals/salat.png'),
+  nawafil: require('@/assets/images/goals/nawafil.png'),
   tahajjud: require('@/assets/images/goals/tahajjud.png'),
   jumaat: require('@/assets/images/goals/jumaat.png'),
   quran: require('@/assets/images/goals/quran.png'),
