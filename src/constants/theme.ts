@@ -19,6 +19,7 @@ export const Palette = {
   base600: "#4A5565",
   base700: "#364153",
   base800: "#1E2939",
+  base900: "#172437",
   white: "#E6F1F1",
   black: "#000000",
 } as const;
