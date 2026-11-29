@@ -626,4 +626,12 @@ export default {
     viewChallengesBtn: 'عرض التحديات',
     backBtn: 'العودة إلى تحدياتي',
   },
+  challengeJoined: {
+    screenTitle: 'انضممت!',
+    title: 'لقد انضممت إلى التحدي!',
+    subtitle: 'حافظ على انتظامك وحدّث تقدمك يومياً للتسلق في قائمة المتصدرين.',
+    goToMyChallengesBtn: 'الذهاب إلى تحدياتي',
+    shareBtn: 'شارك مع الأصدقاء',
+    shareMessage: "لقد انضممت للتو إلى تحدي '{{title}}' في تطبيق محاسبة! استخدم الرمز {{code}} للانضمام إليّ.",
+  },
 } as const;

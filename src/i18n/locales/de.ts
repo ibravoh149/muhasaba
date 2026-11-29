@@ -626,4 +626,12 @@ export default {
     viewChallengesBtn: 'Herausforderungen ansehen',
     backBtn: 'Zurück zu meinen Herausforderungen',
   },
+  challengeJoined: {
+    screenTitle: 'Beigetreten!',
+    title: 'Du bist der Herausforderung beigetreten!',
+    subtitle: 'Bleib konsequent und aktualisiere täglich deinen Fortschritt, um die Rangliste zu erklimmen.',
+    goToMyChallengesBtn: 'Zu meinen Herausforderungen',
+    shareBtn: 'Mit Freunden teilen',
+    shareMessage: "Ich bin gerade der Herausforderung '{{title}}' auf Muhasaba beigetreten! Verwende den Code {{code}}, um mitzumachen.",
+  },
 } as const;

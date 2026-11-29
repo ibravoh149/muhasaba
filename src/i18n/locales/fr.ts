@@ -626,4 +626,12 @@ export default {
     viewChallengesBtn: 'Voir les défis',
     backBtn: 'Retour à mes défis',
   },
+  challengeJoined: {
+    screenTitle: 'Rejoint !',
+    title: 'Tu as rejoint le défi !',
+    subtitle: 'Reste constant et mets à jour ta progression chaque jour pour grimper dans le classement.',
+    goToMyChallengesBtn: 'Aller à mes défis',
+    shareBtn: 'Partager avec des amis',
+    shareMessage: "Je viens de rejoindre le défi '{{title}}' sur Muhasaba ! Utilise le code {{code}} pour me rejoindre.",
+  },
 } as const;

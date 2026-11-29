@@ -626,4 +626,12 @@ export default {
     viewChallengesBtn: 'View Challenges',
     backBtn: 'Back to My Challenges',
   },
+  challengeJoined: {
+    screenTitle: 'Joined!',
+    title: "You've joined the challenge!",
+    subtitle: 'Stay consistent and update your progress daily to climb the leaderboard.',
+    goToMyChallengesBtn: 'Go to My Challenges',
+    shareBtn: 'Share with Friends',
+    shareMessage: "I just joined the '{{title}}' challenge on Muhasaba! Use code {{code}} to join me.",
+  },
 } as const;
