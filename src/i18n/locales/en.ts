@@ -634,4 +634,10 @@ export default {
     shareBtn: 'Share with Friends',
     shareMessage: "I just joined the '{{title}}' challenge on Muhasaba! Use code {{code}} to join me.",
   },
+  challengeLeaderboard: {
+    title: 'Leaderboard',
+    updatesHint: 'Leaderboard gets updated every hour.',
+    streakLabel: 'Streak',
+    meBadge: 'Me',
+  },
 } as const;

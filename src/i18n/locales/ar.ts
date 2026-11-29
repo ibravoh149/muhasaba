@@ -634,4 +634,10 @@ export default {
     shareBtn: 'شارك مع الأصدقاء',
     shareMessage: "لقد انضممت للتو إلى تحدي '{{title}}' في تطبيق محاسبة! استخدم الرمز {{code}} للانضمام إليّ.",
   },
+  challengeLeaderboard: {
+    title: 'المتصدرون',
+    updatesHint: 'تُحدَّث قائمة المتصدرين كل ساعة.',
+    streakLabel: 'سلسلة',
+    meBadge: 'أنا',
+  },
 } as const;

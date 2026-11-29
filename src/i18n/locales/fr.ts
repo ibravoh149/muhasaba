@@ -634,4 +634,10 @@ export default {
     shareBtn: 'Partager avec des amis',
     shareMessage: "Je viens de rejoindre le défi '{{title}}' sur Muhasaba ! Utilise le code {{code}} pour me rejoindre.",
   },
+  challengeLeaderboard: {
+    title: 'Classement',
+    updatesHint: 'Le classement est mis à jour toutes les heures.',
+    streakLabel: 'Série',
+    meBadge: 'Moi',
+  },
 } as const;
