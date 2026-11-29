@@ -640,4 +640,15 @@ export default {
     streakLabel: 'سلسلة',
     meBadge: 'أنا',
   },
+  challengeCompleted: {
+    screenTitle: 'اكتمل التحدي',
+    title: 'اكتمل التحدي!',
+    subtitle: "لقد أتممت بنجاح تحدي '{{title}}'. استمر في هذا العمل الرائع!",
+    rankLabel: 'ترتيبك',
+    daysCompletedLabel: 'الأيام المنجزة',
+    viewLeaderboardBtn: 'عرض المتصدرين',
+    shareBtn: 'شارك إنجازك',
+    backToDiscoverBtn: 'العودة إلى الاستكشاف',
+    shareMessage: "لقد أتممت تحدي '{{title}}' في تطبيق محاسبة وحصلت على المرتبة #{{rank}} من أصل {{total}} مشارك!",
+  },
 } as const;

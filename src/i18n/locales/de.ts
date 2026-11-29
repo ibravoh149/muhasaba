@@ -640,4 +640,15 @@ export default {
     streakLabel: 'Serie',
     meBadge: 'Ich',
   },
+  challengeCompleted: {
+    screenTitle: 'Herausforderung abgeschlossen',
+    title: 'Herausforderung abgeschlossen!',
+    subtitle: "Du hast '{{title}}' erfolgreich abgeschlossen. Weiter so!",
+    rankLabel: 'Dein Rang',
+    daysCompletedLabel: 'Tage geschafft',
+    viewLeaderboardBtn: 'Rangliste ansehen',
+    shareBtn: 'Erfolg teilen',
+    backToDiscoverBtn: 'Zurück zu Entdecken',
+    shareMessage: "Ich habe die Herausforderung '{{title}}' auf Muhasaba abgeschlossen und bin auf Platz #{{rank}} von {{total}} Teilnehmern!",
+  },
 } as const;
