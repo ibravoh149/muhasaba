@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useRouter } from 'expo-router';
 
 import { AuthBackground } from '@/components/auth-background';
+import { BrandLogo } from '@/components/brand-logo';
 import { ThemedButton } from '@/components/themed-button';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts, FontSizes, LineHeights, Palette, Spacing } from '@/constants/theme';
@@ -17,6 +18,7 @@ export default function SetupIntroScreen() {
       <View style={styles.container}>
 
         <View style={styles.body}>
+        <BrandLogo />
         <ThemedText style={styles.logo}>{t('common.appName')}</ThemedText>
 
           <ThemedText type="subtitle" style={styles.title}>

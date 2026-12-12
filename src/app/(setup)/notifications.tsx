@@ -8,6 +8,7 @@ import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 
 import { AuthBackground } from "@/components/auth-background";
+import { BrandLogo } from "@/components/brand-logo";
 import { SetupProgress } from "@/components/setup-progress";
 import { ThemedButton } from "@/components/themed-button";
 import { ThemedText } from "@/components/themed-text";
@@ -90,6 +91,7 @@ export default function SetupNotificationsScreen() {
     <AuthBackground variant="right">
       <View style={styles.container}>
         <View style={{ gap: Spacing.md, flex:1 }}>
+          <BrandLogo />
           <ThemedText style={styles.logo}>{t("common.appName")}</ThemedText>
           <SetupProgress step={4} total={4} />
 

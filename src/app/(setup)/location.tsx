@@ -8,6 +8,7 @@ import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 
 import { AuthBackground } from "@/components/auth-background";
+import { BrandLogo } from "@/components/brand-logo";
 import { SetupProgress } from "@/components/setup-progress";
 import { ThemedButton } from "@/components/themed-button";
 import { ThemedText } from "@/components/themed-text";
@@ -80,6 +81,7 @@ export default function SetupLocationScreen() {
     <AuthBackground variant="right">
       <View style={styles.container}>
         <View style={styles.body}>
+          <BrandLogo />
           <ThemedText style={styles.logo}>{t("common.appName")}</ThemedText>
           <SetupProgress step={2} total={4} />
           <ThemedText type="subtitle" style={styles.title}>

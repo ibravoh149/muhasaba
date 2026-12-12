@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useRouter } from 'expo-router';
 
+import { BrandLogo } from '@/components/brand-logo';
 import { SelectOption } from '@/components/select-option';
 import { ThemedButton } from '@/components/themed-button';
 import { ThemedText } from '@/components/themed-text';
@@ -34,6 +35,7 @@ export default function SelectLanguageScreen() {
   return (
     <View style={styles.container}>
       <View style={styles.top}>
+        <BrandLogo />
         <Text style={styles.appName}>{t('common.appName').toUpperCase()}</Text>
         <ThemedText style={styles.subtitle}>{t('onboarding.selectLanguage')}</ThemedText>
 
@@ -80,6 +82,8 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xs,
   },
   subtitle: {
+    // Full width: Android under-measures centred custom-font text and clips its ends.
+    alignSelf: 'stretch',
     fontSize: FontSizes.md,
     textAlign: 'center',
     marginBottom: Spacing.sm,

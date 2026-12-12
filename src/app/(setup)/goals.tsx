@@ -12,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import { useRouter } from "expo-router";
 
 import { AuthBackground } from "@/components/auth-background";
+import { BrandLogo } from "@/components/brand-logo";
 import { CATEGORY_IMAGES } from "@/components/goal-config/category-images";
 import { SelectOption } from "@/components/select-option";
 import { SetupProgress } from "@/components/setup-progress";
@@ -114,6 +115,7 @@ export default function SetupGoalsScreen() {
   return (
     <AuthBackground variant="right">
       <View style={styles.container}>
+        <BrandLogo />
         <ThemedText style={styles.logo}>{t("common.appName")}</ThemedText>
         <SetupProgress step={3} total={4} />
         <View style={styles.heading}>
