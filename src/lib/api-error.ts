@@ -18,7 +18,12 @@ const ERROR_MAP: Record<string, string> = {
   'missing-permissions': 'errors.missingPermissions',
   'insufficient-permissions': 'errors.insufficientPermissions',
   'deed-not-tracked': 'errors.deedNotTracked',
+  'deed-not-configured': 'errors.deedNotConfigured',
+  'challenge-goal-not-supported': 'errors.challengeGoalNotSupported',
   'challenge-not-found': 'errors.challengeNotFound',
+  'challenge-not-joinable': 'errors.challengeNotJoinable',
+  'challenge-nothing-left-to-schedule': 'errors.challengeNothingLeftToSchedule',
+  'challenge-invalid-dates': 'errors.challengeInvalidDates',
   'contact-update-failed': 'errors.contactUpdateFailed',
   'invalid-resource-id': 'errors.invalidResourceId',
 };
