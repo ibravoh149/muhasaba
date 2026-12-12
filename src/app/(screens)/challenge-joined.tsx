@@ -6,11 +6,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 
 import { Ionicons } from '@expo/vector-icons';
 
-import {
-  type ChallengeData,
-  CodeBadge,
-  StatusPill,
-} from '@/components/challenge-card';
+import { CodeBadge, StatusPill } from '@/components/challenge-card';
 import { ThemedButton } from '@/components/themed-button';
 import { ThemedText } from '@/components/themed-text';
 import {
@@ -20,44 +16,26 @@ import {
   Palette,
   Spacing,
 } from '@/constants/theme';
-
-// ─── Mock data ────────────────────────────────────────────────────────────────
-
-const PLACEHOLDER_IMAGE = require('@/assets/images/goals/salat.png');
-
-const MOCK_CHALLENGES: Record<string, ChallengeData> = {
-  '1': {
-    id: '1',
-    code: 'SALAT-356',
-    image: PLACEHOLDER_IMAGE,
-    title: 'Pray Salat on time',
-    description: '30 days fajr consistency. Pray Fajr on time everyday and build consistency with others.',
-    isPrivate: false,
-    phase: 'ongoing',
-    participants: 50,
-    startsLabel: '5 days ago',
-    duration: '30 days',
-    daysLeft: 25,
-    goal: 'To pray Fajr on time everyday.',
-    creator: {
-      name: 'Sadia Haruna',
-      completionRate: 82,
-      challengesCreated: 12,
-    },
-    joinStatus: 'joined',
-  },
-};
+import { useChallenge } from '@/hooks/use-challenges';
+import { challengeImage, formatShortDate, hasStarted, personName } from '@/lib/challenge-display';
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export default function ChallengeJoinedScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { data: challenge } = useChallenge(id);
 
-  const challenge = MOCK_CHALLENGES[id ?? '1'] ?? MOCK_CHALLENGES['1'];
+  if (!challenge) {
+    return <Stack.Screen options={{ title: t('challengeJoined.screenTitle'), headerShown: false }} />;
+  }
+
+  const started = hasStarted(challenge.start_date);
+  const startDate = formatShortDate(challenge.start_date, i18n.language);
 
   async function handleShare() {
+    if (!challenge) return;
     await Share.share({
       message: t('challengeJoined.shareMessage', { title: challenge.title, code: challenge.code }),
     });
@@ -78,20 +56,20 @@ export default function ChallengeJoinedScreen() {
             <Ionicons name="checkmark" size={40} color={Palette.background} />
           </View>
           <ThemedText style={styles.joinedTitle}>{t('challengeJoined.title')}</ThemedText>
-          <ThemedText style={styles.joinedSubtitle}>{t('challengeJoined.subtitle')}</ThemedText>
+          <ThemedText style={styles.joinedSubtitle}>{t(challenge.leaderboard_mode === 'ranked' ? 'challengeJoined.subtitle' : 'challengeJoined.subtitleNoRanking')}</ThemedText>
         </View>
 
         {/* ── Challenge preview card ── */}
         <View style={styles.challengeCard}>
-          <Image source={challenge.image} style={styles.cardImage} contentFit="cover" />
+          <Image source={challengeImage(challenge.deed_category_id?.key)} style={styles.cardImage} contentFit="cover" />
           <View style={styles.cardInfo}>
             {challenge.code && <CodeBadge code={challenge.code} />}
             <ThemedText style={styles.cardTitle} numberOfLines={2}>{challenge.title}</ThemedText>
             <ThemedText style={styles.cardDesc} numberOfLines={2}>{challenge.description}</ThemedText>
             <View style={styles.cardStatus}>
-              <StatusPill phase={challenge.phase} />
+              <StatusPill phase={started ? 'ongoing' : 'upcoming'} />
               <ThemedText style={styles.cardStatusLabel}>
-                {challenge.startsLabel}
+                {t(started ? 'challengeDetail.startedLabel' : 'challengeDetail.startsInLabel', { label: startDate })}
               </ThemedText>
             </View>
           </View>
@@ -100,23 +78,27 @@ export default function ChallengeJoinedScreen() {
         {/* ── Creator row ── */}
         <View style={styles.creatorRow}>
           <View style={styles.creatorAvatar}>
-            <Ionicons name="person-outline" size={18} color={Palette.base400} />
+            {challenge.created_by.avatar ? (
+              <Image source={{ uri: challenge.created_by.avatar }} style={styles.creatorAvatarImage} />
+            ) : (
+              <Ionicons name="person-outline" size={18} color={Palette.base400} />
+            )}
           </View>
           <View>
             <ThemedText style={styles.createdByLabel}>{t('challenges.createdByLabel')}</ThemedText>
-            <ThemedText style={styles.creatorName}>{challenge.creator.name}</ThemedText>
+            <ThemedText style={styles.creatorName}>{personName(challenge.created_by)}</ThemedText>
           </View>
           <View style={styles.creatorStats}>
             <View style={styles.creatorStat}>
               <Ionicons name="star" size={12} color={Palette.accent} />
               <ThemedText style={styles.creatorStatText}>
-                {t('challenges.completionRateLabel', { rate: challenge.creator.completionRate })}
+                {t('challenges.completionRateLabel', { rate: Math.round((challenge.creatorCompletionRate ?? 0) * 100) })}
               </ThemedText>
             </View>
             <View style={styles.creatorStat}>
               <Ionicons name="trophy" size={12} color={Palette.accent} />
               <ThemedText style={styles.creatorStatText}>
-                {t('challenges.challengesCreatedLabel', { count: challenge.creator.challengesCreated })}
+                {t('challenges.challengesCreatedLabel', { count: challenge.creatorChallengesCreated })}
               </ThemedText>
             </View>
           </View>
@@ -145,6 +127,10 @@ export default function ChallengeJoinedScreen() {
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
+  creatorAvatarImage: {
+    width: '100%',
+    height: '100%',
+  },
   scroll: { flex: 1 },
   content: {
     paddingHorizontal: Spacing.lg,
@@ -233,6 +219,7 @@ const styles = StyleSheet.create({
     backgroundColor: Palette.secondaryTint,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
   createdByLabel: {
     fontFamily: Fonts.regular,

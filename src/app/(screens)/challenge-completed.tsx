@@ -1,4 +1,4 @@
-import { ScrollView, Share, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { Image } from 'expo-image';
@@ -6,6 +6,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 
 import { Ionicons } from '@expo/vector-icons';
 
+import { CodeBadge } from '@/components/challenge-card';
 import { ThemedButton } from '@/components/themed-button';
 import { ThemedText } from '@/components/themed-text';
 import {
@@ -15,34 +16,11 @@ import {
   Palette,
   Spacing,
 } from '@/constants/theme';
-
-// ─── Mock data ────────────────────────────────────────────────────────────────
+import { useAuth } from '@/context/auth';
+import { useChallenge, useChallengeLeaderboard, useJoinedChallenges } from '@/hooks/use-challenges';
+import { formatLongDate } from '@/lib/challenge-display';
 
 const TROPHY_IMAGE = require('@/assets/images/golden-cup.png');
-
-type CompletedData = {
-  id: string;
-  title: string;
-  code: string;
-  completedDate: string;
-  rank: number;
-  totalParticipants: number;
-  daysCompleted: number;
-  duration: number;
-};
-
-const MOCK: Record<string, CompletedData> = {
-  '1': {
-    id: '1',
-    title: '30-Days Fajr Consistency',
-    code: 'SALAT-356',
-    completedDate: 'Aug 14, 2026',
-    rank: 3,
-    totalParticipants: 50,
-    daysCompleted: 30,
-    duration: 30,
-  },
-};
 
 // ─── Rank badge ───────────────────────────────────────────────────────────────
 
@@ -52,11 +30,19 @@ const RANK_COLORS: Record<number, string> = {
   3: '#DC8233',
 };
 
-function RankBadge({ rank }: Readonly<{ rank: number }>) {
+function RankBadge({ rank }: Readonly<{ rank: number | null }>) {
   const { t } = useTranslation();
+  if (rank == null) {
+    return (
+      <View style={styles.rankBadge}>
+        <Ionicons name="checkmark" size={28} color={Palette.primaryShade3} />
+        <ThemedText style={styles.rankLabel}>{t('challengeCompleted.completedBadge')}</ThemedText>
+      </View>
+    );
+  }
   const color = RANK_COLORS[rank] ?? Palette.primaryShade3;
   return (
-    <View style={[styles.rankBadge, { borderColor: color }]}>
+    <View style={styles.rankBadge}>
       <ThemedText style={[styles.rankNumber, { color }]}>#{rank}</ThemedText>
       <ThemedText style={styles.rankLabel}>{t('challengeCompleted.rankLabel')}</ThemedText>
     </View>
@@ -66,21 +52,44 @@ function RankBadge({ rank }: Readonly<{ rank: number }>) {
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export default function ChallengeCompletedScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { user } = useAuth();
+  const { data: challenge } = useChallenge(id);
+  const { data: board } = useChallengeLeaderboard(id);
+  const { data: completed = [] } = useJoinedChallenges('completed');
 
-  const data = MOCK[id ?? '1'] ?? MOCK['1'];
+  if (!challenge) {
+    return (
+      <>
+        <Stack.Screen options={{ title: t('challengeCompleted.screenTitle'), headerShown: false }} />
+        <View style={styles.centered}>
+          <ActivityIndicator color={Palette.primary} />
+        </View>
+      </>
+    );
+  }
 
-  const completionPct = Math.round((data.daysCompleted / data.duration) * 100);
+  const progress = challenge.myProgress;
+  const daysHit = progress?.days_hit ?? 0;
+  const completionPct = progress?.days_scheduled ? Math.round((daysHit / progress.days_scheduled) * 100) : 0;
+  const myEntry = board && board.mode !== 'group' ? board.docs.find((e) => e.user_id === user?.id) : undefined;
+  const rank = board?.mode === 'ranked' ? (myEntry?.rank ?? null) : null;
+  const participants = board?.mode === 'group' ? board.summary.participant_count : (board?.totalDocs ?? 0);
+  const completedAt = completed.find((j) => j.challenge_id === challenge.id)?.completed_at;
 
   async function handleShare() {
+    if (!challenge) return;
     await Share.share({
-      message: t('challengeCompleted.shareMessage', {
-        title: data.title,
-        rank: data.rank,
-        total: data.totalParticipants,
-      }),
+      message:
+        rank == null
+          ? t('challengeCompleted.shareMessageNoRank', {
+              title: challenge.title,
+              hit: daysHit,
+              scheduled: progress?.days_scheduled ?? 0,
+            })
+          : t('challengeCompleted.shareMessage', { title: challenge.title, rank, total: participants }),
     });
   }
 
@@ -98,19 +107,21 @@ export default function ChallengeCompletedScreen() {
           <Image source={TROPHY_IMAGE} style={styles.trophy} contentFit="contain" />
           <ThemedText style={styles.completedTitle}>{t('challengeCompleted.title')}</ThemedText>
           <ThemedText style={styles.completedSubtitle}>
-            {t('challengeCompleted.subtitle', { title: data.title })}
+            {t('challengeCompleted.subtitle', { title: challenge.title })}
           </ThemedText>
-          <View style={styles.datePill}>
-            <Ionicons name="calendar-outline" size={14} color={Palette.primaryShade3} />
-            <ThemedText style={styles.dateText}>
-              {t('challenges.completedOnLabel', { date: data.completedDate })}
-            </ThemedText>
-          </View>
+          {completedAt ? (
+            <View style={styles.datePill}>
+              <Ionicons name="calendar-outline" size={14} color={Palette.primaryShade3} />
+              <ThemedText style={styles.dateText}>
+                {t('challenges.completedOnLabel', { date: formatLongDate(completedAt, i18n.language) })}
+              </ThemedText>
+            </View>
+          ) : null}
         </View>
 
         {/* ── Rank + stats ── */}
         <View style={styles.statsCard}>
-          <RankBadge rank={data.rank} />
+          <RankBadge rank={rank} />
           <View style={styles.statsDivider} />
           <View style={styles.statsList}>
             <View style={styles.statItem}>
@@ -119,12 +130,12 @@ export default function ChallengeCompletedScreen() {
             </View>
             <View style={styles.statsVertDivider} />
             <View style={styles.statItem}>
-              <ThemedText style={styles.statValue}>{data.daysCompleted}</ThemedText>
+              <ThemedText style={styles.statValue}>{daysHit}</ThemedText>
               <ThemedText style={styles.statLabel}>{t('challengeCompleted.daysCompletedLabel')}</ThemedText>
             </View>
             <View style={styles.statsVertDivider} />
             <View style={styles.statItem}>
-              <ThemedText style={styles.statValue}>{data.totalParticipants}</ThemedText>
+              <ThemedText style={styles.statValue}>{participants}</ThemedText>
               <ThemedText style={styles.statLabel}>{t('challenges.participantsStat')}</ThemedText>
             </View>
           </View>
@@ -132,17 +143,15 @@ export default function ChallengeCompletedScreen() {
 
         {/* ── Challenge info ── */}
         <View style={styles.codeRow}>
-          <View style={styles.codeBadge}>
-            <ThemedText style={styles.codeText}>{data.code}</ThemedText>
-          </View>
-          <ThemedText style={styles.challengeTitle} numberOfLines={2}>{data.title}</ThemedText>
+          <CodeBadge code={challenge.code} />
+          <ThemedText style={styles.challengeTitle} numberOfLines={2}>{challenge.title}</ThemedText>
         </View>
 
         {/* ── Actions ── */}
         <View style={styles.actions}>
           <ThemedButton
             label={t('challengeCompleted.viewLeaderboardBtn')}
-            onPress={() => router.push({ pathname: '/(screens)/challenge-leaderboard', params: { id: data.id } })}
+            onPress={() => router.push({ pathname: '/(screens)/challenge-leaderboard', params: { id: challenge.id } })}
             icon={<Ionicons name="trophy-outline" size={16} color={Palette.background} />}
           />
           <ThemedButton
@@ -167,6 +176,7 @@ export default function ChallengeCompletedScreen() {
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
+  centered: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   scroll: { flex: 1 },
   content: {
     paddingHorizontal: Spacing.lg,
@@ -224,8 +234,6 @@ const styles = StyleSheet.create({
   // ── Rank badge ──
   rankBadge: {
     alignItems: 'center',
-    borderWidth: 2,
-    borderRadius: BorderRadius.full,
     paddingHorizontal: Spacing.xl,
     paddingVertical: Spacing.md,
     gap: 2,
@@ -233,6 +241,7 @@ const styles = StyleSheet.create({
   rankNumber: {
     fontFamily: Fonts.bold,
     fontSize: FontSizes.xxl,
+    lineHeight: FontSizes.xxl * 1.3,
   },
   rankLabel: {
     fontFamily: Fonts.regular,
@@ -261,6 +270,7 @@ const styles = StyleSheet.create({
   statValue: {
     fontFamily: Fonts.bold,
     fontSize: FontSizes.lg,
+    lineHeight: FontSizes.lg * 1.3,
     color: Palette.white,
   },
   statLabel: {
@@ -277,17 +287,6 @@ const styles = StyleSheet.create({
     backgroundColor: Palette.primaryShade1,
     borderRadius: BorderRadius.lg,
     padding: Spacing.md,
-  },
-  codeBadge: {
-    backgroundColor: Palette.secondaryTint,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: Spacing.xs,
-    borderRadius: BorderRadius.sm,
-  },
-  codeText: {
-    fontFamily: Fonts.mono,
-    fontSize: FontSizes.xs,
-    color: Palette.primaryShade3,
   },
   challengeTitle: {
     flex: 1,

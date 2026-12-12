@@ -1,4 +1,4 @@
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { Image } from 'expo-image';
@@ -6,7 +6,9 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 
 import { Ionicons } from '@expo/vector-icons';
 
-import { type ChallengeData,CodeBadge } from '@/components/challenge-card';
+import { CodeBadge } from '@/components/challenge-card';
+import { PersonAvatar } from '@/components/person-avatar';
+import { ProgressBar } from '@/components/progress-bar';
 import { ThemedText } from '@/components/themed-text';
 import {
   BorderRadius,
@@ -15,52 +17,11 @@ import {
   Palette,
   Spacing,
 } from '@/constants/theme';
-
-// ─── Types ────────────────────────────────────────────────────────────────────
-
-type LeaderboardEntry = {
-  rank: number;
-  name: string;
-  avatar?: string;
-  currentDay: number;
-  totalDays: number;
-  streak: number;
-  isMe?: boolean;
-};
-
-// ─── Mock data ────────────────────────────────────────────────────────────────
-
-const PLACEHOLDER_IMAGE = require('@/assets/images/goals/salat.png');
-
-const MOCK_CHALLENGE: ChallengeData = {
-  id: '1',
-  code: 'SALAT-356',
-  image: PLACEHOLDER_IMAGE,
-  title: 'Pray Salat on time',
-  description: '30 days fajr consistency. Pray Fajr on time everyday and build consistency with others.',
-  isPrivate: false,
-  phase: 'ongoing',
-  participants: 50,
-  startsLabel: '5 days ago',
-  duration: '30 days',
-  daysLeft: 1,
-  goal: 'To pray Fajr on time everyday.',
-  creator: { name: 'Sadia Haruna', completionRate: 82, challengesCreated: 12 },
-  joinStatus: 'joined',
-};
-
-const MOCK_ENTRIES: LeaderboardEntry[] = [
-  { rank: 1, name: 'Ibrahim',  currentDay: 29, totalDays: 30, streak: 28, isMe: true },
-  { rank: 2, name: 'Uthman',   currentDay: 28, totalDays: 30, streak: 26 },
-  { rank: 3, name: 'Mutmaina', currentDay: 27, totalDays: 30, streak: 25 },
-  { rank: 4, name: 'Ruhullah', currentDay: 25, totalDays: 30, streak: 20 },
-  { rank: 5, name: 'Habeeb',   currentDay: 23, totalDays: 30, streak: 16 },
-  { rank: 6, name: 'Mahmuda',  currentDay: 19, totalDays: 30, streak: 15 },
-  { rank: 7, name: 'Rizqa',    currentDay: 15, totalDays: 30, streak: 13 },
-  { rank: 8, name: 'Esa',      currentDay: 13, totalDays: 30, streak: 11 },
-  { rank: 9, name: 'Laith',    currentDay: 9,  totalDays: 30, streak: 10 },
-  { rank: 10, name: 'Daud',    currentDay: 8,  totalDays: 30, streak: 3  },
-];
+import { useAuth } from '@/context/auth';
+import { useChallenge, useChallengeLeaderboard } from '@/hooks/use-challenges';
+import { getApiError } from '@/lib/api-error';
+import { challengeImage, personName } from '@/lib/challenge-display';
+import type { GroupSummary, LeaderboardEntry } from '@/types/challenge';
 
 // ─── Medal ────────────────────────────────────────────────────────────────────
 
@@ -89,42 +50,71 @@ function MedalIcon({ rank }: Readonly<{ rank: number }>) {
   );
 }
 
+
 // ─── Row ──────────────────────────────────────────────────────────────────────
 
-function LeaderboardRow({ entry }: Readonly<{ entry: LeaderboardEntry }>) {
+function LeaderboardRow({ entry, isMe }: Readonly<{ entry: LeaderboardEntry; isMe: boolean }>) {
   const { t } = useTranslation();
+  const name = personName(entry.user);
+  const pct = entry.days_scheduled ? Math.round((entry.days_hit / entry.days_scheduled) * 100) : 0;
 
   return (
-    <View style={[styles.row, entry.isMe && styles.rowMe]}>
-      {/* Rank */}
-      <View style={styles.rankCol}>
-        <MedalIcon rank={entry.rank} />
-      </View>
+    <View style={[styles.row, isMe && styles.rowMe]}>
+      {entry.rank != null && (
+        <View style={styles.rankCol}>
+          <MedalIcon rank={entry.rank} />
+        </View>
+      )}
 
-      {/* Avatar */}
-      <Image source={PLACEHOLDER_IMAGE} style={styles.avatar} contentFit="cover" />
+      <PersonAvatar uri={entry.user?.avatar} name={name} size={44} />
 
-      {/* Name + progress */}
       <View style={styles.rowContent}>
         <View style={styles.nameRow}>
-          <ThemedText style={styles.name}>{entry.name}</ThemedText>
-          {entry.isMe && (
+          <ThemedText style={styles.name} numberOfLines={1}>{name}</ThemedText>
+          {isMe && (
             <View style={styles.meBadge}>
               <ThemedText style={styles.meBadgeText}>{t('challengeLeaderboard.meBadge')}</ThemedText>
             </View>
           )}
         </View>
         <ThemedText style={styles.dayOf}>
-          {t('challenges.dayOfLabel', { day: entry.currentDay, total: entry.totalDays })}
+          {t('challenges.daysCompletedLabel', { completed: entry.days_hit, total: entry.days_scheduled })}
         </ThemedText>
+        <ProgressBar progress={pct} height={4} fillColor={Palette.primaryShade3} />
       </View>
 
-      {/* Streak */}
-      <View style={styles.streakCol}>
-        <ThemedText style={styles.streakFire}>🔥</ThemedText>
-        <ThemedText style={styles.streakCount}>{entry.streak}</ThemedText>
-        <ThemedText style={styles.streakLabel}>{t('challengeLeaderboard.streakLabel')}</ThemedText>
+      <View style={styles.scoreCol}>
+        {entry.is_completed ? (
+          <Ionicons name="checkmark-circle" size={22} color={Palette.primaryShade3} />
+        ) : (
+          <ThemedText style={styles.scorePct}>{pct}%</ThemedText>
+        )}
       </View>
+    </View>
+  );
+}
+
+function GroupSummaryCard({ summary }: Readonly<{ summary: GroupSummary }>) {
+  const { t } = useTranslation();
+  const stats = [
+    { icon: 'people-outline', label: t('challengeLeaderboard.groupParticipants'), value: String(summary.participant_count) },
+    {
+      icon: 'trending-up-outline',
+      label: t('challengeLeaderboard.groupAverage'),
+      value: `${Math.round(summary.average_completion_rate * 100)}%`,
+    },
+    { icon: 'calendar-outline', label: t('challengeLeaderboard.groupDaysHit'), value: String(summary.total_days_hit) },
+    { icon: 'trophy-outline', label: t('challengeLeaderboard.groupCompleted'), value: String(summary.completed_count) },
+  ];
+  return (
+    <View style={styles.groupGrid}>
+      {stats.map((s) => (
+        <View key={s.label} style={styles.groupCell}>
+          <Ionicons name={s.icon as never} size={20} color={Palette.primaryShade3} />
+          <ThemedText style={styles.groupValue}>{s.value}</ThemedText>
+          <ThemedText style={styles.groupLabel}>{s.label}</ThemedText>
+        </View>
+      ))}
     </View>
   );
 }
@@ -134,19 +124,21 @@ function LeaderboardRow({ entry }: Readonly<{ entry: LeaderboardEntry }>) {
 export default function ChallengeLeaderboardScreen() {
   const { t } = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { user } = useAuth();
+  const { data: challenge } = useChallenge(id);
+  const { data: board, isPending, error } = useChallengeLeaderboard(id);
 
-  const challenge = MOCK_CHALLENGE;
+  const mode = board?.mode ?? challenge?.leaderboard_mode ?? 'unranked';
+  const hintKey =
+    mode === 'ranked'
+      ? 'challengeLeaderboard.updatesHint'
+      : mode === 'group'
+        ? 'challengeLeaderboard.groupHint'
+        : 'challengeLeaderboard.unrankedHint';
 
   return (
     <>
-      <Stack.Screen
-        options={{
-          title: t('challengeLeaderboard.title'),
-          headerRight: () => (
-            <Ionicons name="ellipsis-vertical" size={18} color={Palette.base400} />
-          ),
-        }}
-      />
+      <Stack.Screen options={{ title: t('challengeLeaderboard.title') }} />
 
       <ScrollView
         style={styles.scroll}
@@ -154,28 +146,37 @@ export default function ChallengeLeaderboardScreen() {
         showsVerticalScrollIndicator={false}
       >
         {/* ── Challenge header ── */}
-        <View style={styles.challengeHeader}>
-          <Image source={challenge.image} style={styles.challengeImage} contentFit="cover" />
-          <View style={styles.challengeInfo}>
-            {challenge.code && <CodeBadge code={challenge.code} />}
-            <ThemedText style={styles.challengeTitle} numberOfLines={2}>
-              {challenge.title}
-            </ThemedText>
-            <ThemedText style={styles.challengeDesc} numberOfLines={2}>
-              {challenge.description}
-            </ThemedText>
+        {challenge ? (
+          <View style={styles.challengeHeader}>
+            <Image source={challengeImage(challenge.deed_category_id?.key)} style={styles.challengeImage} contentFit="cover" />
+            <View style={styles.challengeInfo}>
+              {challenge.code ? <CodeBadge code={challenge.code} /> : null}
+              <ThemedText style={styles.challengeTitle} numberOfLines={2}>
+                {challenge.title}
+              </ThemedText>
+              <ThemedText style={styles.challengeDesc} numberOfLines={2}>
+                {challenge.description}
+              </ThemedText>
+            </View>
           </View>
-        </View>
+        ) : null}
 
         {/* ── Leaderboard section ── */}
         <ThemedText style={styles.sectionTitle}>{t('challengeLeaderboard.title')}</ThemedText>
-        <ThemedText style={styles.sectionHint}>{t('challengeLeaderboard.updatesHint')}</ThemedText>
+        <ThemedText style={styles.sectionHint}>{t(hintKey)}</ThemedText>
 
-        <View style={styles.list}>
-          {MOCK_ENTRIES.map((entry) => (
-            <LeaderboardRow key={entry.rank} entry={entry} />
-          ))}
-        </View>
+        {isPending ? <ActivityIndicator color={Palette.primary} /> : null}
+        {error ? <ThemedText style={styles.errorText}>{t(getApiError(error))}</ThemedText> : null}
+
+        {board?.mode === 'group' ? <GroupSummaryCard summary={board.summary} /> : null}
+
+        {board && board.mode !== 'group' ? (
+          <View style={styles.list}>
+            {board.docs.map((entry) => (
+              <LeaderboardRow key={entry.id} entry={entry} isMe={entry.user_id === user?.id} />
+            ))}
+          </View>
+        ) : null}
 
         <View style={styles.bottomSpacer} />
       </ScrollView>
@@ -186,6 +187,47 @@ export default function ChallengeLeaderboardScreen() {
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
+  scoreCol: {
+    minWidth: 44,
+    alignItems: 'flex-end',
+  },
+  scorePct: {
+    fontFamily: Fonts.semiBold,
+    fontSize: FontSizes.sm,
+    color: Palette.white,
+  },
+  errorText: {
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.sm,
+    color: Palette.danger,
+    textAlign: 'center',
+  },
+  groupGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+  },
+  groupCell: {
+    flexBasis: '48%',
+    flexGrow: 1,
+    backgroundColor: Palette.primaryShade1,
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.md,
+    gap: Spacing.xs,
+    alignItems: 'center',
+  },
+  groupValue: {
+    fontFamily: Fonts.bold,
+    fontSize: FontSizes.xl,
+    lineHeight: FontSizes.xl * 1.3,
+    color: Palette.white,
+  },
+  groupLabel: {
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.xs,
+    color: Palette.base400,
+    textAlign: 'center',
+  },
   scroll: { flex: 1 },
   content: {
     paddingHorizontal: Spacing.lg,
