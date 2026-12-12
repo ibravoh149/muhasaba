@@ -9,6 +9,7 @@ import { ProgressBar } from '@/components/progress-bar';
 import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
 import { useDailySummary } from '@/hooks/use-daily-summary';
+import { formatMinutes } from '@/lib/format-duration';
 import type { DailySummaryCategory, DeedStatus } from '@/types/deed';
 
 type DayMeta = { color: string; dayKey: string; msgKey: string };
@@ -21,7 +22,7 @@ function getDayMeta(pct: number | null): DayMeta {
     return { color: Palette.base400, dayKey: 'dashboard.dayLight', msgKey: 'dashboard.msgLight' };
   }
   if (pct <= 50) {
-    return { color: Palette.primaryShade4, dayKey: 'dashboard.dayModerate', msgKey: 'dashboard.msgModerate' };
+    return { color: Palette.primaryShade4, dayKey: 'dashboard.dayModerate', msgKey: 'dashboard.msgSome' };
   }
   if (pct < 100) {
     return { color: Palette.primaryShade3, dayKey: 'dashboard.dayStrong', msgKey: 'dashboard.msgModerate' };
@@ -62,8 +63,18 @@ function formatDetailValue(v: unknown): string {
   return '';
 }
 
+
 function LoggedDetail({ value }: Readonly<{ value: Record<string, unknown> }>) {
   const { t } = useTranslation();
+
+  function formatEntry(key: string, v: unknown): string {
+    if (key === 'duration' && typeof v === 'number') return formatMinutes(t, v);
+    if (key === 'pages' && typeof v === 'number') return t('dashboard.detailPages', { count: v });
+    if (key === 'pages' && typeof v === 'string' && /^\d+-\d+$/.test(v)) {
+      return t('dashboard.detailPagesRange', { range: v.replace('-', '–') });
+    }
+    return formatDetailValue(v);
+  }
 
   if (Array.isArray(value.prayers)) {
     return (
@@ -113,8 +124,10 @@ function LoggedDetail({ value }: Readonly<{ value: Record<string, unknown> }>) {
     <View style={styles.detailSection}>
       {entries.map(([k, v]) => (
         <View key={k} style={styles.detailRow}>
-          <ThemedText style={styles.detailKey}>{k.replaceAll('_', ' ')}</ThemedText>
-          <ThemedText style={styles.detailVal}>{formatDetailValue(v)}</ThemedText>
+          <ThemedText style={styles.detailKey}>
+            {t(`dashboard.detailLabels.${k}`, { defaultValue: k.replaceAll('_', ' ') })}
+          </ThemedText>
+          <ThemedText style={styles.detailVal}>{formatEntry(k, v)}</ThemedText>
         </View>
       ))}
     </View>

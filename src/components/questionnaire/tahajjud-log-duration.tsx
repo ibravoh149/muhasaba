@@ -26,6 +26,7 @@ import { useTahajjudTimer } from "@/context/tahajjud-timer-context";
 import { useLogActivity } from "@/hooks/use-activity-log";
 import { useCalculationMethod } from "@/hooks/use-calculation-method";
 import { usePrayerTimes } from "@/hooks/use-prayer-times";
+import { formatMinutes } from "@/lib/format-duration";
 import type { UserDeedConfig } from "@/types/deed";
 
 function formatTime(date: Date): string {
@@ -38,13 +39,6 @@ function formatTime(date: Date): string {
 
 function calcDuration(start: Date, end: Date): number {
   return Math.max(0, Math.round((end.getTime() - start.getTime()) / 60_000));
-}
-
-function formatDuration(minutes: number): string {
-  if (minutes < 60) return `${minutes} min`;
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  return m === 0 ? `${h} hr` : `${h} hr ${m} min`;
 }
 
 type Phase = "form" | "success" | "reflection";
@@ -210,7 +204,7 @@ export function TahajjudLogDuration({
               {t("questionnaire.tahajjud.duration")}
             </ThemedText>
             <ThemedText style={styles.durationValue}>
-              {formatDuration(durationMinutes)}
+              {formatMinutes(t, durationMinutes)}
             </ThemedText>
           </View>
 
