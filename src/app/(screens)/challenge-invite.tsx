@@ -2,18 +2,16 @@ import { Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Image } from 'expo-image';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 
 import { Ionicons } from '@expo/vector-icons';
 
+import { ChallengeMiniHeader } from '@/components/challenge-mini-header';
 import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
+import { useChallenge } from '@/hooks/use-challenges';
 
-const PLACEHOLDER_IMAGE = require('@/assets/images/goals/salat.png');
 
-const MOCK_TITLE = 'Brothers Fajr Accountability';
-const MOCK_CODE = 'BROTHERS-001';
 
 export default function ChallengeInviteScreen() {
   const { t } = useTranslation();
@@ -21,9 +19,12 @@ export default function ChallengeInviteScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
 
+  const { data: challenge } = useChallenge(id);
+
   async function handleShareLink() {
+    if (!challenge) return;
     await Share.share({
-      message: `Join the '${MOCK_TITLE}' challenge on Muhasaba! Use code ${MOCK_CODE} to join.`,
+      message: t('challengeInvite.shareMessage', { title: challenge.title, code: challenge.code }),
     });
   }
 
@@ -62,14 +63,7 @@ export default function ChallengeInviteScreen() {
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.xl }]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Mini challenge header */}
-        <View style={styles.challengeHeader}>
-          <Image source={PLACEHOLDER_IMAGE} style={styles.challengeThumb} contentFit="cover" />
-          <View style={styles.challengeInfo}>
-            <ThemedText style={styles.challengeCode}>{MOCK_CODE}</ThemedText>
-            <ThemedText style={styles.challengeTitle} numberOfLines={2}>{MOCK_TITLE}</ThemedText>
-          </View>
-        </View>
+        <ChallengeMiniHeader id={id} />
 
         <ThemedText style={styles.sectionLabel}>{t('challengeInvite.chooseSectionLabel')}</ThemedText>
 

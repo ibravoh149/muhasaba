@@ -1,4 +1,4 @@
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -10,18 +10,20 @@ import { Ionicons } from '@expo/vector-icons';
 import { ThemedButton } from '@/components/themed-button';
 import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
+import { useChallenge } from '@/hooks/use-challenges';
+import { challengeImage } from '@/lib/challenge-display';
 
-const PLACEHOLDER_IMAGE = require('@/assets/images/goals/salat.png');
 
-const MOCK_TITLE = 'Brothers Fajr Accountability';
 
 export default function ChallengeInviteSentScreen() {
   const { t } = useTranslation();
   const router = useRouter();
-  const { count } = useLocalSearchParams<{ count: string }>();
+  const { id, invited, skipped } = useLocalSearchParams<{ id: string; invited: string; skipped: string }>();
+  const { data: challenge } = useChallenge(id);
   const insets = useSafeAreaInsets();
 
-  const inviteCount = parseInt(count ?? '1', 10);
+  const inviteCount = Number.parseInt(invited ?? '0', 10);
+  const skippedCount = Number.parseInt(skipped ?? '0', 10);
 
   return (
     <>
@@ -62,16 +64,21 @@ export default function ChallengeInviteSentScreen() {
             {t('challengeInvite.sentInfoRow', { count: inviteCount })}
           </ThemedText>
         </View>
+        {skippedCount > 0 ? (
+          <ThemedText style={styles.skippedText}>{t('challengeInvite.skippedInfo', { count: skippedCount })}</ThemedText>
+        ) : null}
 
         {/* Challenge card */}
         <View style={styles.challengeCard}>
-          <Image source={PLACEHOLDER_IMAGE} style={styles.challengeThumb} contentFit="cover" />
+          <Image source={challengeImage(challenge?.deed_category_id?.key)} style={styles.challengeThumb} contentFit="cover" />
           <View style={styles.challengeInfo}>
-            <ThemedText style={styles.challengeTitle} numberOfLines={2}>{MOCK_TITLE}</ThemedText>
-            <View style={styles.privateBadge}>
-              <Ionicons name="lock-closed" size={10} color={Palette.base400} />
-              <ThemedText style={styles.privateBadgeText}>Private</ThemedText>
-            </View>
+            <ThemedText style={styles.challengeTitle} numberOfLines={2}>{challenge?.title ?? ''}</ThemedText>
+            {challenge?.isPrivate ? (
+              <View style={styles.privateBadge}>
+                <Ionicons name="lock-closed" size={10} color={Palette.base400} />
+                <ThemedText style={styles.privateBadgeText}>{t('challengeCreate.privateOption')}</ThemedText>
+              </View>
+            ) : null}
           </View>
         </View>
       </ScrollView>
@@ -89,6 +96,12 @@ export default function ChallengeInviteSentScreen() {
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
+  skippedText: {
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.xs,
+    color: Palette.base400,
+    textAlign: 'center',
+  },
   scroll: { flex: 1, backgroundColor: Palette.background },
   content: {
     alignItems: 'center',

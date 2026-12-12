@@ -1,40 +1,45 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Image } from 'expo-image';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 
+import { ChallengeMiniHeader } from '@/components/challenge-mini-header';
+import { PersonAvatar } from '@/components/person-avatar';
 import { ThemedButton } from '@/components/themed-button';
 import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
+import { useInviteToChallenge } from '@/hooks/use-challenges';
+import { getApiError } from '@/lib/api-error';
+import { personName } from '@/lib/challenge-display';
+import { decodePeople } from '@/lib/invite-people';
 
-const PLACEHOLDER_IMAGE = require('@/assets/images/goals/salat.png');
-
-const MOCK_TITLE = 'Brothers Fajr Accountability';
-const MOCK_CODE = 'BROTHERS-001';
-
-const AVATAR_COLORS = ['#335DDC', '#2D5A5A', '#DC8233', '#2ED7D7', '#9B59B6'];
-const AVATAR_INITIALS = ['IA', 'KM', 'YO', 'FB', 'US'];
+const MAX_MESSAGE = 280;
+const STACK_SIZE = 5;
 
 export default function ChallengeInvitePreviewScreen() {
   const { t } = useTranslation();
   const router = useRouter();
-  const { id, count } = useLocalSearchParams<{ id: string; count: string }>();
+  const { id, people: rawPeople } = useLocalSearchParams<{ id: string; people: string }>();
   const insets = useSafeAreaInsets();
+  const invite = useInviteToChallenge();
 
   const [message, setMessage] = useState('');
-  const inviteCount = parseInt(count ?? '0', 10);
-
-  // Show up to 5 avatar stacks
-  const visibleAvatars = AVATAR_INITIALS.slice(0, Math.min(inviteCount, 5));
+  const people = decodePeople(rawPeople);
+  const names = people.map((p) => personName(p)).join(', ');
 
   function handleSend() {
-    router.replace({
-      pathname: '/(screens)/challenge-invite-sent',
-      params: { id, count },
-    });
+    invite.mutate(
+      { id, userIds: people.map((p) => p.user_id), message },
+      {
+        onSuccess: (result) =>
+          router.replace({
+            pathname: '/(screens)/challenge-invite-sent',
+            params: { id, invited: String(result.invited), skipped: String(result.skipped) },
+          }),
+      },
+    );
   }
 
   return (
@@ -47,32 +52,25 @@ export default function ChallengeInvitePreviewScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* Mini challenge header */}
-        <View style={styles.challengeHeader}>
-          <Image source={PLACEHOLDER_IMAGE} style={styles.challengeThumb} contentFit="cover" />
-          <View style={styles.challengeInfo}>
-            <ThemedText style={styles.challengeCode}>{MOCK_CODE}</ThemedText>
-            <ThemedText style={styles.challengeTitle} numberOfLines={2}>{MOCK_TITLE}</ThemedText>
-          </View>
-        </View>
+        <ChallengeMiniHeader id={id} />
 
-        {/* Avatar stack + count */}
+        {/* Avatar stack + names */}
         <View style={styles.avatarSection}>
           <View style={styles.avatarStack}>
-            {visibleAvatars.map((initials, i) => (
+            {people.slice(0, STACK_SIZE).map((person, i) => (
               <View
-                key={`av-${i}`}
-                style={[
-                  styles.avatar,
-                  { backgroundColor: AVATAR_COLORS[i % AVATAR_COLORS.length], zIndex: visibleAvatars.length - i, marginLeft: i === 0 ? 0 : -14 },
-                ]}
+                key={person.user_id}
+                style={[styles.stackItem, { zIndex: STACK_SIZE - i, marginLeft: i === 0 ? 0 : -14 }]}
               >
-                <ThemedText style={styles.avatarText}>{initials}</ThemedText>
+                <PersonAvatar uri={person.avatar} name={personName(person)} size={44} />
               </View>
             ))}
           </View>
           <ThemedText style={styles.inviteCount}>
-            {t('challengeInvite.inviteBtn', { count: inviteCount })}
+            {t('challengeInvite.inviteBtn', { count: people.length })}
+          </ThemedText>
+          <ThemedText style={styles.inviteNames} numberOfLines={2}>
+            {names}
           </ThemedText>
         </View>
 
@@ -86,14 +84,22 @@ export default function ChallengeInvitePreviewScreen() {
             placeholder={t('challengeInvite.personalMessagePlaceholder')}
             placeholderTextColor={Palette.base500}
             multiline
+            maxLength={MAX_MESSAGE}
             numberOfLines={4}
             textAlignVertical="top"
           />
+          <ThemedText style={styles.messageCount}>{`${message.length}/${MAX_MESSAGE}`}</ThemedText>
         </View>
       </ScrollView>
 
       <View style={[styles.ctaContainer, { paddingBottom: insets.bottom + Spacing.md }]}>
-        <ThemedButton label={t('challengeInvite.sendBtn')} onPress={handleSend} />
+        {invite.isError ? <ThemedText style={styles.errorText}>{t(getApiError(invite.error))}</ThemedText> : null}
+        <ThemedButton
+          label={t('challengeInvite.sendBtn')}
+          onPress={handleSend}
+          disabled={people.length === 0 || invite.isPending}
+          loading={invite.isPending}
+        />
       </View>
     </>
   );
@@ -102,6 +108,30 @@ export default function ChallengeInvitePreviewScreen() {
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
+  stackItem: {
+    borderRadius: BorderRadius.full,
+    borderWidth: 2,
+    borderColor: Palette.background,
+  },
+  inviteNames: {
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.sm,
+    color: Palette.base400,
+    textAlign: 'center',
+  },
+  messageCount: {
+    alignSelf: 'flex-end',
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.xs,
+    color: Palette.base500,
+  },
+  errorText: {
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.sm,
+    color: Palette.danger,
+    textAlign: 'center',
+    marginBottom: Spacing.sm,
+  },
   scroll: { flex: 1 },
   content: {
     paddingHorizontal: Spacing.lg,

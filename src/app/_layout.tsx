@@ -56,6 +56,12 @@ function NotificationDeepLinker() {
     handled.current = key;
     if (notif.request.identifier === 'daily-reminder') {
       router.push('/(screens)/daily-check');
+      return;
+    }
+    // Server pushes (challenge invites, "challenge ended") carry the challenge to open.
+    const data = notif.request.content.data as { type?: string; challenge_id?: string } | null;
+    if ((data?.type === 'challenge_invite' || data?.type === 'challenge_ended') && data.challenge_id) {
+      router.push({ pathname: '/(screens)/challenge-detail', params: { id: data.challenge_id } });
     }
   }, [response, accessToken, router]);
 

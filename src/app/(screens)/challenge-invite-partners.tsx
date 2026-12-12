@@ -1,72 +1,54 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 
-import { Ionicons } from '@expo/vector-icons';
-
+import { PersonAvatar } from '@/components/person-avatar';
+import { SelectOption } from '@/components/select-option';
 import { ThemedButton } from '@/components/themed-button';
 import { ThemedText } from '@/components/themed-text';
-import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
+import { Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
+import { usePreviousPartners } from '@/hooks/use-challenges';
+import { personName } from '@/lib/challenge-display';
+import { encodePeople } from '@/lib/invite-people';
 
-interface Partner {
-  id: string;
-  name: string;
-  initials: string;
-  lastChallenge: string;
-}
-
-const MOCK_PARTNERS: Partner[] = [
-  { id: 'p1', name: 'Ibrahim A.', initials: 'IA', lastChallenge: '30-Days Fajr Consistency' },
-  { id: 'p2', name: 'Khadijah M.', initials: 'KM', lastChallenge: "Qur'an Reading Marathon" },
-  { id: 'p3', name: 'Yusuf O.', initials: 'YO', lastChallenge: '30-Days Fajr Consistency' },
-  { id: 'p4', name: 'Fatimah B.', initials: 'FB', lastChallenge: "Qur'an Reading Marathon" },
-  { id: 'p5', name: 'Umar S.', initials: 'US', lastChallenge: 'Kindness Challenge' },
-  { id: 'p6', name: 'Bilal K.', initials: 'BK', lastChallenge: '30-Days Fajr Consistency' },
-  { id: 'p7', name: 'Maryam D.', initials: 'MD', lastChallenge: 'Adhkar Daily Routine' },
-];
-
-const AVATAR_COLORS = [
-  '#335DDC', '#2D5A5A', '#DC8233', '#2ED7D7', '#9B59B6', '#E74C3C', '#27AE60',
-];
+const MAX_INVITEES = 20;
 
 export default function ChallengeInvitePartnersScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
+  const { data: partners = [], isPending } = usePreviousPartners();
 
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
-  const allSelected = selected.size === MOCK_PARTNERS.length;
+  const selectable = partners.slice(0, MAX_INVITEES);
+  const allSelected = selectable.length > 0 && selected.size === selectable.length;
 
-  function togglePartner(partnerId: string) {
+  function togglePartner(userId: string) {
     setSelected((prev) => {
       const next = new Set(prev);
-      if (next.has(partnerId)) {
-        next.delete(partnerId);
-      } else {
-        next.add(partnerId);
+      if (next.has(userId)) {
+        next.delete(userId);
+      } else if (next.size < MAX_INVITEES) {
+        next.add(userId);
       }
       return next;
     });
   }
 
   function toggleAll() {
-    if (allSelected) {
-      setSelected(new Set());
-    } else {
-      setSelected(new Set(MOCK_PARTNERS.map((p) => p.id)));
-    }
+    setSelected(allSelected ? new Set() : new Set(selectable.map((p) => p.user_id)));
   }
 
   function handleInvite() {
-    const partnerIds = Array.from(selected).join(',');
+    const people = partners.filter((p) => selected.has(p.user_id));
     router.push({
       pathname: '/(screens)/challenge-invite-preview',
-      params: { id, partnerIds, count: String(selected.size) },
+      params: { id, people: encodePeople(people) },
     });
   }
 
@@ -79,51 +61,47 @@ export default function ChallengeInvitePartnersScreen() {
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 100 }]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Select all row */}
-        <Pressable style={styles.selectAllRow} onPress={toggleAll} hitSlop={8}>
-          <ThemedText style={styles.selectAllText}>
-            {allSelected ? t('challengeInvite.deselectAllBtn') : t('challengeInvite.selectAllBtn')}
-          </ThemedText>
-          <View style={[styles.checkbox, allSelected && styles.checkboxChecked]}>
-            {allSelected && <Ionicons name="checkmark" size={13} color={Palette.background} />}
-          </View>
-        </Pressable>
+        {isPending ? <ActivityIndicator color={Palette.primary} /> : null}
 
-        {/* Partner list */}
-        <View style={styles.partnerList}>
-          {MOCK_PARTNERS.map((partner, i) => {
-            const isSelected = selected.has(partner.id);
-            const avatarColor = AVATAR_COLORS[i % AVATAR_COLORS.length];
-            return (
-              <Pressable
-                key={partner.id}
-                style={[styles.partnerRow, i < MOCK_PARTNERS.length - 1 && styles.partnerRowBorder]}
-                onPress={() => togglePartner(partner.id)}
-              >
-                <View style={[styles.avatar, { backgroundColor: avatarColor }]}>
-                  <ThemedText style={styles.avatarText}>{partner.initials}</ThemedText>
-                </View>
-                <View style={styles.partnerInfo}>
-                  <ThemedText style={styles.partnerName}>{partner.name}</ThemedText>
-                  <ThemedText style={styles.partnerMeta} numberOfLines={1}>
-                    {partner.lastChallenge}
-                  </ThemedText>
-                </View>
-                <View style={[styles.checkbox, isSelected && styles.checkboxChecked]}>
-                  {isSelected && <Ionicons name="checkmark" size={13} color={Palette.background} />}
-                </View>
-              </Pressable>
-            );
-          })}
-        </View>
+        {!isPending && partners.length === 0 ? (
+          <View style={styles.empty}>
+            <ThemedText style={styles.emptyTitle}>{t('challengeInvite.noPartnersTitle')}</ThemedText>
+            <ThemedText style={styles.emptyBody}>{t('challengeInvite.noPartnersBody')}</ThemedText>
+            <ThemedButton
+              label={t('challengeInvite.searchTitle')}
+              variant="secondary"
+              onPress={() => router.replace({ pathname: '/(screens)/challenge-invite-search', params: { id } })}
+            />
+          </View>
+        ) : null}
+
+        {partners.length > 0 ? (
+          <>
+            <SelectOption
+              label={allSelected ? t('challengeInvite.deselectAllBtn') : t('challengeInvite.selectAllBtn')}
+              selected={allSelected}
+              onPress={toggleAll}
+              multiSelect
+            />
+            <View style={styles.partnerList}>
+              {partners.map((partner) => (
+                <SelectOption
+                  key={partner.user_id}
+                  label={personName(partner)}
+                  icon={<PersonAvatar uri={partner.avatar} name={personName(partner)} />}
+                  selected={selected.has(partner.user_id)}
+                  onPress={() => togglePartner(partner.user_id)}
+                  multiSelect
+                />
+              ))}
+            </View>
+          </>
+        ) : null}
       </ScrollView>
 
       {selected.size > 0 && (
         <View style={[styles.ctaContainer, { paddingBottom: insets.bottom + Spacing.md }]}>
-          <ThemedButton
-            label={t('challengeInvite.inviteBtn', { count: selected.size })}
-            onPress={handleInvite}
-          />
+          <ThemedButton label={t('challengeInvite.inviteBtn', { count: selected.size })} onPress={handleInvite} />
         </View>
       )}
     </>
@@ -139,72 +117,26 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.md,
     gap: Spacing.md,
   },
-
-  selectAllRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: Spacing.xs,
-  },
-  selectAllText: {
-    fontFamily: Fonts.medium,
-    fontSize: FontSizes.sm,
-    color: Palette.primaryShade3,
-  },
-
   partnerList: {
-    backgroundColor: Palette.primaryShade1,
-    borderRadius: BorderRadius.xl,
-    overflow: 'hidden',
+    gap: Spacing.sm,
   },
-  partnerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  empty: {
     gap: Spacing.md,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm + 4,
+    paddingVertical: Spacing.xl,
+    alignItems: 'stretch',
   },
-  partnerRowBorder: {
-    borderBottomWidth: 1,
-    borderBottomColor: Palette.base800,
-  },
-  avatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: {
-    fontFamily: Fonts.bold,
-    fontSize: FontSizes.sm,
-    color: Palette.white,
-  },
-  partnerInfo: { flex: 1, gap: 2 },
-  partnerName: {
+  emptyTitle: {
     fontFamily: Fonts.semiBold,
-    fontSize: FontSizes.sm,
+    fontSize: FontSizes.md,
     color: Palette.white,
+    textAlign: 'center',
   },
-  partnerMeta: {
+  emptyBody: {
     fontFamily: Fonts.regular,
-    fontSize: FontSizes.xs,
+    fontSize: FontSizes.sm,
     color: Palette.base400,
+    textAlign: 'center',
   },
-  checkbox: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 2,
-    borderColor: Palette.base600,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checkboxChecked: {
-    backgroundColor: Palette.primaryShade3,
-    borderColor: Palette.primaryShade3,
-  },
-
   ctaContainer: {
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.md,

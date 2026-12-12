@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -7,29 +7,17 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 
 import { Ionicons } from '@expo/vector-icons';
 
+import { PersonAvatar } from '@/components/person-avatar';
+import { SelectOption } from '@/components/select-option';
 import { ThemedButton } from '@/components/themed-button';
 import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
+import { usePeopleSearch } from '@/hooks/use-challenges';
+import { personName } from '@/lib/challenge-display';
+import { encodePeople } from '@/lib/invite-people';
+import type { PersonProfile } from '@/types/challenge';
 
-interface AppUser {
-  id: string;
-  name: string;
-  username: string;
-  initials: string;
-  mutualChallenges: number;
-}
-
-const MOCK_USERS: AppUser[] = [
-  { id: 'u1', name: 'Abdullah Hassan', username: '@abdullahh', initials: 'AH', mutualChallenges: 3 },
-  { id: 'u2', name: 'Mariam Yusuf', username: '@mariam_y', initials: 'MY', mutualChallenges: 1 },
-  { id: 'u3', name: 'Omar Farouk', username: '@omar_f', initials: 'OF', mutualChallenges: 0 },
-  { id: 'u4', name: 'Aisha Bello', username: '@aisha_bello', initials: 'AB', mutualChallenges: 2 },
-  { id: 'u5', name: 'Hamza Ali', username: '@hamzaali', initials: 'HA', mutualChallenges: 0 },
-  { id: 'u6', name: 'Safiyya Umar', username: '@safiyya_u', initials: 'SU', mutualChallenges: 4 },
-  { id: 'u7', name: 'Ibrahim Musa', username: '@ibrahimm', initials: 'IM', mutualChallenges: 0 },
-];
-
-const AVATAR_COLORS = ['#335DDC', '#2D5A5A', '#DC8233', '#9B59B6', '#E74C3C', '#27AE60', '#2ED7D7'];
+const MAX_INVITEES = 20;
 
 export default function ChallengeInviteSearchScreen() {
   const { t } = useTranslation();
@@ -38,25 +26,25 @@ export default function ChallengeInviteSearchScreen() {
   const insets = useSafeAreaInsets();
 
   const [query, setQuery] = useState('');
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [debounced, setDebounced] = useState('');
+  // Keyed by user id so picks survive a new search.
+  const [selected, setSelected] = useState<Map<string, PersonProfile>>(new Map());
 
-  const hasQuery = query.trim().length > 0;
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(query), 300);
+    return () => clearTimeout(timer);
+  }, [query]);
 
-  const results = hasQuery
-    ? MOCK_USERS.filter(
-        (u) =>
-          u.name.toLowerCase().includes(query.toLowerCase()) ||
-          u.username.toLowerCase().includes(query.toLowerCase()),
-      )
-    : [];
+  const { data: results = [], isFetching } = usePeopleSearch(debounced);
+  const hasQuery = debounced.trim().length >= 2;
 
-  function toggleUser(userId: string) {
+  function toggleUser(person: PersonProfile) {
     setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(userId)) {
-        next.delete(userId);
-      } else {
-        next.add(userId);
+      const next = new Map(prev);
+      if (next.has(person.user_id)) {
+        next.delete(person.user_id);
+      } else if (next.size < MAX_INVITEES) {
+        next.set(person.user_id, person);
       }
       return next;
     });
@@ -65,7 +53,7 @@ export default function ChallengeInviteSearchScreen() {
   function handleInvite() {
     router.push({
       pathname: '/(screens)/challenge-invite-preview',
-      params: { id, partnerIds: Array.from(selected).join(','), count: String(selected.size) },
+      params: { id, people: encodePeople([...selected.values()]) },
     });
   }
 
@@ -86,6 +74,7 @@ export default function ChallengeInviteSearchScreen() {
               placeholderTextColor={Palette.base500}
               autoFocus
               autoCapitalize="none"
+              autoCorrect={false}
               returnKeyType="search"
             />
             {query.length > 0 && (
@@ -116,8 +105,10 @@ export default function ChallengeInviteSearchScreen() {
             </View>
           )}
 
+          {hasQuery && isFetching && results.length === 0 ? <ActivityIndicator color={Palette.primary} /> : null}
+
           {/* No results */}
-          {hasQuery && results.length === 0 && (
+          {hasQuery && !isFetching && results.length === 0 && (
             <View style={styles.emptyState}>
               <Ionicons name="search-outline" size={32} color={Palette.base600} />
               <ThemedText style={styles.emptyTitle}>{t('challengeInvite.noResults')}</ThemedText>
@@ -125,46 +116,18 @@ export default function ChallengeInviteSearchScreen() {
           )}
 
           {/* Results */}
-          {results.length > 0 && (
+          {hasQuery && results.length > 0 && (
             <View style={styles.resultList}>
-              {results.map((user, i) => {
-                const isSelected = selected.has(user.id);
-                const avatarColor = AVATAR_COLORS[parseInt(user.id.replace('u', ''), 10) % AVATAR_COLORS.length];
-                return (
-                  <Pressable
-                    key={user.id}
-                    style={[
-                      styles.resultRow,
-                      i < results.length - 1 && styles.resultRowBorder,
-                      isSelected && styles.resultRowSelected,
-                    ]}
-                    onPress={() => toggleUser(user.id)}
-                  >
-                    <View style={[styles.avatar, { backgroundColor: avatarColor }]}>
-                      <ThemedText style={styles.avatarText}>{user.initials}</ThemedText>
-                    </View>
-
-                    <View style={styles.userInfo}>
-                      <ThemedText style={styles.userName}>{user.name}</ThemedText>
-                      <View style={styles.userMeta}>
-                        <ThemedText style={styles.userHandle}>{user.username}</ThemedText>
-                        {user.mutualChallenges > 0 && (
-                          <>
-                            <View style={styles.metaDot} />
-                            <ThemedText style={styles.mutualText}>
-                              {t('challengeInvite.mutualChallenges', { count: user.mutualChallenges })}
-                            </ThemedText>
-                          </>
-                        )}
-                      </View>
-                    </View>
-
-                    <View style={[styles.checkbox, isSelected && styles.checkboxChecked]}>
-                      {isSelected && <Ionicons name="checkmark" size={13} color={Palette.background} />}
-                    </View>
-                  </Pressable>
-                );
-              })}
+              {results.map((person) => (
+                <SelectOption
+                  key={person.user_id}
+                  label={personName(person)}
+                  icon={<PersonAvatar uri={person.avatar} name={personName(person)} />}
+                  selected={selected.has(person.user_id)}
+                  onPress={() => toggleUser(person)}
+                  multiSelect
+                />
+              ))}
             </View>
           )}
         </ScrollView>
@@ -245,9 +208,7 @@ const styles = StyleSheet.create({
 
   // ── Results ──
   resultList: {
-    backgroundColor: Palette.primaryShade1,
-    borderRadius: BorderRadius.xl,
-    overflow: 'hidden',
+    gap: Spacing.sm,
   },
   resultRow: {
     flexDirection: 'row',
