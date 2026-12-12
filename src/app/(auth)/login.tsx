@@ -47,6 +47,9 @@ export default function LoginScreen() {
     formState: { errors },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
+    // Empty strings, not undefined, so blank fields get our translated messages
+    // instead of zod's "expected string, received undefined".
+    defaultValues: { email: '', password: '' },
     mode: "onSubmit",
     reValidateMode: "onChange",
   });

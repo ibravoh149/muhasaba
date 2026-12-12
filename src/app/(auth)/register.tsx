@@ -57,6 +57,9 @@ export default function RegisterScreen() {
     formState: { errors },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
+    // Empty strings, not undefined, so blank fields get our translated messages
+    // instead of zod's "expected string, received undefined".
+    defaultValues: { firstName: '', lastName: '', email: '', password: '', confirmPassword: '' },
     mode: "onSubmit",
     reValidateMode: "onChange",
   });
