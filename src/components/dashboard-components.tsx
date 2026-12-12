@@ -37,7 +37,7 @@ export const PRAYER_NAMES: Record<PrayerKey, string> = {
 export function NextPrayerCard() {
   const { t } = useTranslation();
   const router = useRouter();
-  const { prayers, nextIndex, isLoading } = usePrayerTimes();
+  const { next: nextPrayer, isLoading, hasLocation } = usePrayerTimes();
   const [nowMs, setNowMs] = useState(() => Date.now());
   const { width } = useWindowDimensions();
   const cardWidth = width - Spacing.lg * 2;
@@ -52,7 +52,6 @@ export function NextPrayerCard() {
     }, []),
   );
 
-  const nextPrayer = nextIndex === null ? null : prayers[nextIndex];
   const calendarType = useCalendarPreference();
   const now = new Date(nowMs);
   const hijri = toHijri(now);
@@ -92,12 +91,20 @@ export function NextPrayerCard() {
         <ThemedText style={styles.prayerLabel}>
           {t("dashboard.nextPrayer")}
         </ThemedText>
-        <ThemedText style={styles.prayerName}>{prayerNameLabel()}</ThemedText>
-        <View style={styles.prayerBadge}>
-          <ThemedText style={styles.prayerBadgeText}>
-            {isLoading ? "..." : countdownLabel()}
+        {!isLoading && !hasLocation ? (
+          <ThemedText style={styles.prayerNoLocation} numberOfLines={2}>
+            {t("dashboard.setLocationForPrayers")}
           </ThemedText>
-        </View>
+        ) : (
+          <>
+            <ThemedText style={styles.prayerName}>{prayerNameLabel()}</ThemedText>
+            <View style={styles.prayerBadge}>
+              <ThemedText style={styles.prayerBadgeText}>
+                {isLoading ? "..." : countdownLabel()}
+              </ThemedText>
+            </View>
+          </>
+        )}
       </View>
 
       <View style={styles.prayerRight}>
@@ -237,6 +244,12 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.regular,
     fontSize: FontSizes.xs,
     color: Palette.white,
+  },
+  prayerNoLocation: {
+    fontSize: FontSizes.sm,
+    color: Palette.white,
+    textAlign: "center",
+    alignSelf: "stretch",
   },
   prayerName: {
     fontFamily: Fonts.bold,

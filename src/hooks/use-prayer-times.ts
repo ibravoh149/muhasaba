@@ -17,6 +17,8 @@ export type PrayerTimesResult = {
   prayers: PrayerEntry[];
   currentIndex: number | null;
   nextIndex: number | null;
+  // Today's next prayer, or tomorrow's Fajr once Isha has started.
+  next: PrayerEntry | null;
   isLoading: boolean;
   hasLocation: boolean;
 };
@@ -66,28 +68,40 @@ export function usePrayerTimes(methodKey: CalculationMethodKey = 'MuslimWorldLea
       { key: 'isha',    timeMs: times.isha.getTime(),    displayTime: formatTime(times.isha, timezone) },
     ];
 
-    return { prayers, times };
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const tomorrowFajr = new PrayerTimes(coords, tomorrow, params).fajr;
+    const nextFajr: PrayerEntry = {
+      key: 'fajr',
+      timeMs: tomorrowFajr.getTime(),
+      displayTime: formatTime(tomorrowFajr, timezone),
+    };
+
+    return { prayers, times, nextFajr };
   }, [profile, isLoading, today, methodKey]);
 
   if (isLoading) {
-    return { prayers: [], currentIndex: null, nextIndex: null, isLoading: true, hasLocation: false };
+    return { prayers: [], currentIndex: null, nextIndex: null, next: null, isLoading: true, hasLocation: false };
   }
   if (!prayerData) {
-    return { prayers: [], currentIndex: null, nextIndex: null, isLoading: false, hasLocation: false };
+    return { prayers: [], currentIndex: null, nextIndex: null, next: null, isLoading: false, hasLocation: false };
   }
 
-  const { prayers, times } = prayerData;
+  const { prayers, times, nextFajr } = prayerData;
 
   // Computed outside useMemo so they update as prayer windows change during the day
   const currentKey = PRAYER_TO_KEY[times.currentPrayer()] ?? null;
-  const nextKey    = PRAYER_TO_KEY[times.nextPrayer()] ?? null;
   const currentIndex = currentKey !== null ? PRAYER_ORDER.indexOf(currentKey) : null;
-  const nextIndex    = nextKey    !== null ? PRAYER_ORDER.indexOf(nextKey)    : null;
+  // Between Fajr and sunrise adhan says the next prayer is Sunrise; Dhuhr is the next salah.
+  const upcoming = times.nextPrayer();
+  const nextKey = upcoming === Prayer.Sunrise ? 'dhuhr' : (PRAYER_TO_KEY[upcoming] ?? null);
+  const nextIndex = nextKey === null ? null : PRAYER_ORDER.indexOf(nextKey);
 
   return {
     prayers,
     currentIndex: currentIndex === -1 ? null : currentIndex,
-    nextIndex:    nextIndex    === -1 ? null : nextIndex,
+    nextIndex,
+    next: nextIndex === null ? nextFajr : prayers[nextIndex],
     isLoading: false,
     hasLocation: true,
   };

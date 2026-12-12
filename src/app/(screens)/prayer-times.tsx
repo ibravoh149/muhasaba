@@ -97,7 +97,7 @@ export default function PrayerTimesScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const { methodKey, setMethodKey } = useCalculationMethod();
-  const { prayers, currentIndex, nextIndex, isLoading, hasLocation } = usePrayerTimes(methodKey);
+  const { prayers, currentIndex, next: nextPrayer, isLoading, hasLocation } = usePrayerTimes(methodKey);
   const { isEnabled, togglePrayer } = useAdhanSettings();
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [methodPickerVisible, setMethodPickerVisible] = useState(false);
@@ -116,7 +116,6 @@ export default function PrayerTimesScreen() {
   const gregorianYear = now.getFullYear();
 
   const currentPrayer = currentIndex === null ? null : prayers[currentIndex];
-  const nextPrayer    = nextIndex    === null ? null : prayers[nextIndex];
 
   const PRAYER_NAMES: Record<PrayerKey, string> = {
     fajr: t('prayerTimes.fajr'),
