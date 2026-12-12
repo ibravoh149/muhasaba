@@ -1255,6 +1255,31 @@
     chalk "^4.1.0"
     js-yaml "^4.1.0"
 
+"@formatjs/bigdecimal@0.2.12":
+  version "0.2.12"
+  resolved "https://registry.yarnpkg.com/@formatjs/bigdecimal/-/bigdecimal-0.2.12.tgz#545ce5468010c40262c46a018154189c85fce19d"
+  integrity sha512-KSFLj/KBZfanDW3BpMytGLrZFB8gGvxbtJkB2NBkw3SW0nR8Yno2Ea2s62vCFaJ4GHfGMWDoXfBxzpfKwOfgAg==
+
+"@formatjs/fast-memoize@3.1.8":
+  version "3.1.8"
+  resolved "https://registry.yarnpkg.com/@formatjs/fast-memoize/-/fast-memoize-3.1.8.tgz#1442251fe4107ba127904c22a815fae33a961c98"
+  integrity sha512-Y9YFFfeBDkAWmLWD3LVNHbHlyELsP2lYRNoY6+QhtPh1/ujCiX5QYBzAqe0cWdkCxKVezHLt0qjWz1veEUV7UA==
+
+"@formatjs/intl-localematcher@0.10.3":
+  version "0.10.3"
+  resolved "https://registry.yarnpkg.com/@formatjs/intl-localematcher/-/intl-localematcher-0.10.3.tgz#779c81adb4f6b48e18adafb10a970ffa80cb0c12"
+  integrity sha512-qHGNMjYbewa1uteT7VFPot2+q9glcBMVRQhmQNXgNYia35Arzln7vJ4Zyj6ktm6POzRc3SW/CTAhhSnMQSFvJg==
+  dependencies:
+    "@formatjs/fast-memoize" "3.1.8"
+
+"@formatjs/intl-pluralrules@^7.1.2":
+  version "7.1.2"
+  resolved "https://registry.yarnpkg.com/@formatjs/intl-pluralrules/-/intl-pluralrules-7.1.2.tgz#20a064de2ecc2a1b9771f84a7fceb9939b5c7d38"
+  integrity sha512-ZsLZvUmRH1eZWqiYEj5/e7rtlIBUddSo4u73itGeetxFqbxYCE7nOBcHMH49HgGfmoMSXHW5NWQ7eGfFoM2hhg==
+  dependencies:
+    "@formatjs/bigdecimal" "0.2.12"
+    "@formatjs/intl-localematcher" "0.10.3"
+
 "@hookform/resolvers@^5.4.0":
   version "5.4.0"
   resolved "https://registry.npmjs.org/@hookform/resolvers/-/resolvers-5.4.0.tgz"

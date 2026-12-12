@@ -1,3 +1,14 @@
+// Hermes has no Intl.PluralRules, which i18next needs to pick plural forms (Arabic
+// has six, French treats 0 as singular). Load it with only the languages we ship.
+import '@formatjs/intl-pluralrules/polyfill-force.js';
+import '@formatjs/intl-pluralrules/locale-data/ar.js';
+import '@formatjs/intl-pluralrules/locale-data/de.js';
+import '@formatjs/intl-pluralrules/locale-data/en.js';
+import '@formatjs/intl-pluralrules/locale-data/fr.js';
+import '@formatjs/intl-pluralrules/locale-data/ha.js';
+import '@formatjs/intl-pluralrules/locale-data/ig.js';
+import '@formatjs/intl-pluralrules/locale-data/yo.js';
+
 import { initReactI18next } from 'react-i18next';
 
 import i18n from 'i18next';
