@@ -11,6 +11,7 @@ export const Palette = {
   secondaryTint: "#243737",
   accent: "#F5CB10",
   warm: "#DC8233",
+  danger: "#EF4444",
   background: "#121A1A",
   base200: "#E5E7EB",
   base300: "#D1D5DC",

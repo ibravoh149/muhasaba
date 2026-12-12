@@ -121,7 +121,7 @@ const styles = StyleSheet.create({
     color: Palette.white,
   },
   label_ghost: {
-    color: Palette.primary,
+    color: Palette.primaryShade3,
   },
 
   // label sizes
