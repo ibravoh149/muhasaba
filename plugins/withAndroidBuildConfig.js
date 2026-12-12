@@ -3,7 +3,7 @@ const path = require('path');
 const fs = require('fs');
 
 const JAVA_HOME = '/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home';
-const GRADLE_VERSION = '8.13';
+const GRADLE_VERSION = '9.4.1';
 const IS_EAS = !!process.env.EAS_BUILD;
 
 // Only set java.home for local builds — EAS manages its own Java installation

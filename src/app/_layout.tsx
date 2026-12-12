@@ -105,6 +105,10 @@ export default function RootLayout() {
     AmiriQuran: require('../../assets/fonts/AmiriQuran.ttf'),
   });
 
+  // Keep the splash up until fonts load: text measured with the fallback font gets
+  // clipped on Android once the wider custom font replaces it.
+  if (!fontsLoaded) return null;
+
   return (
     <QueryClientProvider client={queryClient}>
       <SafeAreaProvider>
