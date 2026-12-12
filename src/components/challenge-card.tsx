@@ -28,10 +28,10 @@ export interface ChallengeCreator {
 }
 
 export interface ChallengeProgress {
-  completed: number;
-  total: number;
-  streak: number;
-  rank: number;
+  daysHit: number;
+  daysScheduled: number;
+  // ceil(70% of daysScheduled): hitting this many completes the challenge.
+  daysRequired: number;
 }
 
 export interface ChallengeData {
@@ -49,6 +49,8 @@ export interface ChallengeData {
   goal: string;
   creator: ChallengeCreator;
   joinStatus: JoinStatus;
+  // The goal, so 'Update' can open its log.
+  category?: { id: string; key: string };
   progress?: ChallengeProgress;
   createdByMe?: boolean;
   isCreator?: boolean;
@@ -200,19 +202,10 @@ export function ChallengeCard({
           },
         ]
       : []),
-    ...(isOngoing && isJoined && progress
-      ? [
-          {
-            icon: "trophy-outline",
-            label: t("challenges.yourRankStat"),
-            value: `#${progress.rank}`,
-          },
-        ]
-      : []),
   ];
 
-  const progressPct = progress
-    ? Math.round((progress.completed / progress.total) * 100)
+  const progressPct = progress?.daysScheduled
+    ? Math.round((progress.daysHit / progress.daysScheduled) * 100)
     : 0;
 
   return (
@@ -281,17 +274,17 @@ export function ChallengeCard({
                 </ThemedText>
                 <ThemedText style={styles.progressDays}>
                   {t("challenges.daysCompletedLabel", {
-                    completed: progress.completed,
-                    total: progress.total,
+                    completed: progress.daysHit,
+                    total: progress.daysScheduled,
                   })}
                 </ThemedText>
               </View>
               <View style={styles.streakBox}>
                 <ThemedText style={styles.streakValue}>
-                  🔥 {progress.streak} days
+                  {progress.daysRequired}
                 </ThemedText>
                 <ThemedText style={styles.streakLabel}>
-                  {t("challenges.streakLabel")}
+                  {t("challenges.daysNeededLabel")}
                 </ThemedText>
               </View>
             </View>
@@ -307,7 +300,7 @@ export function ChallengeCard({
               <ProgressBar
                 progress={progressPct}
                 height={6}
-                fillColor={Palette.primary}
+                fillColor={Palette.primaryShade3}
               />
             </View>
           </View>

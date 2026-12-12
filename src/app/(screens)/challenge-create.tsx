@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import {
   Modal,
   Pressable,
@@ -14,21 +14,28 @@ import { Image } from 'expo-image';
 import { Stack, useRouter } from 'expo-router';
 
 import { Ionicons } from '@expo/vector-icons';
+import { format } from 'date-fns';
 
+import { DayChips, type DayKey } from '@/components/frequency-picker';
+import { CATEGORY_IMAGES } from '@/components/goal-config/category-images';
 import { DatePickerSheet } from '@/components/questionnaire/date-picker-sheet';
+import { SelectOption } from '@/components/select-option';
 import { ThemedButton } from '@/components/themed-button';
 import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
 import { useCalendarPreference } from '@/hooks/use-calendar-preference';
+import { useCreateChallenge } from '@/hooks/use-challenges';
+import { useUserDeedConfigs } from '@/hooks/use-deed-configs';
+import { getApiError } from '@/lib/api-error';
+import { hasTarget, isChallengeGoal } from '@/lib/challenge-goals';
+import type { ChallengeFrequency, LeaderboardMode } from '@/types/challenge';
 
-const CATEGORIES = [
-  { key: 'salat', label: 'Salat Prayer', image: require('@/assets/images/goals/salat.png') },
-  { key: 'quran', label: "Qur'an", image: require('@/assets/images/goals/quran.png') },
-  { key: 'fasting', label: 'Fasting', image: require('@/assets/images/goals/fasting.png') },
-  { key: 'adhkar', label: 'Dhikr & Adhkar', image: require('@/assets/images/goals/adhkar.png') },
-  { key: 'kinship', label: 'Kinship', image: require('@/assets/images/goals/kinship.png') },
-  { key: 'kindness', label: 'Acts of Kindness', image: require('@/assets/images/goals/kindness.png') },
-] as const;
+type Visibility = 'public' | 'private';
+
+const LEADERBOARD_MODES: LeaderboardMode[] = ['unranked', 'ranked', 'group'];
+
+// Jumu'ah only happens on Fridays, so the server always schedules it that way.
+const FRIDAY_ONLY_KEYS = new Set(['jumaat']);
 
 function tomorrow(): Date {
   const d = new Date();
@@ -42,12 +49,6 @@ function addDays(date: Date, n: number): Date {
   d.setDate(d.getDate() + n);
   return d;
 }
-
-function formatDate(date: Date): string {
-  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-}
-
-type Visibility = 'public' | 'private';
 
 // ─── Step indicator ───────────────────────────────────────────────────────────
 
@@ -89,60 +90,140 @@ function SelectorRow({
   placeholder,
   onPress,
   icon = 'chevron-down',
+  hint,
   children,
 }: Readonly<{
   label: string;
   placeholder: string;
-  onPress: () => void;
+  onPress?: () => void;
   icon?: string;
-  children?: React.ReactNode;
+  hint?: string;
+  children?: ReactNode;
 }>) {
   return (
     <View style={styles.field}>
       <ThemedText style={styles.fieldLabel}>{label}</ThemedText>
-      <Pressable style={styles.selector} onPress={onPress}>
+      <Pressable style={styles.selector} onPress={onPress} disabled={!onPress}>
         {children ?? (
           <ThemedText style={styles.selectorPlaceholder}>{placeholder}</ThemedText>
         )}
-        <Ionicons name={icon as never} size={16} color={Palette.base500} />
+        {onPress ? <Ionicons name={icon as never} size={16} color={Palette.base500} /> : null}
       </Pressable>
+      {hint ? <ThemedText style={styles.fieldHint}>{hint}</ThemedText> : null}
     </View>
+  );
+}
+
+// ─── Bottom sheet ─────────────────────────────────────────────────────────────
+
+function Sheet({
+  visible,
+  title,
+  onClose,
+  footer,
+  children,
+}: Readonly<{
+  visible: boolean;
+  title: string;
+  onClose: () => void;
+  footer?: ReactNode;
+  children: ReactNode;
+}>) {
+  const insets = useSafeAreaInsets();
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <Pressable style={styles.overlay} onPress={onClose}>
+        <Pressable style={[styles.sheet, { paddingBottom: insets.bottom + Spacing.md }]}>
+          <View style={styles.sheetHandle} />
+          <View style={styles.sheetHeader}>
+            <ThemedText style={styles.sheetTitle}>{title}</ThemedText>
+            <Pressable hitSlop={12} onPress={onClose}>
+              <Ionicons name="close" size={20} color={Palette.base400} />
+            </Pressable>
+          </View>
+          <ScrollView contentContainerStyle={styles.sheetBody}>{children}</ScrollView>
+          {footer ? <View style={styles.sheetCta}>{footer}</View> : null}
+        </Pressable>
+      </Pressable>
+    </Modal>
   );
 }
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export default function ChallengeCreateScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-
   const calendarType = useCalendarPreference();
+  const { data: configs = [] } = useUserDeedConfigs();
+  const createChallenge = useCreateChallenge();
+
   const [step, setStep] = useState<1 | 2>(1);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const [categoryKey, setCategoryKey] = useState<string | null>(null);
+  const [categoryId, setCategoryId] = useState<string | null>(null);
   const [startDate, setStartDate] = useState<Date | null>(null);
   const [endDate, setEndDate] = useState<Date | null>(null);
   const [visibility, setVisibility] = useState<Visibility>('public');
-  const [tempVisibility, setTempVisibility] = useState<Visibility>('public');
+  const [frequency, setFrequency] = useState<ChallengeFrequency>('daily');
+  const [days, setDays] = useState<DayKey[]>([]);
+  const [leaderboardMode, setLeaderboardMode] = useState<LeaderboardMode>('unranked');
 
-  const [visModalVisible, setVisModalVisible] = useState(false);
-  const [catModalVisible, setCatModalVisible] = useState(false);
+  const [sheet, setSheet] = useState<'category' | 'visibility' | 'schedule' | 'leaderboard' | null>(null);
   const [startPickerVisible, setStartPickerVisible] = useState(false);
   const [endPickerVisible, setEndPickerVisible] = useState(false);
   const [endDateReset, setEndDateReset] = useState(false);
 
-  const selectedCategory = CATEGORIES.find((c) => c.key === categoryKey) ?? null;
-  const canContinue = name.trim().length > 0 && categoryKey != null && startDate != null && endDate != null;
+  // You can only challenge others on a goal you track, have a target for, and can log.
+  const categories = useMemo(
+    () =>
+      configs
+        .filter((c) => isChallengeGoal(c.category_id.key) && hasTarget(c))
+        .map((c) => ({
+          id: c.category_id.id,
+          key: c.category_id.key,
+          label: t(`goals.${c.category_id.key}`, { defaultValue: c.category_id.name }),
+          image: CATEGORY_IMAGES[c.category_id.key],
+        })),
+    [configs, t],
+  );
+  const selectedCategory = categories.find((c) => c.id === categoryId) ?? null;
+  const fridayOnly = selectedCategory != null && FRIDAY_ONLY_KEYS.has(selectedCategory.key);
+  const scheduleValid = fridayOnly || frequency === 'daily' || days.length > 0;
+
+  const canContinue =
+    name.trim().length > 0 &&
+    description.trim().length > 0 &&
+    selectedCategory != null &&
+    startDate != null &&
+    endDate != null &&
+    scheduleValid;
 
   const durationDays = useMemo(() => {
     if (!startDate || !endDate) return null;
-    return Math.round((endDate.getTime() - startDate.getTime()) / 86_400_000);
+    return Math.round((endDate.getTime() - startDate.getTime()) / 86_400_000) + 1;
   }, [startDate, endDate]);
 
   const startPickerMin = useMemo(() => tomorrow(), []);
   const endPickerMin = useMemo(() => (startDate ? addDays(startDate, 1) : tomorrow()), [startDate]);
+
+  function formatDate(date: Date): string {
+    return date.toLocaleDateString(i18n.language, { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+
+  function dayName(day: DayKey): string {
+    const monday = new Date(2024, 0, 8);
+    const offset = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].indexOf(day);
+    return new Intl.DateTimeFormat(i18n.language, { weekday: 'short' }).format(addDays(monday, offset));
+  }
+
+  function scheduleLabel(): string {
+    if (fridayOnly) return t('challengeCreate.scheduleFridays');
+    if (frequency === 'daily') return t('challengeCreate.scheduleDaily');
+    if (days.length === 0) return t('challengeCreate.schedulePickDays');
+    return days.map(dayName).join(', ');
+  }
 
   function handleStartSelect(date: Date) {
     setStartDate(date);
@@ -152,156 +233,171 @@ export default function ChallengeCreateScreen() {
     }
   }
 
-  function openVisModal() {
-    setTempVisibility(visibility);
-    setVisModalVisible(true);
-  }
-
-  function handleVisConfirm() {
-    setVisibility(tempVisibility);
-    setVisModalVisible(false);
-  }
-
   function handlePublish() {
-    router.replace('/(screens)/challenge-created');
+    if (!selectedCategory || !startDate || !endDate) return;
+    createChallenge.mutate(
+      {
+        title: name.trim(),
+        description: description.trim(),
+        deed_category_id: selectedCategory.id,
+        start_date: format(startDate, 'yyyy-MM-dd'),
+        end_date: format(endDate, 'yyyy-MM-dd'),
+        isPrivate: visibility === 'private',
+        schedule: { frequency, target_days: frequency === 'weekly' ? days : [] },
+        leaderboard_mode: leaderboardMode,
+      },
+      {
+        onSuccess: (draft) =>
+          router.replace({
+            pathname: '/(screens)/challenge-created',
+            params: { id: draft.id, title: draft.title, categoryKey: selectedCategory.key },
+          }),
+      },
+    );
   }
 
-  // ── Visibility bottom sheet ────────────────────────────────────────────────
-  const visModal = (
-    <Modal
-      visible={visModalVisible}
-      transparent
-      animationType="slide"
-      onRequestClose={() => setVisModalVisible(false)}
-    >
-      <Pressable style={styles.overlay} onPress={() => setVisModalVisible(false)}>
-        <Pressable style={[styles.sheet, { paddingBottom: insets.bottom + Spacing.md }]}>
-          <View style={styles.sheetHandle} />
-          <View style={styles.sheetHeader}>
-            <ThemedText style={styles.sheetTitle}>{t('challengeCreate.visibilitySheetTitle')}</ThemedText>
-            <Pressable hitSlop={12} onPress={() => setVisModalVisible(false)}>
-              <Ionicons name="close" size={20} color={Palette.base400} />
-            </Pressable>
-          </View>
+  // ── Sheets ─────────────────────────────────────────────────────────────────
+  const sheets = (
+    <>
+      <Sheet visible={sheet === 'category'} title={t('challengeCreate.categoryLabel')} onClose={() => setSheet(null)}>
+        {categories.length === 0 ? (
+          <ThemedText style={styles.sheetEmpty}>{t('challengeCreate.noTrackedGoals')}</ThemedText>
+        ) : (
+          categories.map((cat) => (
+            <SelectOption
+              key={cat.id}
+              label={cat.label}
+              icon={cat.image ? <Image source={cat.image} style={styles.catOptionImage} contentFit="cover" /> : undefined}
+              selected={categoryId === cat.id}
+              onPress={() => {
+                setCategoryId(cat.id);
+                setSheet(null);
+              }}
+            />
+          ))
+        )}
+      </Sheet>
 
-          {(['public', 'private'] as Visibility[]).map((opt) => {
-            const isSelected = tempVisibility === opt;
-            return (
-              <Pressable
-                key={opt}
-                style={[styles.visOption, isSelected && styles.visOptionSelected]}
-                onPress={() => setTempVisibility(opt)}
-              >
-                <View style={styles.visOptionIcon}>
-                  <Ionicons
-                    name={opt === 'public' ? 'globe-outline' : 'lock-closed-outline'}
-                    size={18}
-                    color={isSelected ? Palette.primaryShade3 : Palette.base400}
-                  />
-                </View>
-                <View style={styles.visOptionText}>
-                  <ThemedText style={[styles.visOptionTitle, isSelected && styles.visOptionTitleSelected]}>
-                    {t(opt === 'public' ? 'challengeCreate.publicOption' : 'challengeCreate.privateOption')}
-                  </ThemedText>
-                  <ThemedText style={styles.visOptionDesc}>
-                    {t(opt === 'public' ? 'challengeCreate.publicOptionDesc' : 'challengeCreate.privateOptionDesc')}
-                  </ThemedText>
-                </View>
-                <View style={[styles.radio, isSelected && styles.radioSelected]}>
-                  {isSelected && <View style={styles.radioDot} />}
-                </View>
-              </Pressable>
-            );
-          })}
+      <Sheet
+        visible={sheet === 'visibility'}
+        title={t('challengeCreate.visibilitySheetTitle')}
+        onClose={() => setSheet(null)}
+        footer={<ThemedButton label={t('challengeCreate.continueBtn')} onPress={() => setSheet(null)} />}
+      >
+        {(['public', 'private'] as Visibility[]).map((opt) => (
+          <SelectOption
+            key={opt}
+            label={t(opt === 'public' ? 'challengeCreate.publicOption' : 'challengeCreate.privateOption')}
+            description={t(opt === 'public' ? 'challengeCreate.publicOptionDesc' : 'challengeCreate.privateOptionDesc')}
+            icon={
+              <Ionicons
+                name={opt === 'public' ? 'globe-outline' : 'lock-closed-outline'}
+                size={18}
+                color={visibility === opt ? Palette.primaryShade3 : Palette.base400}
+              />
+            }
+            selected={visibility === opt}
+            onPress={() => setVisibility(opt)}
+          />
+        ))}
+      </Sheet>
 
-          <View style={styles.sheetCta}>
-            <ThemedButton label={t('challengeCreate.continueBtn')} onPress={handleVisConfirm} />
-          </View>
-        </Pressable>
-      </Pressable>
-    </Modal>
-  );
+      <Sheet
+        visible={sheet === 'schedule'}
+        title={t('challengeCreate.scheduleSheetTitle')}
+        onClose={() => setSheet(null)}
+        footer={
+          <ThemedButton
+            label={t('challengeCreate.continueBtn')}
+            onPress={() => setSheet(null)}
+            disabled={!scheduleValid}
+          />
+        }
+      >
+        <SelectOption
+          label={t('challengeCreate.scheduleDaily')}
+          description={t('challengeCreate.scheduleDailyDesc')}
+          selected={frequency === 'daily'}
+          onPress={() => setFrequency('daily')}
+        />
+        <SelectOption
+          label={t('challengeCreate.scheduleWeekly')}
+          description={t('challengeCreate.scheduleWeeklyDesc')}
+          selected={frequency === 'weekly'}
+          onPress={() => setFrequency('weekly')}
+        />
+        {frequency === 'weekly' ? <DayChips selected={days} onChange={setDays} /> : null}
+      </Sheet>
 
-  // ── Category picker ────────────────────────────────────────────────────────
-  const catModal = (
-    <Modal
-      visible={catModalVisible}
-      transparent
-      animationType="slide"
-      onRequestClose={() => setCatModalVisible(false)}
-    >
-      <Pressable style={styles.overlay} onPress={() => setCatModalVisible(false)}>
-        <Pressable style={[styles.sheet, { paddingBottom: insets.bottom + Spacing.md }]}>
-          <View style={styles.sheetHandle} />
-          <View style={styles.sheetHeader}>
-            <ThemedText style={styles.sheetTitle}>{t('challengeCreate.categoryLabel')}</ThemedText>
-            <Pressable hitSlop={12} onPress={() => setCatModalVisible(false)}>
-              <Ionicons name="close" size={20} color={Palette.base400} />
-            </Pressable>
-          </View>
-          <ScrollView>
-            {CATEGORIES.map((cat) => {
-              const isSelected = categoryKey === cat.key;
-              return (
-                <Pressable
-                  key={cat.key}
-                  style={[styles.listOption, isSelected && styles.listOptionSelected]}
-                  onPress={() => { setCategoryKey(cat.key); setCatModalVisible(false); }}
-                >
-                  <Image source={cat.image} style={styles.catOptionImage} contentFit="cover" />
-                  <ThemedText style={[styles.listOptionLabel, isSelected && styles.listOptionLabelSelected]}>
-                    {cat.label}
-                  </ThemedText>
-                  {isSelected && (
-                    <Ionicons name="checkmark-circle" size={20} color={Palette.primaryShade3} />
-                  )}
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        </Pressable>
-      </Pressable>
-    </Modal>
-  );
+      <Sheet
+        visible={sheet === 'leaderboard'}
+        title={t('challengeCreate.leaderboardSheetTitle')}
+        onClose={() => setSheet(null)}
+        footer={<ThemedButton label={t('challengeCreate.continueBtn')} onPress={() => setSheet(null)} />}
+      >
+        {LEADERBOARD_MODES.map((mode) => (
+          <SelectOption
+            key={mode}
+            label={t(`challengeCreate.leaderboard_${mode}`)}
+            description={t(`challengeCreate.leaderboard_${mode}Desc`)}
+            selected={leaderboardMode === mode}
+            onPress={() => setLeaderboardMode(mode)}
+          />
+        ))}
+      </Sheet>
 
-  // ── Date pickers ───────────────────────────────────────────────────────────
-  const startPicker = (
-    <DatePickerSheet
-      visible={startPickerVisible}
-      onClose={() => setStartPickerVisible(false)}
-      selectedDate={startDate ?? startPickerMin}
-      onSelect={handleStartSelect}
-      calendarType={calendarType}
-      minDate={startPickerMin}
-    />
-  );
-
-  const endPicker = (
-    <DatePickerSheet
-      visible={endPickerVisible}
-      onClose={() => setEndPickerVisible(false)}
-      selectedDate={endDate ?? endPickerMin}
-      onSelect={setEndDate}
-      calendarType={calendarType}
-      minDate={endPickerMin}
-    />
+      <DatePickerSheet
+        visible={startPickerVisible}
+        onClose={() => setStartPickerVisible(false)}
+        selectedDate={startDate ?? startPickerMin}
+        onSelect={handleStartSelect}
+        calendarType={calendarType}
+        minDate={startPickerMin}
+      />
+      <DatePickerSheet
+        visible={endPickerVisible}
+        onClose={() => setEndPickerVisible(false)}
+        selectedDate={endDate ?? endPickerMin}
+        onSelect={setEndDate}
+        calendarType={calendarType}
+        minDate={endPickerMin}
+      />
+    </>
   );
 
   // ── Step 2: Review ─────────────────────────────────────────────────────────
   if (step === 2) {
+    const rows = [
+      { label: t('challengeCreate.reviewNameLabel'), value: name },
+      { label: t('challengeCreate.reviewCategoryLabel'), value: selectedCategory?.label ?? '—' },
+      { label: t('challengeCreate.reviewStartDateLabel'), value: startDate ? formatDate(startDate) : '—' },
+      { label: t('challengeCreate.reviewEndDateLabel'), value: endDate ? formatDate(endDate) : '—' },
+      {
+        label: t('challengeCreate.reviewDurationLabel'),
+        value: durationDays == null ? '—' : `${durationDays} ${t('challengeDetail.days')}`,
+      },
+      { label: t('challengeCreate.reviewScheduleLabel'), value: scheduleLabel() },
+      {
+        label: t('challengeCreate.reviewVisibilityLabel'),
+        value: t(visibility === 'public' ? 'challengeCreate.publicOption' : 'challengeCreate.privateOption'),
+      },
+      { label: t('challengeCreate.reviewLeaderboardLabel'), value: t(`challengeCreate.leaderboard_${leaderboardMode}`) },
+      { label: t('challengeCreate.reviewDescriptionLabel'), value: description },
+    ];
+
     return (
       <>
         <Stack.Screen options={{ title: t('challengeCreate.title') }} />
 
         <ScrollView
           style={styles.scroll}
-          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 96 }]}
+          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 140 }]}
           showsVerticalScrollIndicator={false}
         >
           <StepIndicator step={2} />
 
           <View style={styles.reviewImageWrap}>
-            {selectedCategory ? (
+            {selectedCategory?.image ? (
               <Image source={selectedCategory.image} style={styles.reviewImage} contentFit="cover" />
             ) : (
               <View style={[styles.reviewImage, styles.reviewImagePlaceholder]}>
@@ -311,29 +407,30 @@ export default function ChallengeCreateScreen() {
           </View>
 
           <View style={styles.reviewCard}>
-            {[
-              { label: t('challengeCreate.reviewNameLabel'), value: name },
-              { label: t('challengeCreate.reviewCategoryLabel'), value: selectedCategory?.label ?? '—' },
-              { label: t('challengeCreate.reviewStartDateLabel'), value: startDate ? formatDate(startDate) : '—' },
-              { label: t('challengeCreate.reviewEndDateLabel'), value: endDate ? formatDate(endDate) : '—' },
-              { label: t('challengeCreate.reviewDurationLabel'), value: durationDays != null ? `${durationDays} ${t('challengeDetail.days')}` : '—' },
-              { label: t('challengeCreate.reviewVisibilityLabel'), value: t(visibility === 'public' ? 'challengeCreate.publicOption' : 'challengeCreate.privateOption') },
-              ...(description.trim() ? [{ label: t('challengeCreate.reviewDescriptionLabel'), value: description }] : []),
-            ].map(({ label, value }, i, arr) => (
+            {rows.map(({ label, value }, i) => (
               <View key={label}>
                 <View style={styles.reviewRow}>
                   <ThemedText style={styles.reviewRowLabel}>{label}</ThemedText>
                   <ThemedText style={styles.reviewRowValue} numberOfLines={4}>{value}</ThemedText>
                 </View>
-                {i < arr.length - 1 && <View style={styles.reviewDivider} />}
+                {i < rows.length - 1 && <View style={styles.reviewDivider} />}
               </View>
             ))}
           </View>
+
+          <ThemedText style={styles.completionNote}>{t('challengeCreate.completionNote')}</ThemedText>
         </ScrollView>
 
         <View style={[styles.ctaContainer, { paddingBottom: insets.bottom + Spacing.md }]}>
-          <ThemedButton label={t('challengeCreate.publishBtn')} onPress={handlePublish} />
-          <Pressable onPress={() => setStep(1)} hitSlop={8} style={styles.editLink}>
+          {createChallenge.isError ? (
+            <ThemedText style={styles.errorText}>{t(getApiError(createChallenge.error))}</ThemedText>
+          ) : null}
+          <ThemedButton
+            label={t('challengeCreate.publishBtn')}
+            onPress={handlePublish}
+            disabled={createChallenge.isPending}
+          />
+          <Pressable onPress={() => setStep(1)} hitSlop={8} style={styles.editLink} disabled={createChallenge.isPending}>
             <ThemedText style={styles.editLinkText}>{t('challengeCreate.editDetailsBtn')}</ThemedText>
           </Pressable>
         </View>
@@ -345,10 +442,7 @@ export default function ChallengeCreateScreen() {
   return (
     <>
       <Stack.Screen options={{ title: t('challengeCreate.title') }} />
-      {visModal}
-      {catModal}
-      {startPicker}
-      {endPicker}
+      {sheets}
 
       <ScrollView
         style={styles.scroll}
@@ -386,11 +480,13 @@ export default function ChallengeCreateScreen() {
         <SelectorRow
           label={t('challengeCreate.categoryLabel')}
           placeholder={t('challengeCreate.selectCategory')}
-          onPress={() => setCatModalVisible(true)}
+          onPress={() => setSheet('category')}
         >
           {selectedCategory ? (
             <>
-              <Image source={selectedCategory.image} style={styles.selectorThumb} contentFit="cover" />
+              {selectedCategory.image ? (
+                <Image source={selectedCategory.image} style={styles.selectorThumb} contentFit="cover" />
+              ) : null}
               <ThemedText style={styles.selectorValue}>{selectedCategory.label}</ThemedText>
             </>
           ) : null}
@@ -402,31 +498,33 @@ export default function ChallengeCreateScreen() {
           onPress={() => setStartPickerVisible(true)}
           icon="calendar-outline"
         >
-          {startDate ? (
-            <ThemedText style={styles.selectorValue}>{formatDate(startDate)}</ThemedText>
-          ) : null}
+          {startDate ? <ThemedText style={styles.selectorValue}>{formatDate(startDate)}</ThemedText> : null}
         </SelectorRow>
 
-        <View style={styles.field}>
-          <ThemedText style={styles.fieldLabel}>{t('challengeCreate.endDateLabel')}</ThemedText>
-          <Pressable style={styles.selector} onPress={() => { setEndPickerVisible(true); setEndDateReset(false); }}>
-            {endDate ? (
-              <ThemedText style={styles.selectorValue}>{formatDate(endDate)}</ThemedText>
-            ) : (
-              <ThemedText style={styles.selectorPlaceholder}>{t('challengeCreate.selectDate')}</ThemedText>
-            )}
-            <Ionicons name="calendar-outline" size={16} color={Palette.base500} />
-          </Pressable>
-          {endDateReset && !endDate ? (
-            <ThemedText style={styles.fieldHint}>{t('challengeCreate.endDateResetHint')}</ThemedText>
-          ) : null}
-        </View>
+        <SelectorRow
+          label={t('challengeCreate.endDateLabel')}
+          placeholder={t('challengeCreate.selectDate')}
+          onPress={() => {
+            setEndPickerVisible(true);
+            setEndDateReset(false);
+          }}
+          icon="calendar-outline"
+          hint={endDateReset && !endDate ? t('challengeCreate.endDateResetHint') : undefined}
+        >
+          {endDate ? <ThemedText style={styles.selectorValue}>{formatDate(endDate)}</ThemedText> : null}
+        </SelectorRow>
 
         <SelectorRow
-          label={t('challengeCreate.visibilityLabel')}
+          label={t('challengeCreate.scheduleLabel')}
           placeholder=""
-          onPress={openVisModal}
+          onPress={fridayOnly ? undefined : () => setSheet('schedule')}
+          hint={fridayOnly ? t('challengeCreate.scheduleFridaysHint') : undefined}
         >
+          <Ionicons name="repeat-outline" size={16} color={Palette.primaryShade3} />
+          <ThemedText style={styles.selectorValue}>{scheduleLabel()}</ThemedText>
+        </SelectorRow>
+
+        <SelectorRow label={t('challengeCreate.visibilityLabel')} placeholder="" onPress={() => setSheet('visibility')}>
           <Ionicons
             name={visibility === 'public' ? 'globe-outline' : 'lock-closed-outline'}
             size={16}
@@ -436,14 +534,15 @@ export default function ChallengeCreateScreen() {
             {t(visibility === 'public' ? 'challengeCreate.publicOption' : 'challengeCreate.privateOption')}
           </ThemedText>
         </SelectorRow>
+
+        <SelectorRow label={t('challengeCreate.leaderboardLabel')} placeholder="" onPress={() => setSheet('leaderboard')}>
+          <Ionicons name="podium-outline" size={16} color={Palette.primaryShade3} />
+          <ThemedText style={styles.selectorValue}>{t(`challengeCreate.leaderboard_${leaderboardMode}`)}</ThemedText>
+        </SelectorRow>
       </ScrollView>
 
       <View style={[styles.ctaContainer, { paddingBottom: insets.bottom + Spacing.md }]}>
-        <ThemedButton
-          label={t('challengeCreate.continueBtn')}
-          onPress={() => setStep(2)}
-          disabled={!canContinue}
-        />
+        <ThemedButton label={t('challengeCreate.continueBtn')} onPress={() => setStep(2)} disabled={!canContinue} />
       </View>
     </>
   );
@@ -572,7 +671,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.sm,
   },
 
-  // ── Bottom modals ──
+  // ── Bottom sheets ──
   overlay: {
     flex: 1,
     justifyContent: 'flex-end',
@@ -606,85 +705,17 @@ const styles = StyleSheet.create({
     fontSize: FontSizes.md,
     color: Palette.white,
   },
+  sheetBody: {
+    gap: Spacing.sm,
+  },
+  sheetEmpty: {
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.sm,
+    color: Palette.base400,
+    paddingVertical: Spacing.md,
+  },
   sheetCta: {
     marginTop: Spacing.sm,
-  },
-
-  // ── Visibility options ──
-  visOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-    padding: Spacing.md,
-    borderRadius: BorderRadius.lg,
-    borderWidth: 1,
-    borderColor: Palette.base700,
-  },
-  visOptionSelected: {
-    borderColor: Palette.primaryShade3,
-    backgroundColor: Palette.secondaryTint,
-  },
-  visOptionIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: BorderRadius.full,
-    backgroundColor: Palette.secondaryTint,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  visOptionText: { flex: 1, gap: 2 },
-  visOptionTitle: {
-    fontFamily: Fonts.semiBold,
-    fontSize: FontSizes.sm,
-    color: Palette.base300,
-  },
-  visOptionTitleSelected: {
-    color: Palette.white,
-  },
-  visOptionDesc: {
-    fontFamily: Fonts.regular,
-    fontSize: FontSizes.xs,
-    color: Palette.base500,
-  },
-  radio: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 2,
-    borderColor: Palette.base600,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  radioSelected: {
-    borderColor: Palette.primaryShade3,
-  },
-  radioDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: Palette.primaryShade3,
-  },
-
-  // ── List options (category / duration) ──
-  listOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-    paddingVertical: Spacing.sm + 2,
-    paddingHorizontal: Spacing.sm,
-    borderRadius: BorderRadius.md,
-  },
-  listOptionSelected: {
-    backgroundColor: Palette.secondaryTint,
-  },
-  listOptionLabel: {
-    flex: 1,
-    fontFamily: Fonts.medium,
-    fontSize: FontSizes.sm,
-    color: Palette.base300,
-  },
-  listOptionLabelSelected: {
-    color: Palette.white,
   },
   catOptionImage: {
     width: 36,
@@ -738,6 +769,12 @@ const styles = StyleSheet.create({
     backgroundColor: Palette.base800,
     marginHorizontal: Spacing.md,
   },
+  completionNote: {
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.xs,
+    color: Palette.base400,
+    textAlign: 'center',
+  },
 
   // ── CTA ──
   ctaContainer: {
@@ -747,6 +784,12 @@ const styles = StyleSheet.create({
     backgroundColor: Palette.background,
     borderTopWidth: 1,
     borderTopColor: Palette.primaryShade1,
+  },
+  errorText: {
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.sm,
+    color: '#EF4444',
+    textAlign: 'center',
   },
   editLink: {
     alignItems: 'center',

@@ -1,8 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   FlatList,
   type ListViewToken,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   TextInput,
@@ -20,9 +24,24 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { ChallengeCard, type ChallengeData } from '@/components/challenge-card';
 import { type ActiveChallengeItem, ChallengeListItem, type CreatedChallengeItem, CreatedChallengeListItem } from '@/components/challenge-list-item';
+import { PersonAvatar } from '@/components/person-avatar';
 import { ThemedButton } from '@/components/themed-button';
 import { ThemedText } from '@/components/themed-text';
-import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
+import { BorderRadius, BottomTabInset, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
+import { useOpenChallengeLog } from '@/hooks/use-challenge-log';
+import { useChallengeByCode, useCreatedChallenges, useDiscoverChallenges, useInvitations, useJoinedChallenges } from '@/hooks/use-challenges';
+import {
+  challengeImage,
+  currentDay,
+  daysLeft,
+  durationDays,
+  formatLongDate,
+  formatShortDate,
+  hasStarted,
+  personName,
+  scheduleText,
+} from '@/lib/challenge-display';
+import type { ChallengeByCode, ChallengeDetail, ChallengeInvitation, CreatedChallenge, DiscoverChallenge, JoinedChallenge } from '@/types/challenge';
 
 type TabKey = 'discover' | 'active' | 'created';
 
@@ -33,133 +52,106 @@ const TABS: { key: TabKey; labelKey: string }[] = [
 ];
 
 const VIEWABILITY_CONFIG = { viewAreaCoveragePercentThreshold: 50 };
+const JOIN_CODE = /^\d{6}$/;
 
-const PLACEHOLDER_IMAGE = require('@/assets/images/goals/salat.png');
+// ─── API → component mapping ──────────────────────────────────────────────────
 
-// ─── Mock data ────────────────────────────────────────────────────────────────
+function useChallengeMappers() {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
 
-const MOCK_CREATOR = {
-  name: 'Sadia Haruna',
-  completionRate: 82,
-  challengesCreated: 16,
-};
+  return useMemo(() => {
+    const goalText = (category: { key: string; name: string } | undefined, c: ChallengeByCode | ChallengeDetail) =>
+      [
+        category ? t(`goals.${category.key}`, { defaultValue: category.name }) : null,
+        scheduleText(c.schedule, t, lang),
+      ]
+        .filter(Boolean)
+        .join(' · ');
 
-const DISCOVER_CHALLENGES: ChallengeData[] = [
-  {
-    id: '1',
-    code: 'SALAT-356',
-    image: PLACEHOLDER_IMAGE,
-    title: 'Pray Salat on time',
-    description: '30 days fajr consistency. Pray Fajr on time everyday and build consistency with others.',
-    isPrivate: false,
-    phase: 'upcoming',
-    participants: 50,
-    startsLabel: 'In 5 days',
-    duration: '30 days',
-    goal: 'To pray Fajr on time everyday.',
-    creator: MOCK_CREATOR,
-    joinStatus: 'not_joined',
-  },
-  {
-    id: '2',
-    code: 'SALAT-356',
-    image: PLACEHOLDER_IMAGE,
-    title: 'Pray Salat on time',
-    description: '30 days fajr consistency. Pray Fajr on time everyday and build consistency with others.',
-    isPrivate: false,
-    phase: 'ongoing',
-    participants: 50,
-    startsLabel: '5 days ago',
-    duration: '30 days',
-    daysLeft: 25,
-    goal: 'To pray Fajr on time everyday.',
-    creator: MOCK_CREATOR,
-    joinStatus: 'not_joined',
-  },
-  {
-    id: '3',
-    code: 'BROTHERS-001',
-    image: PLACEHOLDER_IMAGE,
-    title: 'Brothers Fajr Accountability',
-    description: '30 days fajr consistency. Pray Fajr on time everyday and build consistency with others.',
-    isPrivate: true,
-    phase: 'upcoming',
-    participants: 50,
-    startsLabel: 'In 5 days',
-    duration: '30 days',
-    goal: 'To pray Fajr on time everyday.',
-    creator: MOCK_CREATOR,
-    joinStatus: 'not_joined',
-  },
-  {
-    id: '4',
-    code: 'BROTHERS-001',
-    image: PLACEHOLDER_IMAGE,
-    title: 'Brothers Fajr Accountability',
-    description: '30 days fajr consistency. Pray Fajr on time everyday and build consistency with others.',
-    isPrivate: true,
-    phase: 'ongoing',
-    participants: 50,
-    startsLabel: '5 days ago',
-    duration: '30 days',
-    daysLeft: 25,
-    goal: 'To pray Fajr on time everyday.',
-    creator: MOCK_CREATOR,
-    joinStatus: 'pending',
-  },
-  {
-    id: '5',
-    code: 'SALAT-356',
-    image: PLACEHOLDER_IMAGE,
-    title: 'Pray Salat on time',
-    description: '30 days fajr consistency. Pray Fajr on time everyday and build consistency with others.',
-    isPrivate: false,
-    phase: 'ongoing',
-    participants: 50,
-    startsLabel: '5 days ago',
-    duration: '30 days',
-    daysLeft: 25,
-    goal: 'To pray Fajr on time everyday.',
-    creator: MOCK_CREATOR,
-    joinStatus: 'joined',
-    progress: { completed: 5, total: 30, streak: 11, rank: 3 },
-  },
-  {
-    id: '6',
-    code: 'SALAT-356',
-    image: PLACEHOLDER_IMAGE,
-    title: 'Pray Salat on time',
-    description: '30 days fajr consistency. Pray Fajr on time everyday and build consistency with others.',
-    isPrivate: false,
-    phase: 'upcoming',
-    participants: 50,
-    startsLabel: 'In 5 days',
-    duration: '30 days',
-    goal: 'To pray Fajr on time everyday.',
-    creator: MOCK_CREATOR,
-    joinStatus: 'joined',
-  },
-];
+    function toCard(c: DiscoverChallenge | ChallengeByCode | ChallengeDetail): ChallengeData {
+      const category = 'deed_category' in c ? c.deed_category : c.deed_category_id;
+      const p = 'myProgress' in c ? c.myProgress : undefined;
+      return {
+        id: c.id,
+        code: c.code,
+        image: challengeImage(category?.key),
+        title: c.title,
+        description: c.description,
+        isPrivate: c.isPrivate,
+        phase: hasStarted(c.start_date) ? 'ongoing' : 'upcoming',
+        participants: 'participantCount' in c ? c.participantCount : 0,
+        startsLabel: formatShortDate(c.start_date, lang),
+        duration: t('challenges.durationDays', { count: durationDays(c.start_date, c.end_date) }),
+        daysLeft: daysLeft(c.end_date),
+        goal: goalText(category, c),
+        creator: {
+          name: personName(c.created_by),
+          avatarUri: c.created_by?.avatar ?? undefined,
+          completionRate: Math.round((c.creatorCompletionRate ?? 0) * 100),
+          challengesCreated: c.creatorChallengesCreated ?? 0,
+        },
+        joinStatus: c.hasJoinedChallenge ? 'joined' : c.hasPendingRequest ? 'pending' : 'not_joined',
+        category: category ? { id: category.id, key: category.key } : undefined,
+        progress: p
+          ? { daysHit: p.days_hit, daysScheduled: p.days_scheduled, daysRequired: p.days_required }
+          : undefined,
+      };
+    }
 
-const ACTIVE_ITEMS: ActiveChallengeItem[] = [
-  { id: 'a1', image: PLACEHOLDER_IMAGE, title: '30-Days Fajr Consistency', completed: false, createdByMe: true, currentDay: 5, totalDays: 30, progressPct: 80 },
-  { id: 'a2', image: PLACEHOLDER_IMAGE, title: '30-Days Fajr Consistency', completed: false, currentDay: 5, totalDays: 30, progressPct: 80 },
-  { id: 'a3', image: PLACEHOLDER_IMAGE, title: '30-Days Fajr Consistency', completed: false, createdByMe: true, currentDay: 5, totalDays: 30, progressPct: 80 },
-  { id: 'a4', image: PLACEHOLDER_IMAGE, title: '30-Days Fajr Consistency', completed: false, currentDay: 5, totalDays: 30, progressPct: 80 },
-  { id: 'a5', image: PLACEHOLDER_IMAGE, title: '30-Days Fajr Consistency', completed: false, currentDay: 5, totalDays: 30, progressPct: 80 },
-  { id: 'c1', image: PLACEHOLDER_IMAGE, title: '30-Days Fajr Consistency', completed: true, completedDate: 'June 5th, 2026' },
-  { id: 'c2', image: PLACEHOLDER_IMAGE, title: '30-Days Fajr Consistency', completed: true, completedDate: 'June 5th, 2026' },
-  { id: 'c3', image: PLACEHOLDER_IMAGE, title: '30-Days Fajr Consistency', completed: true, completedDate: 'June 5th, 2026' },
-];
+    function toActive(j: JoinedChallenge): ActiveChallengeItem {
+      let subtitle: string | undefined;
+      if (!hasStarted(j.start_date)) {
+        subtitle = t('challenges.startsOnLabel', { date: formatShortDate(j.start_date, lang) });
+      } else if (j.state === 'not_completed') {
+        subtitle = t('challenges.hitOfNeededLabel', { hit: j.days_hit, needed: j.days_required });
+      }
+      return {
+        id: j.challenge_id,
+        image: challengeImage(j.deed_category?.key),
+        title: j.title,
+        completed: j.state === 'completed',
+        currentDay: currentDay(j.start_date, j.end_date),
+        totalDays: durationDays(j.start_date, j.end_date),
+        progressPct: Math.round((j.completion_rate ?? 0) * 100),
+        completedDate: j.completed_at ? formatLongDate(j.completed_at, lang) : undefined,
+        subtitle,
+      };
+    }
 
-const CREATED_CHALLENGES: CreatedChallengeItem[] = [
-  { id: 'cr1', image: PLACEHOLDER_IMAGE, title: '30-Days Fajr Consistency', participants: 50, status: 'active' },
-  { id: 'cr2', image: PLACEHOLDER_IMAGE, title: '30-Days Fajr Consistency', participants: 50, status: 'active' },
-  { id: 'cr3', image: PLACEHOLDER_IMAGE, title: '30-Days Fajr Consistency', participants: 50, status: 'not_started' },
-  { id: 'cr4', image: PLACEHOLDER_IMAGE, title: '30-Days Fajr Consistency', participants: 50, status: 'draft' },
-  { id: 'cr5', image: PLACEHOLDER_IMAGE, title: '30-Days Fajr Consistency', participants: 50, status: 'active' },
-  { id: 'cr6', image: PLACEHOLDER_IMAGE, title: '30-Days Fajr Consistency', participants: 50, status: 'active' },
-];
+    function toCreated(c: CreatedChallenge): CreatedChallengeItem {
+      return {
+        id: c.id,
+        image: challengeImage(c.deed_category?.key),
+        title: c.title,
+        participants: c.participantCount,
+        status: c.status === 'draft' ? 'draft' : hasStarted(c.start_date) ? 'active' : 'not_started',
+      };
+    }
+
+    return { toCard, toActive, toCreated };
+  }, [t, lang]);
+}
+
+// Loads the next page when the user scrolls near the bottom of a ScrollView.
+function useLoadMore(list: { hasNextPage: boolean; isFetchingNextPage: boolean; fetchNextPage: () => unknown }) {
+  return useCallback(
+    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const { layoutMeasurement, contentOffset, contentSize } = e.nativeEvent;
+      const nearBottom = layoutMeasurement.height + contentOffset.y >= contentSize.height - 300;
+      if (nearBottom && list.hasNextPage && !list.isFetchingNextPage) list.fetchNextPage();
+    },
+    [list],
+  );
+}
+
+function PageLoading({ width }: Readonly<{ width: number }>) {
+  return (
+    <View style={[styles.emptyPage, { width }]}>
+      <ActivityIndicator color={Palette.primary} />
+    </View>
+  );
+}
 
 // ─── Discover intro persistence ───────────────────────────────────────────────
 
@@ -206,7 +198,7 @@ function TabBar({
               onPress={() => onChange(i)}
             >
               <ThemedText style={[styles.tabLabel, isActive && styles.tabLabelActive]}>
-                {t(labelKey)}{count ? ` ${count}` : ''}
+                {t(labelKey)}
               </ThemedText>
               {count ? (
                 <View style={styles.badge}>
@@ -221,6 +213,28 @@ function TabBar({
   );
 }
 
+// ─── Invitations ──────────────────────────────────────────────────────────────
+
+function InvitationRow({ invite, onPress }: Readonly<{ invite: ChallengeInvitation; onPress: () => void }>) {
+  const { t } = useTranslation();
+  const inviter = personName(invite.invited_by);
+  return (
+    <Pressable style={styles.inviteRow} onPress={onPress}>
+      <PersonAvatar uri={invite.invited_by?.avatar} name={inviter} size={40} />
+      <View style={styles.inviteText}>
+        <ThemedText style={styles.inviteBy} numberOfLines={1}>
+          {t('challengeInvite.invitedBy', { name: inviter })}
+        </ThemedText>
+        <ThemedText style={styles.inviteTitle} numberOfLines={1}>{invite.title}</ThemedText>
+        {invite.invite_message ? (
+          <ThemedText style={styles.inviteMessage} numberOfLines={2}>{`“${invite.invite_message}”`}</ThemedText>
+        ) : null}
+      </View>
+      <Image source={challengeImage(invite.deed_category?.key)} style={styles.inviteThumb} contentFit="cover" />
+    </Pressable>
+  );
+}
+
 // ─── Tab pages ────────────────────────────────────────────────────────────────
 
 function DiscoverPage({ width, bottomInset }: Readonly<{ width: number; bottomInset: number }>) {
@@ -228,6 +242,15 @@ function DiscoverPage({ width, bottomInset }: Readonly<{ width: number; bottomIn
   const router = useRouter();
   const [query, setQuery] = useState('');
   const { seen, markSeen } = useDiscoverIntroSeen();
+  const list = useDiscoverChallenges();
+  const { data: invitations = [] } = useInvitations();
+  const trimmed = query.trim();
+  const byCode = useChallengeByCode(JOIN_CODE.test(trimmed) ? trimmed : undefined);
+  const { toCard } = useChallengeMappers();
+  const onScroll = useLoadMore(list);
+  const openLog = useOpenChallengeLog();
+
+  const openDetail = (id: string) => router.push({ pathname: '/(screens)/challenge-detail', params: { id } });
 
   // Still reading from storage — render blank to avoid flash
   if (seen === null) return <View style={{ width, flex: 1 }} />;
@@ -252,15 +275,12 @@ function DiscoverPage({ width, bottomInset }: Readonly<{ width: number; bottomIn
     );
   }
 
-  const filtered = query.trim()
-    ? DISCOVER_CHALLENGES.filter((c) =>
-        c.title.toLowerCase().includes(query.toLowerCase()) ||
-        c.code?.toLowerCase().includes(query.toLowerCase()),
-      )
-    : DISCOVER_CHALLENGES;
+  if (list.isPending) return <PageLoading width={width} />;
+
+  const all = list.data ?? [];
 
   // No challenges to discover
-  if (DISCOVER_CHALLENGES.length === 0) {
+  if (all.length === 0 && !trimmed) {
     return (
       <View style={[styles.emptyPage, { width }]}>
         <Image source={require('@/assets/images/binacular.png')} style={styles.illustrationImage} contentFit="contain" />
@@ -270,12 +290,23 @@ function DiscoverPage({ width, bottomInset }: Readonly<{ width: number; bottomIn
     );
   }
 
+  // A 6-digit query is a join code: show that challenge (it may be private, so it
+  // won't necessarily be in the list). Anything else filters the loaded list by title.
+  const results = byCode.data
+    ? [toCard(byCode.data)]
+    : all
+        .filter((c) => !trimmed || c.title.toLowerCase().includes(trimmed.toLowerCase()))
+        .map(toCard);
+
   return (
     <View style={{ width, flex: 1 }}>
       <ScrollView
-        contentContainerStyle={[styles.pageContent, { paddingBottom: bottomInset + Spacing.lg }]}
+        contentContainerStyle={[styles.pageContent, { paddingBottom: bottomInset + BottomTabInset + Spacing.lg }]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        onScroll={onScroll}
+        scrollEventThrottle={200}
+        refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => void list.refetch()} tintColor={Palette.primary} />}
       >
         <View style={styles.searchBar}>
           <Ionicons name="search-outline" size={18} color={Palette.base500} />
@@ -285,71 +316,107 @@ function DiscoverPage({ width, bottomInset }: Readonly<{ width: number; bottomIn
             onChangeText={setQuery}
             placeholder={t('challenges.searchPlaceholder')}
             placeholderTextColor={Palette.base500}
+            autoCapitalize="none"
+            autoCorrect={false}
           />
         </View>
 
+        {invitations.length > 0 && !trimmed ? (
+          <View style={styles.section}>
+            <ThemedText style={styles.sectionHeader}>{t('challengeInvite.invitationsSection')}</ThemedText>
+            {invitations.map((invite) => (
+              <InvitationRow key={invite.id} invite={invite} onPress={() => openDetail(invite.id)} />
+            ))}
+          </View>
+        ) : null}
+
         <ThemedText style={styles.sectionHeader}>{t('challenges.featuredSection')}</ThemedText>
 
-        {filtered.map((challenge) => (
+        {results.length === 0 && !byCode.isFetching ? (
+          <ThemedText style={styles.noResults}>{t('challenges.noSearchResults')}</ThemedText>
+        ) : null}
+
+        {results.map((challenge) => (
           <ChallengeCard
             key={challenge.id}
             challenge={challenge}
-            onJoin={() => router.push({ pathname: '/(screens)/challenge-detail', params: { id: challenge.id } })}
-            onRequestJoin={() => router.push({ pathname: '/(screens)/challenge-detail', params: { id: challenge.id } })}
-            onViewChallenge={() => router.push({ pathname: '/(screens)/challenge-detail', params: { id: challenge.id } })}
+            onJoin={() => openDetail(challenge.id)}
+            onRequestJoin={() => openDetail(challenge.id)}
+            onViewChallenge={() => openDetail(challenge.id)}
+            onUpdate={() => openLog(challenge.category) || openDetail(challenge.id)}
+            onViewLeaderboard={() =>
+              router.push({ pathname: '/(screens)/challenge-leaderboard', params: { id: challenge.id } })
+            }
           />
         ))}
+
+        {list.isFetchingNextPage ? <ActivityIndicator color={Palette.primary} /> : null}
       </ScrollView>
     </View>
   );
 }
 
-function ActivePage({ width, bottomInset }: Readonly<{ width: number; bottomInset: number }>) {
+function ActivePage({
+  width,
+  bottomInset,
+  onGoDiscover,
+}: Readonly<{ width: number; bottomInset: number; onGoDiscover: () => void }>) {
   const { t } = useTranslation();
   const router = useRouter();
-  const inProgress = ACTIVE_ITEMS.filter((i) => !i.completed);
-  const completed = ACTIVE_ITEMS.filter((i) => i.completed);
+  const list = useJoinedChallenges();
+  const { toActive } = useChallengeMappers();
+  const onScroll = useLoadMore(list);
 
-  if (ACTIVE_ITEMS.length === 0) {
+  if (list.isPending) return <PageLoading width={width} />;
+
+  const all = list.data ?? [];
+  const inProgress = all.filter((j) => j.state !== 'completed' && j.state !== 'not_completed');
+  const completed = all.filter((j) => j.state === 'completed');
+  const notCompleted = all.filter((j) => j.state === 'not_completed');
+
+  if (all.length === 0) {
     return (
       <View style={[styles.emptyPage, { width }]}>
         <Image source={require('@/assets/images/clipboard.png')} style={styles.illustrationImage} contentFit="contain" />
         <ThemedText style={styles.emptyTitle}>{t('challenges.noActiveChallengesTitle')}</ThemedText>
         <ThemedText style={styles.emptySubtitle}>{t('challenges.noActiveChallengesSubtitle')}</ThemedText>
-        <ThemedButton label={t('challenges.discoverBtn')} onPress={() => {}} style={styles.emptyBtn} />
+        <ThemedButton label={t('challenges.discoverBtn')} onPress={onGoDiscover} style={styles.emptyBtn} />
       </View>
     );
   }
 
+  const sections: { key: string; titleKey: string; items: JoinedChallenge[]; route: string }[] = [
+    { key: 'progress', titleKey: 'challenges.allInProgressSection', items: inProgress, route: '/(screens)/challenge-progress' },
+    { key: 'completed', titleKey: 'challenges.completedSection', items: completed, route: '/(screens)/challenge-completed' },
+    { key: 'not', titleKey: 'challenges.notCompletedSection', items: notCompleted, route: '/(screens)/challenge-progress' },
+  ];
+
   return (
     <View style={{ width, flex: 1 }}>
       <ScrollView
-        contentContainerStyle={[styles.pageContent, { paddingBottom: bottomInset + Spacing.lg }]}
+        contentContainerStyle={[styles.pageContent, { paddingBottom: bottomInset + BottomTabInset + Spacing.lg }]}
         showsVerticalScrollIndicator={false}
+        onScroll={onScroll}
+        scrollEventThrottle={200}
+        refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => void list.refetch()} tintColor={Palette.primary} />}
       >
-        <ThemedText style={styles.sectionHeader}>{t('challenges.allInProgressSection')}</ThemedText>
-        {inProgress.map((item) => (
-          <ChallengeListItem
-            key={item.id}
-            item={item}
-            onPress={() => router.push({ pathname: '/(screens)/challenge-progress', params: { id: item.id } })}
-          />
-        ))}
-
-        {completed.length > 0 && (
-          <>
-            <ThemedText style={[styles.sectionHeader, styles.sectionHeaderSpaced]}>
-              {t('challenges.completedSection')}
-            </ThemedText>
-            {completed.map((item) => (
-              <ChallengeListItem
-                key={item.id}
-                item={item}
-                onPress={() => router.push({ pathname: '/(screens)/challenge-completed', params: { id: item.id } })}
-              />
-            ))}
-          </>
-        )}
+        {sections
+          .filter((section) => section.items.length > 0)
+          .map((section, i) => (
+            <View key={section.key} style={styles.section}>
+              <ThemedText style={[styles.sectionHeader, i > 0 && styles.sectionHeaderSpaced]}>
+                {t(section.titleKey)}
+              </ThemedText>
+              {section.items.map((j) => (
+                <ChallengeListItem
+                  key={j.id}
+                  item={toActive(j)}
+                  onPress={() => router.push({ pathname: section.route as never, params: { id: j.challenge_id } })}
+                />
+              ))}
+            </View>
+          ))}
+        {list.isFetchingNextPage ? <ActivityIndicator color={Palette.primary} /> : null}
       </ScrollView>
     </View>
   );
@@ -359,12 +426,18 @@ function CreatedPage({ width, bottomInset }: Readonly<{ width: number; bottomIns
   const { t } = useTranslation();
   const router = useRouter();
   const [query, setQuery] = useState('');
+  const list = useCreatedChallenges();
+  const { toCreated } = useChallengeMappers();
+  const onScroll = useLoadMore(list);
 
+  if (list.isPending) return <PageLoading width={width} />;
+
+  const all = list.data ?? [];
   const filtered = query.trim()
-    ? CREATED_CHALLENGES.filter((c) => c.title.toLowerCase().includes(query.toLowerCase()))
-    : CREATED_CHALLENGES;
+    ? all.filter((c) => c.title.toLowerCase().includes(query.trim().toLowerCase()))
+    : all;
 
-  if (CREATED_CHALLENGES.length === 0) {
+  if (all.length === 0) {
     return (
       <View style={[styles.emptyPage, { width }]}>
         <Image source={require('@/assets/images/golden-cup.png')} style={styles.illustrationImage} contentFit="contain" />
@@ -382,9 +455,12 @@ function CreatedPage({ width, bottomInset }: Readonly<{ width: number; bottomIns
   return (
     <View style={{ width, flex: 1 }}>
       <ScrollView
-        contentContainerStyle={[styles.pageContent, { paddingBottom: bottomInset + Spacing.lg + 72 }]}
+        contentContainerStyle={[styles.pageContent, { paddingBottom: bottomInset + BottomTabInset + Spacing.lg + 72 }]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        onScroll={onScroll}
+        scrollEventThrottle={200}
+        refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => void list.refetch()} tintColor={Palette.primary} />}
       >
         <View style={styles.searchBar}>
           <Ionicons name="search-outline" size={18} color={Palette.base500} />
@@ -392,21 +468,18 @@ function CreatedPage({ width, bottomInset }: Readonly<{ width: number; bottomIns
             style={styles.searchInput}
             value={query}
             onChangeText={setQuery}
-            placeholder={t('challenges.searchPlaceholder')}
+            placeholder={t('challenges.searchCreatedPlaceholder')}
             placeholderTextColor={Palette.base500}
           />
         </View>
-        {filtered.map((item) => (
+        {filtered.map((c) => (
           <CreatedChallengeListItem
-            key={item.id}
-            item={item}
-            onPress={() =>
-              item.status === 'draft'
-                ? router.push('/(screens)/challenge-create')
-                : router.push({ pathname: '/(screens)/challenge-detail', params: { id: item.id } })
-            }
+            key={c.id}
+            item={toCreated(c)}
+            onPress={() => router.push({ pathname: '/(screens)/challenge-detail', params: { id: c.id } })}
           />
         ))}
+        {list.isFetchingNextPage ? <ActivityIndicator color={Palette.primary} /> : null}
       </ScrollView>
 
       {/* FAB */}
@@ -448,7 +521,8 @@ export default function ChallengeScreen() {
     listRef.current?.scrollToIndex({ index, animated: true });
   }
 
-  const activeCount = ACTIVE_ITEMS.filter((i) => !i.completed).length;
+  const joined = useJoinedChallenges();
+  const activeCount = (joined.data ?? []).filter((j) => j.state === 'active').length;
 
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
@@ -484,7 +558,7 @@ export default function ChallengeScreen() {
           viewabilityConfig={VIEWABILITY_CONFIG}
           renderItem={({ item }) => {
             if (item === 'discover') return <DiscoverPage width={width} bottomInset={bottomInset} />;
-            if (item === 'active') return <ActivePage width={width} bottomInset={bottomInset} />;
+            if (item === 'active') return <ActivePage width={width} bottomInset={bottomInset} onGoDiscover={() => handleTabPress(0)} />;
             return <CreatedPage width={width} bottomInset={bottomInset} />;
           }}
         />
@@ -519,6 +593,52 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.semiBold,
     fontSize: FontSizes.md,
     color: Palette.white,
+  },
+
+  section: {
+    gap: Spacing.md,
+  },
+  inviteRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm + 4,
+    backgroundColor: Palette.primaryShade1,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    borderColor: Palette.primaryShade3,
+    padding: Spacing.sm + 4,
+  },
+  inviteText: {
+    flex: 1,
+    gap: 2,
+  },
+  inviteBy: {
+    fontFamily: Fonts.medium,
+    fontSize: FontSizes.xs,
+    color: Palette.primaryShade3,
+  },
+  inviteTitle: {
+    fontFamily: Fonts.semiBold,
+    fontSize: FontSizes.sm,
+    color: Palette.white,
+  },
+  inviteMessage: {
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.xs,
+    color: Palette.base400,
+    fontStyle: 'italic',
+  },
+  inviteThumb: {
+    width: 44,
+    height: 44,
+    borderRadius: BorderRadius.md,
+  },
+  noResults: {
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.sm,
+    color: Palette.base400,
+    textAlign: 'center',
+    paddingVertical: Spacing.lg,
   },
 
   // ── Tab bar ──

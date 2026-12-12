@@ -39,7 +39,7 @@ export function CreatedChallengeListItem({
       <View style={styles.content}>
         <ThemedText style={styles.title} numberOfLines={1}>{item.title}</ThemedText>
         <ThemedText style={styles.subtitle}>
-          {t('challenges.participantsStat_count', { count: item.participants })}
+          {t('challenges.participantsCount', { count: item.participants })}
         </ThemedText>
       </View>
 
@@ -64,6 +64,8 @@ export interface ActiveChallengeItem {
   progressPct?: number;
   // completed fields
   completedDate?: string;
+  // Replaces the 'Day X of Y' line, e.g. before the challenge starts.
+  subtitle?: string;
 }
 
 export function ChallengeListItem({
@@ -91,13 +93,14 @@ export function ChallengeListItem({
       <View style={styles.content}>
         <ThemedText style={styles.title} numberOfLines={1}>{item.title}</ThemedText>
         <ThemedText style={styles.subtitle}>
-          {item.completed
-            ? t('challenges.completedOnLabel', { date: item.completedDate })
-            : t('challenges.dayOfLabel', { day: item.currentDay, total: item.totalDays })}
+          {item.subtitle ??
+            (item.completed
+              ? t('challenges.completedOnLabel', { date: item.completedDate })
+              : t('challenges.dayOfLabel', { day: item.currentDay, total: item.totalDays }))}
         </ThemedText>
         {!item.completed && item.progressPct != null && (
           <View style={styles.progressRow}>
-            <ProgressBar progress={item.progressPct} height={3} fillColor={Palette.primary} />
+            <ProgressBar progress={item.progressPct} height={3} fillColor={Palette.primaryShade3} />
           </View>
         )}
       </View>

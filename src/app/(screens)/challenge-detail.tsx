@@ -1,16 +1,15 @@
-import { useState } from 'react';
-import { Modal, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, Modal, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Image } from 'expo-image';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 
 import { Ionicons } from '@expo/vector-icons';
 
 import {
   ApprovalBadge,
-  type ChallengeData,
   CodeBadge,
   Divider,
   PrivateBadge,
@@ -28,121 +27,28 @@ import {
   Palette,
   Spacing,
 } from '@/constants/theme';
-
-// ─── Mock data ────────────────────────────────────────────────────────────────
-
-const PLACEHOLDER_IMAGE = require('@/assets/images/goals/salat.png');
-
-const MOCK_CREATOR = {
-  name: 'Sadia Haruna',
-  completionRate: 82,
-  challengesCreated: 12,
-  membersJoined: 300,
-};
-
-const HOW_IT_WORKS = [
-  'Update your daily Fajr target.',
-  'Stay consistent for 30 days.',
-  'Build a strong habit with the community.',
-];
-
-const TOP_PARTICIPANTS = [
-  { name: 'Ibrahim', targets: 27 },
-  { name: 'Uthman', targets: 25 },
-  { name: 'Mutmaina', targets: 24 },
-];
-
-const MOCK_CHALLENGES: Record<string, ChallengeData> = {
-  '1': {
-    id: '1',
-    code: 'SALAT-356',
-    image: PLACEHOLDER_IMAGE,
-    title: 'Pray Salat on time',
-    description: '30 days fajr consistency. Pray Fajr on time everyday and build consistency with others.',
-    isPrivate: false,
-    phase: 'ongoing',
-    participants: 50,
-    startsLabel: '5 days ago',
-    duration: '30 days',
-    daysLeft: 25,
-    goal: 'To pray Fajr on time everyday.',
-    creator: MOCK_CREATOR,
-    joinStatus: 'not_joined',
-    howItWorks: HOW_IT_WORKS,
-    topParticipants: TOP_PARTICIPANTS.map((p) => ({ name: p.name })),
-  },
-  '2': {
-    id: '2',
-    code: 'SALAT-356',
-    image: PLACEHOLDER_IMAGE,
-    title: 'Pray Salat on time',
-    description: '30 days fajr consistency. Pray Fajr on time everyday and build consistency with others.',
-    isPrivate: false,
-    phase: 'ongoing',
-    participants: 50,
-    startsLabel: '5 days ago',
-    duration: '30 days',
-    daysLeft: 25,
-    goal: 'To pray Fajr on time everyday.',
-    creator: MOCK_CREATOR,
-    joinStatus: 'joined',
-    progress: { completed: 5, total: 30, streak: 11, rank: 3 },
-    howItWorks: HOW_IT_WORKS,
-    topParticipants: TOP_PARTICIPANTS,
-  },
-  '3': {
-    id: '3',
-    code: 'BROTHERS-001',
-    image: PLACEHOLDER_IMAGE,
-    title: 'Brothers Fajr Accountability',
-    description: '30 days fajr consistency. Pray Fajr on time everyday and build consistency with others.',
-    isPrivate: true,
-    phase: 'ongoing',
-    participants: 50,
-    startsLabel: '5 days ago',
-    duration: '30 days',
-    daysLeft: 25,
-    goal: 'To pray Fajr on time everyday.',
-    creator: MOCK_CREATOR,
-    joinStatus: 'not_joined',
-    howItWorks: HOW_IT_WORKS,
-  },
-  '4': {
-    id: '4',
-    code: 'BROTHERS-001',
-    image: PLACEHOLDER_IMAGE,
-    title: 'Brothers Fajr Accountability',
-    description: '30 days fajr consistency. Pray Fajr on time everyday and build consistency with others.',
-    isPrivate: true,
-    phase: 'upcoming',
-    participants: 50,
-    startsLabel: 'In 5 days',
-    duration: '30 days',
-    goal: 'To pray Fajr on time everyday.',
-    creator: MOCK_CREATOR,
-    joinStatus: 'pending',
-    howItWorks: HOW_IT_WORKS,
-  },
-  '5': {
-    id: '5',
-    code: 'BROTHERS-001',
-    image: PLACEHOLDER_IMAGE,
-    title: 'Brothers Fajr Accountability',
-    description: '30 days fajr consistency. Pray Fajr on time everyday and build consistency with others.',
-    isPrivate: true,
-    phase: 'ongoing',
-    participants: 50,
-    startsLabel: '3 days ago',
-    duration: '30 days',
-    daysLeft: 27,
-    goal: 'To pray Fajr on time everyday.',
-    creator: { ...MOCK_CREATOR, name: 'You' },
-    joinStatus: 'joined',
-    createdByMe: true,
-    howItWorks: HOW_IT_WORKS,
-    topParticipants: TOP_PARTICIPANTS,
-  },
-};
+import { useOpenChallengeLog, useOpenGoalSetup } from '@/hooks/use-challenge-log';
+import {
+  useChallenge,
+  useChallengeLeaderboard,
+  useDeleteChallenge,
+  useJoinChallenge,
+  useJoinRequests,
+  useLeaveChallenge,
+  useRespondToJoinRequest,
+} from '@/hooks/use-challenges';
+import { useAddDeedCategories, useUserDeedConfigs } from '@/hooks/use-deed-configs';
+import { getApiError } from '@/lib/api-error';
+import {
+  challengeImage,
+  daysLeft,
+  durationDays,
+  formatShortDate,
+  hasStarted,
+  personName,
+  scheduleText,
+} from '@/lib/challenge-display';
+import { hasTarget, isChallengeGoal } from '@/lib/challenge-goals';
 
 // ─── Medal icon ───────────────────────────────────────────────────────────────
 
@@ -150,8 +56,8 @@ const MEDAL_COLORS = ['#F5CB10', '#99A1AF', '#DC8233'] as const;
 
 function MedalIcon({ rank }: Readonly<{ rank: number }>) {
   return (
-    <View style={[styles.medal, { backgroundColor: MEDAL_COLORS[rank] ?? Palette.base500 }]}>
-      <ThemedText style={styles.medalText}>{rank + 1}</ThemedText>
+    <View style={[styles.medal, { backgroundColor: MEDAL_COLORS[rank - 1] ?? Palette.base500 }]}>
+      <ThemedText style={styles.medalText}>{rank}</ThemedText>
     </View>
   );
 }
@@ -188,89 +94,271 @@ function ApprovalInfoBox() {
   );
 }
 
+function SheetMenuItem({
+  icon,
+  title,
+  description,
+  onPress,
+  danger,
+}: Readonly<{ icon: string; title: string; description: string; onPress: () => void; danger?: boolean }>) {
+  return (
+    <Pressable style={styles.sheetMenuItem} onPress={onPress}>
+      <View style={styles.sheetMenuIcon}>
+        <Ionicons name={icon as never} size={20} color={danger ? Palette.danger : Palette.white} />
+      </View>
+      <View style={styles.sheetMenuText}>
+        <ThemedText style={[styles.sheetMenuTitle, danger && styles.dangerText]}>{title}</ThemedText>
+        <ThemedText style={styles.sheetMenuDesc}>{description}</ThemedText>
+      </View>
+      <Ionicons name="chevron-forward" size={18} color={Palette.base500} />
+    </Pressable>
+  );
+}
+
+function ConfirmModal({
+  visible,
+  title,
+  body,
+  confirmLabel,
+  onConfirm,
+  onCancel,
+  busy,
+}: Readonly<{
+  visible: boolean;
+  title: string;
+  body: string;
+  confirmLabel: string;
+  onConfirm: () => void;
+  onCancel: () => void;
+  busy?: boolean;
+}>) {
+  const { t } = useTranslation();
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
+      <View style={styles.confirmOverlay}>
+        <View style={styles.confirmCard}>
+          <ThemedText style={styles.confirmTitle}>{title}</ThemedText>
+          <ThemedText style={styles.confirmBody}>{body}</ThemedText>
+          <Pressable style={styles.confirmLeaveBtn} onPress={onConfirm} disabled={busy}>
+            {busy ? (
+              <ActivityIndicator color={Palette.white} />
+            ) : (
+              <ThemedText style={styles.confirmLeaveBtnText}>{confirmLabel}</ThemedText>
+            )}
+          </Pressable>
+          <Pressable hitSlop={12} onPress={onCancel} style={styles.confirmCancelBtn}>
+            <ThemedText style={styles.confirmCancelText}>{t('common.cancel')}</ThemedText>
+          </Pressable>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export default function ChallengeDetailScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
 
   const [moreOptionsVisible, setMoreOptionsVisible] = useState(false);
-  const [leaveConfirmVisible, setLeaveConfirmVisible] = useState(false);
+  const [confirm, setConfirm] = useState<'leave' | 'delete' | null>(null);
   const [hasLeft, setHasLeft] = useState(false);
 
-  const challenge = MOCK_CHALLENGES[id ?? '1'] ?? MOCK_CHALLENGES['1'];
-  const { isPrivate, phase, joinStatus, code, progress, howItWorks, topParticipants, creator, createdByMe } = challenge;
+  const { data: challenge, isPending: loading, error: loadError } = useChallenge(id);
+  const join = useJoinChallenge();
+  const leave = useLeaveChallenge();
+  const remove = useDeleteChallenge();
+  const respond = useRespondToJoinRequest();
+  const openLog = useOpenChallengeLog();
+  const openSetup = useOpenGoalSetup();
+  const addGoal = useAddDeedCategories();
+  const { data: configs, refetch: refetchConfigs } = useUserDeedConfigs();
+  // Set when Join sent you to set the goal up first; finished when you come back.
+  const [joinAfterSetup, setJoinAfterSetup] = useState(false);
 
-  const isOngoing = phase === 'ongoing';
-  const isJoined = joinStatus === 'joined';
-  const isPending = joinStatus === 'pending';
+  const goalCategory = challenge?.deed_category_id;
+  const goalConfig = configs?.find((c) => c.category_id.id === goalCategory?.id);
+  // Goals the app can't set up yet join as before and let the server decide.
+  const needsGoalSetup = !!goalCategory && isChallengeGoal(goalCategory.key) && !(goalConfig && hasTarget(goalConfig));
+
+  // The server only sends request_counts to the challenge's creator.
+  const isCreator = challenge?.request_counts !== undefined;
+  const isJoined = !!challenge?.hasJoinedChallenge;
+  const canSeeParticipants = isJoined || isCreator;
+  const leaderboard = useChallengeLeaderboard(canSeeParticipants ? id : undefined);
+  const requests = useJoinRequests(id, isCreator && !!challenge?.isPrivate);
+
+  // Back from goal setup: join as soon as the refreshed goal has a target. If you backed
+  // out without one, this stays pending and the button still offers setup.
+  useFocusEffect(
+    useCallback(() => {
+      if (!joinAfterSetup || !challenge || needsGoalSetup) return;
+      setJoinAfterSetup(false);
+      const direct = !challenge.isPrivate || isCreator || !!challenge.invitedByCreator;
+      join.mutate(challenge.id, {
+        onSuccess: () => {
+          if (direct) router.push({ pathname: '/(screens)/challenge-joined', params: { id: challenge.id } });
+        },
+      });
+    }, [joinAfterSetup, challenge, needsGoalSetup, isCreator, join, router]),
+  );
+
+  if (loading || !challenge) {
+    return (
+      <>
+        <Stack.Screen options={{ title: '' }} />
+        <View style={styles.centered}>
+          {loading ? (
+            <ActivityIndicator color={Palette.primary} />
+          ) : (
+            <ThemedText style={styles.errorText}>{t(getApiError(loadError))}</ThemedText>
+          )}
+        </View>
+      </>
+    );
+  }
+
+  const { isPrivate, code, myProgress } = challenge;
+  const category = challenge.deed_category_id;
+  const image = challengeImage(category?.key);
+  const isOngoing = hasStarted(challenge.start_date);
+  const phase = isOngoing ? 'ongoing' : 'upcoming';
+  const isPending = !isJoined && challenge.hasPendingRequest;
+  // Public, the creator, or invited by the creator: joining needs no approval.
+  const canJoinDirectly = !isPrivate || isCreator || !!challenge.invitedByCreator;
+  const hasEnded = myProgress?.state === 'completed' || myProgress?.state === 'not_completed' || daysLeft(challenge.end_date) === 0;
 
   const showApprovalBadge = isPending;
   const showPrivateBadge = !isPending && isPrivate && !isJoined;
   const showCodeBadge = !showApprovalBadge && !showPrivateBadge;
 
+  const startsLabel = formatShortDate(challenge.start_date, lang);
+  const goalLabel = category ? t(`goals.${category.key}`, { defaultValue: category.name }) : '';
+  const schedule = scheduleText(challenge.schedule, t, lang);
+  const mode = challenge.leaderboard_mode ?? 'unranked';
+
   const screenTitle = isPending
     ? t('challengeDetail.requestPendingTitle')
-    : `${code ?? challenge.title} ${t('challengeDetail.challengeSuffix')}`;
+    : `${code} ${t('challengeDetail.challengeSuffix')}`;
 
   const subLabel = isOngoing
-    ? t('challengeDetail.startedLabel', { label: challenge.startsLabel })
-    : t('challengeDetail.startsInLabel', { label: challenge.startsLabel });
+    ? t('challengeDetail.startedLabel', { label: startsLabel })
+    : t('challengeDetail.startsInLabel', { label: startsLabel });
 
   const stats = [
     {
-      icon: 'people-outline',
-      label: t('challenges.participantsStat'),
-      value: String(challenge.participants),
-    },
-    {
       icon: 'calendar-outline',
       label: t('challenges.startsStat'),
-      value: challenge.startsLabel,
+      value: startsLabel,
     },
     {
       icon: 'time-outline',
       label: t('challenges.durationStat'),
-      value: challenge.duration,
+      value: t('challenges.durationDays', { count: durationDays(challenge.start_date, challenge.end_date) }),
     },
-    ...(isOngoing && challenge.daysLeft != null
-      ? [{
-          icon: 'hourglass-outline',
-          label: t('challenges.daysLeftStat'),
-          value: `${challenge.daysLeft}`,
-        }]
+    ...(isOngoing
+      ? [{ icon: 'hourglass-outline', label: t('challenges.daysLeftStat'), value: `${daysLeft(challenge.end_date)}` }]
       : []),
   ];
 
-  const progressPct = progress
-    ? Math.round((progress.completed / progress.total) * 100)
+  const progressPct = myProgress?.days_scheduled
+    ? Math.round((myProgress.days_hit / myProgress.days_scheduled) * 100)
     : 0;
 
-  function handleCta() {
-    if (isJoined && isOngoing) {
-      router.push({ pathname: '/(screens)/challenge-progress', params: { id: challenge.id } });
-    } else if (!isJoined && !isPending) {
-      router.push({ pathname: '/(screens)/challenge-joined', params: { id: challenge.id } });
+  const howItWorks = [
+    challenge.schedule?.frequency === 'weekly'
+      ? t('challengeDetail.howLog', { goal: goalLabel, schedule })
+      : t('challengeDetail.howLogDaily', { goal: goalLabel }),
+    myProgress
+      ? t('challengeDetail.howCompleteMine', { required: myProgress.days_required, scheduled: myProgress.days_scheduled })
+      : t('challengeDetail.howComplete'),
+    t(`challengeCreate.leaderboard_${mode}Desc`),
+  ];
+
+  const topEntries = leaderboard.data && leaderboard.data.mode !== 'group' ? leaderboard.data.docs.slice(0, 3) : [];
+  const participantCount =
+    leaderboard.data?.mode === 'group' ? leaderboard.data.summary.participant_count : leaderboard.data?.totalDocs;
+
+  const actionError = join.error ?? addGoal.error ?? leave.error ?? remove.error ?? respond.error;
+  const joinBusy = join.isPending || addGoal.isPending;
+
+  function joinLabelKey(kind: 'join' | 'request') {
+    if (!needsGoalSetup) return kind === 'join' ? 'challenges.joinBtn' : 'challenges.requestJoinBtn';
+    const step = goalConfig ? 'setupGoal' : 'addGoal';
+    return `challengeDetail.${step}${kind === 'join' ? 'Join' : 'Request'}Btn`;
+  }
+
+  function joinNow() {
+    join.mutate(challenge!.id, {
+      onSuccess: () => {
+        if (canJoinDirectly) {
+          router.push({ pathname: '/(screens)/challenge-joined', params: { id: challenge!.id } });
+        }
+      },
+    });
+  }
+
+  async function handleJoin() {
+    if (!needsGoalSetup) {
+      joinNow();
+      return;
+    }
+    if (goalConfig) {
+      setJoinAfterSetup(true);
+      openSetup(goalConfig);
+      return;
+    }
+    addGoal.mutate([goalCategory!.id], {
+      onSuccess: async () => {
+        const { data } = await refetchConfigs();
+        const added = data?.find((c) => c.category_id.id === goalCategory!.id);
+        if (!added) return;
+        setJoinAfterSetup(true);
+        openSetup(added);
+      },
+    });
+  }
+
+  function handleUpdate() {
+    // Falls back to the progress screen if the goal isn't tracked any more.
+    if (!openLog(challenge?.deed_category_id)) {
+      router.push({ pathname: '/(screens)/challenge-progress', params: { id: challenge!.id } });
     }
   }
 
   async function handleShare() {
-    await Share.share({ message: `Join the ${challenge.title} challenge on Muhasaba! Code: ${challenge.code}` });
+    await Share.share({ message: t('challengeJoined.shareMessage', { title: challenge!.title, code }) });
   }
 
-  function handleLeaveConfirm() {
-    setLeaveConfirmVisible(false);
-    setMoreOptionsVisible(false);
-    setHasLeft(true);
+  function handleConfirm() {
+    if (confirm === 'leave') {
+      leave.mutate(challenge!.id, {
+        onSuccess: () => {
+          setConfirm(null);
+          setMoreOptionsVisible(false);
+          setHasLeft(true);
+        },
+      });
+    } else if (confirm === 'delete') {
+      remove.mutate(challenge!.id, {
+        onSuccess: () => {
+          setConfirm(null);
+          setMoreOptionsVisible(false);
+          router.replace('/(tabs)/challenge');
+        },
+      });
+    }
   }
 
   // ── Challenge header (shared between normal and left state) ──────────────────
   const challengeHeader = (
     <>
       <View style={styles.header}>
-        <Image source={challenge.image} style={styles.headerImage} />
+        <Image source={image} style={styles.headerImage} />
         <View style={styles.headerInfo}>
           <View style={styles.badgeRow}>
             {showApprovalBadge && <ApprovalBadge />}
@@ -318,55 +406,38 @@ export default function ChallengeDetailScreen() {
             </View>
 
             <View style={styles.sheetMenu}>
-              {createdByMe && (
+              <SheetMenuItem
+                icon="people-outline"
+                title={t('challengeDetail.inviteMembers')}
+                description={t('challengeDetail.inviteMembersDesc')}
+                onPress={() => {
+                  setMoreOptionsVisible(false);
+                  router.push({ pathname: '/(screens)/challenge-invite', params: { id: challenge.id } });
+                }}
+              />
+              <View style={styles.sheetDivider} />
+              <SheetMenuItem
+                icon="share-social-outline"
+                title={t('challengeDetail.shareChallenge')}
+                description={t('challengeDetail.shareChallengeDesc')}
+                onPress={handleShare}
+              />
+              {isCreator && (
                 <>
-                  <Pressable
-                    style={styles.sheetMenuItem}
-                    onPress={() => { setMoreOptionsVisible(false); router.push('/(screens)/challenge-create'); }}
-                  >
-                    <View style={styles.sheetMenuIcon}>
-                      <Ionicons name="settings-outline" size={20} color={Palette.white} />
-                    </View>
-                    <View style={styles.sheetMenuText}>
-                      <ThemedText style={styles.sheetMenuTitle}>{t('challengeDetail.challengeSettings')}</ThemedText>
-                      <ThemedText style={styles.sheetMenuDesc}>{t('challengeDetail.challengeSettingsDesc')}</ThemedText>
-                    </View>
-                    <Ionicons name="chevron-forward" size={18} color={Palette.base500} />
-                  </Pressable>
                   <View style={styles.sheetDivider} />
+                  <SheetMenuItem
+                    icon="trash-outline"
+                    title={t('challengeDetail.deleteChallenge')}
+                    description={t('challengeDetail.deleteChallengeDesc')}
+                    onPress={() => setConfirm('delete')}
+                    danger
+                  />
                 </>
               )}
-
-              <Pressable
-                style={styles.sheetMenuItem}
-                onPress={() => { setMoreOptionsVisible(false); router.push({ pathname: '/(screens)/challenge-invite', params: { id: challenge.id } }); }}
-              >
-                <View style={styles.sheetMenuIcon}>
-                  <Ionicons name="people-outline" size={20} color={Palette.white} />
-                </View>
-                <View style={styles.sheetMenuText}>
-                  <ThemedText style={styles.sheetMenuTitle}>{t('challengeDetail.inviteMembers')}</ThemedText>
-                  <ThemedText style={styles.sheetMenuDesc}>{t('challengeDetail.inviteMembersDesc')}</ThemedText>
-                </View>
-                <Ionicons name="chevron-forward" size={18} color={Palette.base500} />
-              </Pressable>
-
-              <View style={styles.sheetDivider} />
-
-              <Pressable style={styles.sheetMenuItem} onPress={handleShare}>
-                <View style={styles.sheetMenuIcon}>
-                  <Ionicons name="share-social-outline" size={20} color={Palette.white} />
-                </View>
-                <View style={styles.sheetMenuText}>
-                  <ThemedText style={styles.sheetMenuTitle}>{t('challengeDetail.shareChallenge')}</ThemedText>
-                  <ThemedText style={styles.sheetMenuDesc}>{t('challengeDetail.shareChallengeDesc')}</ThemedText>
-                </View>
-                <Ionicons name="chevron-forward" size={18} color={Palette.base500} />
-              </Pressable>
             </View>
 
             {isJoined && (
-              <Pressable style={styles.leaveBtn} onPress={() => setLeaveConfirmVisible(true)}>
+              <Pressable style={styles.leaveBtn} onPress={() => setConfirm('leave')}>
                 <ThemedText style={styles.leaveBtnText}>{t('challengeDetail.leaveChallengeBtn')}</ThemedText>
               </Pressable>
             )}
@@ -374,26 +445,15 @@ export default function ChallengeDetailScreen() {
         </Pressable>
       </Modal>
 
-      {/* ── Leave confirmation modal ── */}
-      <Modal
-        visible={leaveConfirmVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setLeaveConfirmVisible(false)}
-      >
-        <View style={styles.confirmOverlay}>
-          <View style={styles.confirmCard}>
-            <ThemedText style={styles.confirmTitle}>{t('challengeDetail.leaveConfirmTitle')}</ThemedText>
-            <ThemedText style={styles.confirmBody}>{t('challengeDetail.leaveConfirmBody')}</ThemedText>
-            <Pressable style={styles.confirmLeaveBtn} onPress={handleLeaveConfirm}>
-              <ThemedText style={styles.confirmLeaveBtnText}>{t('challengeDetail.leaveConfirmBtn')}</ThemedText>
-            </Pressable>
-            <Pressable hitSlop={12} onPress={() => setLeaveConfirmVisible(false)} style={styles.confirmCancelBtn}>
-              <ThemedText style={styles.confirmCancelText}>{t('common.cancel')}</ThemedText>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
+      <ConfirmModal
+        visible={confirm !== null}
+        title={t(confirm === 'delete' ? 'challengeDetail.deleteConfirmTitle' : 'challengeDetail.leaveConfirmTitle')}
+        body={t(confirm === 'delete' ? 'challengeDetail.deleteConfirmBody' : 'challengeDetail.leaveConfirmBody')}
+        confirmLabel={t(confirm === 'delete' ? 'challengeDetail.deleteConfirmBtn' : 'challengeDetail.leaveConfirmBtn')}
+        onConfirm={handleConfirm}
+        onCancel={() => setConfirm(null)}
+        busy={leave.isPending || remove.isPending}
+      />
 
       {/* ── Post-leave state ── */}
       {hasLeft && (
@@ -442,24 +502,7 @@ export default function ChallengeDetailScreen() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        {/* ── Challenge header ── */}
-        <View style={styles.header}>
-          <Image source={challenge.image} style={styles.headerImage} />
-          <View style={styles.headerInfo}>
-            <View style={styles.badgeRow}>
-              {showApprovalBadge && <ApprovalBadge />}
-              {showPrivateBadge && <PrivateBadge />}
-              {showCodeBadge && code && <CodeBadge code={code} />}
-            </View>
-            <ThemedText style={styles.title} numberOfLines={2}>{challenge.title}</ThemedText>
-            <ThemedText style={styles.description} numberOfLines={3}>{challenge.description}</ThemedText>
-          </View>
-        </View>
-
-        <View style={styles.statusRow}>
-          <StatusPill phase={phase} />
-          <ThemedText style={styles.subLabel}>{subLabel}</ThemedText>
-        </View>
+        {challengeHeader}
 
         {/* ── Pending info box ── */}
         {isPending && <PendingInfoBox />}
@@ -475,19 +518,19 @@ export default function ChallengeDetailScreen() {
         </View>
 
         {/* ── Progress (joined + ongoing) ── */}
-        {isJoined && isOngoing && progress && (
+        {isJoined && isOngoing && myProgress && (
           <>
             <Divider />
             <View style={styles.progressSection}>
               <ThemedText style={styles.sectionTitle}>{t('challenges.yourProgressLabel')}</ThemedText>
               <ThemedText style={styles.progressDays}>
-                {t('challenges.daysCompletedLabel', { completed: progress.completed, total: progress.total })}
+                {t('challenges.daysCompletedLabel', { completed: myProgress.days_hit, total: myProgress.days_scheduled })}
               </ThemedText>
-              <ProgressBar progress={progressPct / 100} height={6} fillColor={Palette.primaryShade3} />
+              <ProgressBar progress={progressPct} height={6} fillColor={Palette.primaryShade3} />
               <View style={styles.progressMeta}>
                 <ThemedText style={styles.progressPct}>{progressPct}%</ThemedText>
                 <ThemedText style={styles.streakText}>
-                  🔥 {t('challenges.streakLabel')}: {progress.streak} {t('challengeDetail.days')}
+                  {t('challengeDetail.neededToComplete', { count: myProgress.days_required })}
                 </ThemedText>
               </View>
             </View>
@@ -504,27 +547,23 @@ export default function ChallengeDetailScreen() {
             </View>
             <View style={styles.goalText}>
               <ThemedText style={styles.sectionTitle}>{t('challenges.challengeGoalLabel')}</ThemedText>
-              <ThemedText style={styles.goalDescription}>{challenge.goal}</ThemedText>
+              <ThemedText style={styles.goalDescription}>{`${goalLabel} · ${schedule}`}</ThemedText>
             </View>
           </View>
 
-          {howItWorks && howItWorks.length > 0 && (
-            <View style={styles.howItWorks}>
-              <Pressable hitSlop={8}>
-                <ThemedText style={styles.howItWorksLink}>{t('challengeDetail.howItWorksLink')}</ThemedText>
-              </Pressable>
-              {howItWorks.map((item) => (
-                <View key={item} style={styles.checkItem}>
-                  <Ionicons name="checkmark" size={14} color={Palette.primaryShade3} />
-                  <ThemedText style={styles.checkItemText}>{item}</ThemedText>
-                </View>
-              ))}
-            </View>
-          )}
+          <View style={styles.howItWorks}>
+            <ThemedText style={styles.howItWorksLink}>{t('challengeDetail.howItWorksLink')}</ThemedText>
+            {howItWorks.map((item) => (
+              <View key={item} style={styles.checkItem}>
+                <Ionicons name="checkmark" size={14} color={Palette.primaryShade3} />
+                <ThemedText style={styles.checkItemText}>{item}</ThemedText>
+              </View>
+            ))}
+          </View>
         </View>
 
         {/* ── Private creator info box ── */}
-        {isPrivate && createdByMe && (
+        {isPrivate && isCreator && (
           <>
             <Divider />
             <View style={styles.creatorPrivateBox}>
@@ -539,8 +578,44 @@ export default function ChallengeDetailScreen() {
           </>
         )}
 
+        {/* ── Join requests (creator of a private challenge) ── */}
+        {isCreator && isPrivate && (requests.data?.length ?? 0) > 0 && (
+          <>
+            <Divider />
+            <ThemedText style={styles.sectionTitle}>
+              {t('challengeDetail.joinRequestsHeader', { count: requests.data!.length })}
+            </ThemedText>
+            {requests.data!.map((person) => (
+              <View key={person.user_id} style={styles.requestRow}>
+                <View style={styles.requestAvatar}>
+                  {person.avatar ? (
+                    <Image source={{ uri: person.avatar }} style={styles.avatarImage} />
+                  ) : (
+                    <Ionicons name="person-outline" size={18} color={Palette.base400} />
+                  )}
+                </View>
+                <ThemedText style={styles.requestName} numberOfLines={1}>{personName(person)}</ThemedText>
+                <Pressable
+                  style={styles.requestDecline}
+                  disabled={respond.isPending}
+                  onPress={() => respond.mutate({ challengeId: challenge.id, userId: person.user_id, accept: false })}
+                >
+                  <ThemedText style={styles.requestDeclineText}>{t('challengeDetail.declineBtn')}</ThemedText>
+                </Pressable>
+                <Pressable
+                  style={styles.requestAccept}
+                  disabled={respond.isPending}
+                  onPress={() => respond.mutate({ challengeId: challenge.id, userId: person.user_id, accept: true })}
+                >
+                  <ThemedText style={styles.requestAcceptText}>{t('challengeDetail.acceptBtn')}</ThemedText>
+                </Pressable>
+              </View>
+            ))}
+          </>
+        )}
+
         {/* ── Approval required info box (private, not joined, not pending) ── */}
-        {isPrivate && !isJoined && !isPending && !createdByMe && (
+        {!canJoinDirectly && !isJoined && !isPending && (
           <>
             <Divider />
             <ApprovalInfoBox />
@@ -553,48 +628,40 @@ export default function ChallengeDetailScreen() {
         <View style={styles.creatorSection}>
           <View style={styles.creatorTop}>
             <View style={styles.creatorAvatar}>
-              {creator.avatarUri ? (
-                <Image source={{ uri: creator.avatarUri }} style={styles.avatarImage} />
+              {challenge.created_by.avatar ? (
+                <Image source={{ uri: challenge.created_by.avatar }} style={styles.avatarImage} />
               ) : (
                 <Ionicons name="person-outline" size={20} color={Palette.base400} />
               )}
             </View>
             <View>
               <ThemedText style={styles.createdByLabel}>{t('challenges.createdByLabel')}</ThemedText>
-              <ThemedText style={styles.creatorName}>{creator.name}</ThemedText>
+              <ThemedText style={styles.creatorName}>{personName(challenge.created_by)}</ThemedText>
             </View>
           </View>
           <View style={styles.creatorStats}>
             <View style={styles.creatorStat}>
               <Ionicons name="star" size={12} color={Palette.accent} />
               <ThemedText style={styles.creatorStatText}>
-                {t('challenges.completionRateLabel', { rate: creator.completionRate })}
+                {t('challenges.completionRateLabel', { rate: Math.round((challenge.creatorCompletionRate ?? 0) * 100) })}
               </ThemedText>
             </View>
             <View style={styles.creatorStat}>
               <Ionicons name="trophy" size={12} color={Palette.accent} />
               <ThemedText style={styles.creatorStatText}>
-                {t('challenges.challengesCreatedLabel', { count: creator.challengesCreated })}
+                {t('challenges.challengesCreatedLabel', { count: challenge.creatorChallengesCreated })}
               </ThemedText>
             </View>
-            {creator.membersJoined != null && (
-              <View style={styles.creatorStat}>
-                <Ionicons name="people" size={12} color={Palette.accent} />
-                <ThemedText style={styles.creatorStatText}>
-                  {t('challengeDetail.membersJoined', { count: creator.membersJoined })}
-                </ThemedText>
-              </View>
-            )}
           </View>
         </View>
 
-        {/* ── Participants ── */}
-        {!isPending && topParticipants && topParticipants.length > 0 && (
+        {/* ── Participants (members and the creator only) ── */}
+        {canSeeParticipants && participantCount != null && participantCount > 0 && (
           <>
             <Divider />
             <View style={styles.participantsHeader}>
               <ThemedText style={styles.sectionTitle}>
-                {t('challengeDetail.participantsHeader', { count: challenge.participants })}
+                {t('challenges.participantsCount', { count: participantCount })}
               </ThemedText>
               <Pressable
                 hitSlop={8}
@@ -603,21 +670,21 @@ export default function ChallengeDetailScreen() {
                 <ThemedText style={styles.leaderboardLink}>{t('challengeDetail.viewLeaderboardLink')}</ThemedText>
               </Pressable>
             </View>
-            <View style={styles.participantsList}>
-              {topParticipants.slice(0, 3).map((p, i) => (
-                <View key={p.name} style={styles.participantItem}>
-                  <MedalIcon rank={i} />
-                  <View style={styles.participantInfo}>
-                    <ThemedText style={styles.participantName}>{p.name}</ThemedText>
-                    {p.targets != null && (
+            {topEntries.length > 0 && (
+              <View style={styles.participantsList}>
+                {topEntries.map((entry, i) => (
+                  <View key={entry.id} style={styles.participantItem}>
+                    <MedalIcon rank={entry.rank ?? i + 1} />
+                    <View style={styles.participantInfo}>
+                      <ThemedText style={styles.participantName}>{personName(entry.user)}</ThemedText>
                       <ThemedText style={styles.participantTargets}>
-                        {t('challengeDetail.targetsLabel', { count: p.targets })}
+                        {t('challenges.daysCompletedLabel', { completed: entry.days_hit, total: entry.days_scheduled })}
                       </ThemedText>
-                    )}
+                    </View>
                   </View>
-                </View>
-              ))}
-            </View>
+                ))}
+              </View>
+            )}
           </>
         )}
 
@@ -626,26 +693,34 @@ export default function ChallengeDetailScreen() {
 
       {/* ── Fixed CTA ── */}
       <View style={styles.ctaContainer}>
-        {isJoined && isOngoing && (
-          <ThemedButton label={t('challengeDetail.updateTodayBtn')} onPress={handleCta} />
+        {actionError ? <ThemedText style={styles.errorText}>{t(getApiError(actionError))}</ThemedText> : null}
+        {!isJoined && !isPending && needsGoalSetup && !actionError ? (
+          <ThemedText style={styles.goalHint}>
+            {t(goalConfig ? 'challengeDetail.setupGoalHint' : 'challengeDetail.addGoalHint', { goal: goalLabel })}
+          </ThemedText>
+        ) : null}
+        {isJoined && isOngoing && !hasEnded && (
+          <ThemedButton label={t('challengeDetail.updateTodayBtn')} onPress={handleUpdate} />
         )}
-        {isJoined && !isOngoing && (
+        {isJoined && (!isOngoing || hasEnded) && (
           <ThemedButton label={t('challengeDetail.goToMyChallengesBtn')} onPress={() => router.back()} variant="secondary" />
         )}
         {!isJoined && isPending && (
-          <ThemedButton label={t('challengeDetail.cancelRequestBtn')} onPress={() => {}} variant="secondary" />
+          <ThemedButton label={t('challenges.requestPendingBtn')} onPress={() => {}} variant="secondary" disabled />
         )}
-        {!isJoined && !isPending && isPrivate && (
+        {!isJoined && !isPending && !canJoinDirectly && (
           <ThemedButton
-            label={t('challenges.requestJoinBtn')}
-            onPress={handleCta}
+            label={t(joinLabelKey('request'))}
+            onPress={handleJoin}
+            disabled={joinBusy}
             icon={<Ionicons name="person-add-outline" size={16} color={Palette.white} />}
           />
         )}
-        {!isJoined && !isPending && !isPrivate && (
+        {!isJoined && !isPending && canJoinDirectly && (
           <ThemedButton
-            label={t('challenges.joinBtn')}
-            onPress={handleCta}
+            label={t(joinLabelKey('join'))}
+            onPress={handleJoin}
+            disabled={joinBusy}
             icon={<Ionicons name="person-add-outline" size={16} color={Palette.white} />}
           />
         )}
@@ -659,6 +734,70 @@ export default function ChallengeDetailScreen() {
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
+  centered: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: Spacing.lg,
+  },
+  goalHint: {
+    fontSize: FontSizes.xs,
+    color: Palette.base400,
+    textAlign: 'center',
+    alignSelf: 'stretch',
+  },
+  errorText: {
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.sm,
+    color: Palette.danger,
+    textAlign: 'center',
+  },
+  dangerText: {
+    color: Palette.danger,
+  },
+  requestRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  requestAvatar: {
+    width: 36,
+    height: 36,
+    borderRadius: BorderRadius.full,
+    backgroundColor: Palette.primaryShade1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  requestName: {
+    flex: 1,
+    fontFamily: Fonts.medium,
+    fontSize: FontSizes.sm,
+    color: Palette.white,
+  },
+  requestDecline: {
+    paddingHorizontal: Spacing.sm + 2,
+    paddingVertical: Spacing.xs + 2,
+    borderRadius: BorderRadius.full,
+    borderWidth: 1,
+    borderColor: Palette.base600,
+  },
+  requestDeclineText: {
+    fontFamily: Fonts.medium,
+    fontSize: FontSizes.xs,
+    color: Palette.base300,
+  },
+  requestAccept: {
+    paddingHorizontal: Spacing.sm + 2,
+    paddingVertical: Spacing.xs + 2,
+    borderRadius: BorderRadius.full,
+    backgroundColor: Palette.primaryShade3,
+  },
+  requestAcceptText: {
+    fontFamily: Fonts.semiBold,
+    fontSize: FontSizes.xs,
+    color: Palette.background,
+  },
   scroll: {
     flex: 1,
   },

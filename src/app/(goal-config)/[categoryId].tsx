@@ -36,7 +36,7 @@ function GenericConfigPlaceholder({ categoryKey }: Readonly<{ categoryKey: strin
       <Stack.Screen options={{ title: t(`goals.${categoryKey}`) }} />
       <View style={styles.placeholder}>
         {!!heroImage && <Image source={heroImage} style={styles.heroImage} />}
-        <ThemedText style={styles.placeholderText}>Configuration coming soon</ThemedText>
+        <ThemedText style={styles.placeholderText}>{t('goalConfig.comingSoon')}</ThemedText>
       </View>
     </>
   );

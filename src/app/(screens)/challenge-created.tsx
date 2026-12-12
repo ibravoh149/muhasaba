@@ -3,8 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Image } from 'expo-image';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 
+import { CATEGORY_IMAGES } from '@/components/goal-config/category-images';
 import { ThemedButton } from '@/components/themed-button';
 import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
@@ -32,12 +33,13 @@ const CONFETTI: {
   { top: 30, right: 90, size: 9, color: Palette.primaryShade3, rotate: '70deg' },
 ];
 
-const CHALLENGE_IMAGE = require('@/assets/images/goals/salat.png');
 
 export default function ChallengeCreatedScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { title, categoryKey } = useLocalSearchParams<{ title?: string; categoryKey?: string }>();
+  const image = categoryKey ? CATEGORY_IMAGES[categoryKey] : undefined;
 
   return (
     <>
@@ -80,9 +82,9 @@ export default function ChallengeCreatedScreen() {
 
         {/* Challenge card */}
         <View style={styles.challengeCard}>
-          <Image source={CHALLENGE_IMAGE} style={styles.challengeThumb} contentFit="cover" />
+          {image ? <Image source={image} style={styles.challengeThumb} contentFit="cover" /> : null}
           <ThemedText style={styles.challengeTitle} numberOfLines={2}>
-            30-Days Fajr Consistency
+            {title}
           </ThemedText>
         </View>
       </ScrollView>
