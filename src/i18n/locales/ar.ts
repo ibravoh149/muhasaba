@@ -156,6 +156,9 @@ export default {
     retry: 'حاول مجددًا',
   },
   errors: {
+    challengeEndedCannotDelete: 'لا يمكن حذف تحدٍّ انتهى لأن آخرين شاركوا فيه.',
+    invalidDeedDate: 'هذا التاريخ غير صالح.',
+    deedDateInFuture: 'لا يمكنك تسجيل يوم لم يأتِ بعد.',
     incorrectPassword: 'كلمة المرور غير صحيحة.',
     logNotSavedTitle: 'لم يُحفظ',
     logNotSavedBody: 'لم يُحفظ إدخالك. حاول مرة أخرى.',
@@ -644,6 +647,7 @@ export default {
   challengeProgress: {
     legendDone: 'مُنجز',
     legendPartial: 'جزئي',
+    legendLate: 'سُجّل متأخرًا',
     legendMissed: 'فائت',
     legendUpcoming: 'قادم',
     completed: 'مكتمل',

@@ -156,6 +156,9 @@ export default {
     retry: 'Try again',
   },
   errors: {
+    challengeEndedCannotDelete: "A challenge that has ended can't be deleted, because others took part in it.",
+    invalidDeedDate: "That date isn't valid.",
+    deedDateInFuture: "You can't log a day that hasn't come yet.",
     incorrectPassword: 'That password is not correct.',
     logNotSavedTitle: 'Not saved',
     logNotSavedBody: "Your entry wasn't saved. Please try again.",
@@ -624,6 +627,7 @@ export default {
   challengeProgress: {
     legendDone: 'Done',
     legendPartial: 'Partly',
+    legendLate: 'Logged late',
     legendMissed: 'Missed',
     legendUpcoming: 'Upcoming',
     completed: 'Completed',

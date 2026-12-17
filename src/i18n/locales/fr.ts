@@ -156,6 +156,9 @@ export default {
     retry: 'Réessayer',
   },
   errors: {
+    challengeEndedCannotDelete: 'Un défi terminé ne peut pas être supprimé, car d’autres y ont participé.',
+    invalidDeedDate: 'Cette date n’est pas valide.',
+    deedDateInFuture: 'Tu ne peux pas enregistrer un jour qui n’est pas encore arrivé.',
     incorrectPassword: 'Ce mot de passe n’est pas correct.',
     logNotSavedTitle: 'Non enregistré',
     logNotSavedBody: 'Ton entrée n’a pas été enregistrée. Réessaie.',
@@ -624,6 +627,7 @@ export default {
   challengeProgress: {
     legendDone: 'Fait',
     legendPartial: 'Partiel',
+    legendLate: 'Enregistré trop tard',
     legendMissed: 'Manqué',
     legendUpcoming: 'À venir',
     completed: 'Réussi',

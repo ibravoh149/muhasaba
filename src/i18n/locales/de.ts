@@ -156,6 +156,9 @@ export default {
     retry: 'Erneut versuchen',
   },
   errors: {
+    challengeEndedCannotDelete: 'Eine beendete Herausforderung kann nicht gelöscht werden, weil andere daran teilgenommen haben.',
+    invalidDeedDate: 'Dieses Datum ist ungültig.',
+    deedDateInFuture: 'Du kannst keinen Tag eintragen, der noch nicht gekommen ist.',
     incorrectPassword: 'Dieses Passwort stimmt nicht.',
     logNotSavedTitle: 'Nicht gespeichert',
     logNotSavedBody: 'Dein Eintrag wurde nicht gespeichert. Versuch es bitte nochmal.',
@@ -624,6 +627,7 @@ export default {
   challengeProgress: {
     legendDone: 'Geschafft',
     legendPartial: 'Teilweise',
+    legendLate: 'Zu spät eingetragen',
     legendMissed: 'Verpasst',
     legendUpcoming: 'Anstehend',
     completed: 'Abgeschlossen',
