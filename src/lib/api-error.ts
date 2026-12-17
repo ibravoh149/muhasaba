@@ -27,6 +27,7 @@ const ERROR_MAP: Record<string, string> = {
   'challenge-already-started': 'errors.challengeAlreadyStarted',
   'challenge-start-in-past': 'errors.challengeStartInPast',
   'invalid-id': 'errors.invalidId',
+  'incorrect-password': 'errors.incorrectPassword',
   'contact-update-failed': 'errors.contactUpdateFailed',
   'invalid-resource-id': 'errors.invalidResourceId',
 };

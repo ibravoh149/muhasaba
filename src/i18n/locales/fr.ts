@@ -156,6 +156,7 @@ export default {
     retry: 'Réessayer',
   },
   errors: {
+    incorrectPassword: 'Ce mot de passe n’est pas correct.',
     logNotSavedTitle: 'Non enregistré',
     logNotSavedBody: 'Ton entrée n’a pas été enregistrée. Réessaie.',
     logNotSavedOffline: 'Tu es hors ligne, ton entrée n’a donc pas été enregistrée. Réessaie une fois connecté.',
@@ -339,6 +340,17 @@ export default {
     discoverabilityDesc: 'Laisser d\'autres utilisateurs trouver ton profil lors d\'une recherche pour t\'inviter à un défi',
     signOutConfirmTitle: 'Se déconnecter ?',
     signOutConfirmMessage: 'Tu devras te reconnecter pour accéder à ton compte.',
+  },
+  deleteAccount: {
+    title: 'Supprimer le compte',
+    body: 'Cela supprime ton compte et tout ce qu’il contient : ton profil, tes objectifs, tes actes enregistrés, tes statistiques, tes notes et tes notifications.',
+    challenges: 'Les défis que tu as créés sont supprimés pour tous leurs participants. Tu es retiré des défis que tu as rejoints.',
+    permanent: 'C’est définitif. Nous ne pouvons pas restaurer ton compte.',
+    passwordLabel: 'Saisis ton mot de passe pour confirmer',
+    action: 'Supprimer mon compte',
+    confirmTitle: 'Supprimer ton compte ?',
+    confirmMessage: 'Ton compte et toutes tes données seront supprimés maintenant. Cette action est irréversible.',
+    confirmAction: 'Supprimer',
   },
   goalConfig: {
     comingSoon: 'La configuration de cet objectif arrive bientôt.',

@@ -156,6 +156,7 @@ export default {
     retry: 'Try again',
   },
   errors: {
+    incorrectPassword: 'That password is not correct.',
     logNotSavedTitle: 'Not saved',
     logNotSavedBody: "Your entry wasn't saved. Please try again.",
     logNotSavedOffline: "You're offline, so your entry wasn't saved. Try again when you're connected.",
@@ -339,6 +340,17 @@ export default {
     discoverabilityDesc: 'Let other users find your profile when searching to invite to a challenge',
     signOutConfirmTitle: 'Sign out?',
     signOutConfirmMessage: "You'll need to log in again to access your account.",
+  },
+  deleteAccount: {
+    title: 'Delete account',
+    body: 'This deletes your account and everything in it: your profile, goals, logged deeds, statistics, notes and notifications.',
+    challenges: 'Challenges you created are deleted for everyone in them. You are removed from challenges you joined.',
+    permanent: "This is permanent. We can't bring your account back.",
+    passwordLabel: 'Enter your password to confirm',
+    action: 'Delete my account',
+    confirmTitle: 'Delete your account?',
+    confirmMessage: 'Your account and all your data will be deleted now. This cannot be undone.',
+    confirmAction: 'Delete',
   },
   goalConfig: {
     comingSoon: 'Setup for this goal is coming soon.',

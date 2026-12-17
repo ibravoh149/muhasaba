@@ -156,6 +156,7 @@ export default {
     retry: 'Erneut versuchen',
   },
   errors: {
+    incorrectPassword: 'Dieses Passwort stimmt nicht.',
     logNotSavedTitle: 'Nicht gespeichert',
     logNotSavedBody: 'Dein Eintrag wurde nicht gespeichert. Versuch es bitte nochmal.',
     logNotSavedOffline: 'Du bist offline, darum wurde dein Eintrag nicht gespeichert. Versuch es nochmal, sobald du verbunden bist.',
@@ -339,6 +340,17 @@ export default {
     discoverabilityDesc: 'Erlaube anderen Nutzern, dein Profil bei der Suche nach Einladungen zu einer Herausforderung zu finden',
     signOutConfirmTitle: 'Abmelden?',
     signOutConfirmMessage: 'Du musst dich erneut anmelden, um auf dein Konto zuzugreifen.',
+  },
+  deleteAccount: {
+    title: 'Konto löschen',
+    body: 'Damit löschst du dein Konto und alles darin: dein Profil, deine Ziele, eingetragenen Taten, Statistiken, Notizen und Benachrichtigungen.',
+    challenges: 'Herausforderungen, die du erstellt hast, werden für alle Teilnehmenden gelöscht. Aus Herausforderungen, denen du beigetreten bist, wirst du entfernt.',
+    permanent: 'Das ist endgültig. Wir können dein Konto nicht wiederherstellen.',
+    passwordLabel: 'Gib zur Bestätigung dein Passwort ein',
+    action: 'Mein Konto löschen',
+    confirmTitle: 'Dein Konto löschen?',
+    confirmMessage: 'Dein Konto und alle deine Daten werden jetzt gelöscht. Das lässt sich nicht rückgängig machen.',
+    confirmAction: 'Löschen',
   },
   goalConfig: {
     comingSoon: 'Die Einrichtung für dieses Ziel kommt bald.',
