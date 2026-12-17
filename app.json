@@ -11,6 +11,7 @@
       "icon": "./assets/expo.icon",
       "bundleIdentifier": "com.muhasaba.ibadah",
       "supportsTablet": false,
+      "usesAppleSignIn": true,
       "appleTeamId": "LK42P468FB"
     },
     "android": {
@@ -66,7 +67,8 @@
         }
       ],
       "expo-status-bar",
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-apple-authentication"
     ],
     "experiments": {
       "typedRoutes": true,

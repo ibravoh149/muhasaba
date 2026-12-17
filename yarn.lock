@@ -3525,6 +3525,11 @@ eventemitter3@^5.0.4:
   resolved "https://registry.npmjs.org/eventemitter3/-/eventemitter3-5.0.4.tgz"
   integrity sha512-mlsTRyGaPBjPedk6Bvw+aqbsXDtoAyAzm5MO7JgU+yVRyMQ5O8bD4Kcci7BS85f93veegeCPkL8R4GLClnjLFw==
 
+expo-apple-authentication@~58.0.3:
+  version "58.0.3"
+  resolved "https://registry.yarnpkg.com/expo-apple-authentication/-/expo-apple-authentication-58.0.3.tgz#78a9cb39e6b25588334fa04839361fe5fa3a021e"
+  integrity sha512-w7WFqHs6A89dAlKzv92dQV7JmoFouVso0NzmqfcKqaTbjJJcf/4+DDEa/oIMbUWxJDdWCz1Kx08/08FyVpr/+A==
+
 expo-application@~58.1.2:
   version "58.1.2"
   resolved "https://registry.yarnpkg.com/expo-application/-/expo-application-58.1.2.tgz#6ce5f512bbaaa912e83d02efa821bf557ba79c92"
@@ -3545,6 +3550,11 @@ expo-constants@~58.0.16:
   dependencies:
     "@expo/env" "~2.6.0"
     "@expo/require-utils" "^58.0.6"
+
+expo-crypto@~58.0.9:
+  version "58.0.9"
+  resolved "https://registry.yarnpkg.com/expo-crypto/-/expo-crypto-58.0.9.tgz#09ed18ddd372c99d58fdf87b2275e247241b6b32"
+  integrity sha512-+3IFQfHZKpGBxdtKQuCGB24HfnL7ZPq1HAVTjlO5LXwu+cqt4dvgRIDrCs07HPMj+a+ZRQnVrKDbXoo1Yq+PxQ==
 
 expo-device@~58.0.5:
   version "58.0.5"
