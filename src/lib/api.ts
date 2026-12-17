@@ -50,28 +50,48 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+// One refresh at a time: the server swaps the refresh token on every use, so parallel
+// refreshes would all but the first be rejected and sign the user out.
+let _refreshing: Promise<string> | null = null;
+
+function refreshAccessToken(): Promise<string> {
+  _refreshing ??= (async () => {
+    const refreshToken = await SecureStore.getItemAsync(REFRESH_TOKEN_KEY);
+    if (!refreshToken) throw new SessionExpiredError();
+    try {
+      const data = await refreshTokens(refreshToken);
+      setAccessToken(data.access_token);
+      await SecureStore.setItemAsync(REFRESH_TOKEN_KEY, data.refresh_token);
+      return data.access_token;
+    } catch (error) {
+      // Only a rejection from the server ends the session; being offline does not.
+      if (axios.isAxiosError(error) && error.response) throw new SessionExpiredError();
+      throw error;
+    }
+  })().finally(() => {
+    _refreshing = null;
+  });
+  return _refreshing;
+}
+
+class SessionExpiredError extends Error {}
+
+// A 401 from these means wrong credentials or a bad token, not an expired session.
+const isAuthRoute = (url?: string) => !!url && url.startsWith("/auth/");
+
 api.interceptors.response.use(
   (res) => res,
   async (error) => {
     const original = error.config;
 
-    if (error.response?.status === 401 && !original._retry) {
+    if (error.response?.status === 401 && original && !original._retry && !isAuthRoute(original.url)) {
       original._retry = true;
       try {
-        const refreshToken = await SecureStore.getItemAsync(REFRESH_TOKEN_KEY);
-        if (!refreshToken) throw new Error("no refresh token");
-
-        // Use a plain axios call (not `api`) to avoid re-triggering this interceptor
-        const { data } = await axios.post(`${BASE_URL}/auth/refresh`, {
-          refresh_token: refreshToken,
-        });
-
-        setAccessToken(data.access_token);
-        await SecureStore.setItemAsync(REFRESH_TOKEN_KEY, data.refresh_token);
-        original.headers.Authorization = `Bearer ${data.access_token}`;
+        const accessToken = await refreshAccessToken();
+        original.headers.Authorization = `Bearer ${accessToken}`;
         return api(original);
-      } catch {
-        _onUnauthorized?.();
+      } catch (refreshError) {
+        if (refreshError instanceof SessionExpiredError) _onUnauthorized?.();
       }
     }
 
