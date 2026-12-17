@@ -25,11 +25,13 @@ import { ThemedButton } from '@/components/themed-button';
 import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
 import { useLanguage } from '@/context/language';
-import { useQuranSession } from '@/context/quran-session-context';
+import { type QuranSession, sessionProgress, useQuranSession } from '@/context/quran-session-context';
 import { useLogActivity } from '@/hooks/use-activity-log';
+import { useDailySummary } from '@/hooks/use-daily-summary';
 import { mushafFontQuery, useMushafFont, useSurahNamesFont } from '@/hooks/use-mushaf-font';
 import { useQuranChapters } from '@/hooks/use-quran-chapters';
 import { useQuranPage } from '@/hooks/use-quran-page';
+import { alertLogNotSaved } from '@/lib/log-error';
 import { surahNameGlyphs } from '@/lib/mushaf-fonts';
 import {
   fetchPageVerses,
@@ -605,17 +607,63 @@ export default function QuranReaderScreen() {
     onPageChange,
     pauseReading,
     resumeReading,
+    setBaseline,
+    markPrompted,
     clearSession,
   } = useQuranSession();
   const { data: chapters } = useQuranChapters();
   const { mutate: logActivity, isPending: isLogging } = useLogActivity();
   const queryClient = useQueryClient();
 
-  const [showPrompt, setShowPrompt] = useState(false);
-  const prevTargetMet = useRef(false);
+  // Asked once per session: answering marks it, so reopening the reader doesn't ask again.
+  const showPrompt = isTargetMet && !!session && !session.prompted;
+
+  // What is already logged for today. The server replaces the day's value on every log,
+  // so each log sends this plus what the session has added.
+  const { data: todaySummary, isFetching: summaryFetching } = useDailySummary(todayKey());
+  const loggedToday = useMemo(() => {
+    if (!session || !todaySummary) return 0;
+    const logged = todaySummary.categories.find((c) => c.category.id === session.categoryId)?.value;
+    const raw = session.mode === 'pages' ? logged?.pages : logged?.duration;
+    return typeof raw === 'number' ? raw : Number.parseInt(String(raw ?? '0'), 10) || 0;
+  }, [session, todaySummary]);
+  const loggedTodayRef = useRef(0);
+  useEffect(() => {
+    loggedTodayRef.current = loggedToday;
+    if (session && session.baseline === undefined && todaySummary && !summaryFetching) setBaseline(loggedToday);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session, todaySummary, summaryFetching, loggedToday]);
+
+  const lastLoggedRef = useRef<number | null>(null);
+  const submittedRef = useRef(false);
+
+  function logSession(s: QuranSession, callbacks?: { onSuccess?: () => void; onError?: (e: unknown) => void }) {
+    // Never lower the day's log, e.g. when more was entered by hand while a session was open.
+    const total = Math.max((s.baseline ?? 0) + sessionProgress(s), loggedTodayRef.current);
+    lastLoggedRef.current = total;
+    logActivity(
+      {
+        category_id: s.categoryId,
+        user_deed_config_id: s.configId,
+        date: todayKey(),
+        value: s.mode === 'pages' ? { pages: total } : { duration: total },
+      },
+      callbacks,
+    );
+  }
+
+  // Leaving the reader saves whatever was read, even below the target.
+  function pauseAndSave() {
+    if (submittedRef.current) return;
+    const s = pauseReading();
+    if (!s?.configId || sessionProgress(s) === 0) return;
+    const total = (s.baseline ?? 0) + sessionProgress(s);
+    if (total <= loggedTodayRef.current || lastLoggedRef.current === total) return;
+    logSession(s);
+  }
   const currentPageRef = useRef(startPageNum);
 
-  const pauseRef = useRef(pauseReading);
+  const pauseRef = useRef(pauseAndSave);
   const resumeRef = useRef(resumeReading);
   const onPageChangeRef = useRef(onPageChange);
   const translationIdRef = useRef(effectiveTranslationId);
@@ -637,7 +685,7 @@ export default function QuranReaderScreen() {
   const prefetchAheadRef = useRef(prefetchAhead);
 
   useLayoutEffect(() => {
-    pauseRef.current = pauseReading;
+    pauseRef.current = pauseAndSave;
     resumeRef.current = resumeReading;
     onPageChangeRef.current = onPageChange;
     translationIdRef.current = effectiveTranslationId;
@@ -672,12 +720,6 @@ export default function QuranReaderScreen() {
     return () => sub.remove();
   }, []);
 
-  useEffect(() => {
-    if (isTargetMet && !prevTargetMet.current) {
-      setShowPrompt(true);
-    }
-    prevTargetMet.current = isTargetMet;
-  }, [isTargetMet]);
 
   const getItemLayout = useCallback(
     (_: unknown, index: number) => ({ length: width, offset: width * index, index }),
@@ -697,40 +739,31 @@ export default function QuranReaderScreen() {
   }, []);
 
   function handleSubmit() {
-    const isPages = params.mode !== 'minutes';
-    const value = isPages
-      ? { pages: pagesRead }
-      : { duration: Math.floor(liveSeconds / 60) };
-    logActivity(
-      {
-        category_id: params.categoryId ?? '',
-        user_deed_config_id: params.configId ?? '',
-        date: todayKey(),
-        value,
+    const s = pauseReading();
+    if (!s) return;
+    logSession(s, {
+      onSuccess: () => {
+        submittedRef.current = true;
+        clearSession()
+          .catch(() => {})
+          .finally(() => router.back());
       },
-      {
-        onSuccess: () => { clearSession().catch(() => {}); router.back(); },
-        onError: () => { clearSession().catch(() => {}); router.back(); },
+      // Keep the session so nothing read is lost; the user can try again.
+      onError: (e) => {
+        resumeReading();
+        alertLogNotSaved(e);
       },
-    );
+    });
   }
 
   function handleKeepReading() {
-    const isPages = params.mode !== 'minutes';
-    const value = isPages
-      ? { pages: pagesRead }
-      : { duration: Math.floor(liveSeconds / 60) };
-    logActivity({
-      category_id: params.categoryId ?? '',
-      user_deed_config_id: params.configId ?? '',
-      date: todayKey(),
-      value,
-    });
-    setShowPrompt(false);
+    const s = pauseReading();
+    if (s) logSession(s, { onError: alertLogNotSaved });
+    resumeReading();
+    markPrompted();
   }
 
   function handleBack() {
-    pauseReading();
     router.back();
   }
 

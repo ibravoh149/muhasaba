@@ -24,7 +24,20 @@ type PersistedSession = {
   pageTimeMs: Record<number, number>;
   countedPages: number[];
   surahsEncountered: number[];
+  /** What was already logged for today when this session began; logs send baseline + session. */
+  baseline?: number;
+  /** The "target reached" prompt has been shown for this session. */
+  prompted?: boolean;
 };
+
+export type QuranSession = PersistedSession;
+
+/** What a session has earned so far, in the unit of its mode. */
+export function sessionProgress(s: PersistedSession): number {
+  return s.mode === 'pages'
+    ? s.countedPages.length
+    : Math.floor(computeTotalMs(s.pageTimeMs) / 60000);
+}
 
 type QuranSessionContextValue = {
   session: PersistedSession | null;
@@ -34,8 +47,11 @@ type QuranSessionContextValue = {
   initSession: (params: QuranSessionParams) => Promise<void>;
   openPage: (page: number) => void;
   onPageChange: (from: number, to: number) => void;
-  pauseReading: () => void;
+  /** Stops the clock and returns the session with the current page's time added. */
+  pauseReading: () => PersistedSession | null;
   resumeReading: () => void;
+  setBaseline: (value: number) => void;
+  markPrompted: () => void;
   addSurahs: (ids: number[]) => void;
   clearSession: () => Promise<void>;
 };
@@ -48,8 +64,10 @@ const QuranSessionContext = createContext<QuranSessionContextValue>({
   initSession: async () => {},
   openPage: () => {},
   onPageChange: () => {},
-  pauseReading: () => {},
+  pauseReading: () => null,
   resumeReading: () => {},
+  setBaseline: () => {},
+  markPrompted: () => {},
   addSurahs: () => {},
   clearSession: async () => {},
 });
@@ -82,6 +100,20 @@ export function QuranSessionProvider({ children }: Readonly<{ children: React.Re
     if (!isReaderOpenRef.current) return;
     const id = setInterval(() => {
       const enteredAt = pageEnteredAtRef.current;
+      const s = sessionRef.current;
+      // Count the page as soon as it has been read long enough, not only on leaving it,
+      // so the target can be reached while still on the last page.
+      if (s && enteredAt && s.mode === 'pages' && !s.countedPages.includes(s.currentPage)) {
+        const total = (s.pageTimeMs[s.currentPage] ?? 0) + (Date.now() - enteredAt);
+        if (total >= PAGE_MIN_MS) {
+          const flushed = flushCurrentPage(s);
+          pageEnteredAtRef.current = Date.now();
+          sessionRef.current = flushed;
+          persist(flushed);
+          setElapsedMs(0);
+          return;
+        }
+      }
       setElapsedMs(enteredAt ? Date.now() - enteredAt : 0);
     }, 1000);
     return () => clearInterval(id);
@@ -162,15 +194,37 @@ export function QuranSessionProvider({ children }: Readonly<{ children: React.Re
     const flushed = flushCurrentPage({ ...s, currentPage: from });
     const updated = { ...flushed, currentPage: to };
     pageEnteredAtRef.current = Date.now();
+    sessionRef.current = updated;
+    // The flushed time is now in the session; leaving it in elapsedMs would count it twice.
+    setElapsedMs(0);
     persist(updated);
   }
 
   function pauseReading() {
     const s = sessionRef.current;
-    if (!s) return;
+    if (!s) return null;
     const flushed = flushCurrentPage(s);
+    sessionRef.current = flushed;
+    setElapsedMs(0);
     persist(flushed);
     isReaderOpenRef.current = false;
+    return flushed;
+  }
+
+  function setBaseline(value: number) {
+    const s = sessionRef.current;
+    if (!s || s.baseline !== undefined) return;
+    const updated = { ...s, baseline: value };
+    sessionRef.current = updated;
+    persist(updated);
+  }
+
+  function markPrompted() {
+    const s = sessionRef.current;
+    if (!s || s.prompted) return;
+    const updated = { ...s, prompted: true };
+    sessionRef.current = updated;
+    persist(updated);
   }
 
   function resumeReading() {
@@ -189,6 +243,8 @@ export function QuranSessionProvider({ children }: Readonly<{ children: React.Re
   async function clearSession() {
     pageEnteredAtRef.current = null;
     isReaderOpenRef.current = false;
+    // Cleared at once so a pause that is already on its way cannot bring the session back.
+    sessionRef.current = null;
     setSession(null);
     await AsyncStorage.removeItem(STORAGE_KEY).catch(() => {});
   }
@@ -206,7 +262,7 @@ export function QuranSessionProvider({ children }: Readonly<{ children: React.Re
   const isTargetMet = session ? modeMetTarget : false;
 
   const value = useMemo(
-    () => ({ session, pagesRead, liveSeconds, isTargetMet, initSession, openPage, onPageChange, pauseReading, resumeReading, addSurahs, clearSession }),
+    () => ({ session, pagesRead, liveSeconds, isTargetMet, initSession, openPage, onPageChange, pauseReading, resumeReading, setBaseline, markPrompted, addSurahs, clearSession }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [session, pagesRead, liveSeconds, isTargetMet],
   );
