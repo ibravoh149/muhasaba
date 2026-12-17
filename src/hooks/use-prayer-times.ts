@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 
 import { Coordinates, Prayer, PrayerTimes } from 'adhan';
 
-import { type CalculationMethodKey,getCalculationParams } from './use-calculation-method';
+import { type CalculationMethodKey, getCalculationParams, useCalculationMethod } from './use-calculation-method';
 import { useProfile } from './use-profile';
 
 export type PrayerKey = 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha';
@@ -43,7 +43,11 @@ function formatTime(date: Date, timezone: string): string {
   }).format(date);
 }
 
-export function usePrayerTimes(methodKey: CalculationMethodKey = 'MuslimWorldLeague'): PrayerTimesResult {
+/** Prayer times for the user's saved location, calculation method and madhab. */
+export function usePrayerTimes(methodOverride?: CalculationMethodKey): PrayerTimesResult {
+  const saved = useCalculationMethod();
+  const methodKey = methodOverride ?? saved.methodKey;
+  const madhab = saved.madhab;
   const { data: profile, isLoading } = useProfile();
 
   const today = new Date().toDateString();
@@ -57,7 +61,7 @@ export function usePrayerTimes(methodKey: CalculationMethodKey = 'MuslimWorldLea
       ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
 
     const coords = new Coordinates(lat, lng);
-    const params = getCalculationParams(methodKey);
+    const params = getCalculationParams(methodKey, madhab);
     const times = new PrayerTimes(coords, new Date(today), params);
 
     const prayers: PrayerEntry[] = [
@@ -78,7 +82,7 @@ export function usePrayerTimes(methodKey: CalculationMethodKey = 'MuslimWorldLea
     };
 
     return { prayers, times, nextFajr };
-  }, [profile, isLoading, today, methodKey]);
+  }, [profile, isLoading, today, methodKey, madhab]);
 
   if (isLoading) {
     return { prayers: [], currentIndex: null, nextIndex: null, next: null, isLoading: true, hasLocation: false };

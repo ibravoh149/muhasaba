@@ -8,6 +8,7 @@ import { Stack, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
 import { BottomSheet } from '@/components/bottom-sheet';
+import { LocationSheet } from '@/components/location-sheet';
 import { ProgressBar } from '@/components/progress-bar';
 import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, LineHeights, Palette, Spacing } from '@/constants/theme';
@@ -15,6 +16,7 @@ import { useAdhanSettings } from '@/hooks/use-adhan-settings';
 import {
   CALCULATION_METHODS,
   type CalculationMethodKey,
+  type MadhabKey,
   useCalculationMethod,
 } from '@/hooks/use-calculation-method';
 import { formatCountdown, type PrayerKey, usePrayerTimes } from '@/hooks/use-prayer-times';
@@ -58,20 +60,45 @@ function MethodPickerSheet({
   visible,
   current,
   onSelect,
+  madhab,
+  onSelectMadhab,
   onClose,
 }: Readonly<{
   visible: boolean;
   current: CalculationMethodKey;
   onSelect: (key: CalculationMethodKey) => void;
+  madhab: MadhabKey;
+  onSelectMadhab: (madhab: MadhabKey) => void;
   onClose: () => void;
 }>) {
   const { t } = useTranslation();
+  const madhabs: [MadhabKey, string][] = [
+    ['standard', t('prayerTimes.asrStandard')],
+    ['hanafi', t('prayerTimes.asrHanafi')],
+  ];
 
   return (
     <BottomSheet visible={visible} onClose={onClose} maxHeight="70%">
       <View style={styles.sheetContent}>
         <ThemedText style={styles.sheetTitle}>{t('prayerTimes.calculationMethod')}</ThemedText>
         <ScrollView showsVerticalScrollIndicator={false}>
+          <ThemedText style={styles.sheetSection}>{t('prayerTimes.asrTime')}</ThemedText>
+          {madhabs.map(([key, name]) => {
+            const isActive = key === madhab;
+            return (
+              <Pressable
+                key={key}
+                style={[styles.sheetRow, isActive && styles.sheetRowActive]}
+                onPress={() => onSelectMadhab(key)}
+              >
+                <ThemedText style={[styles.sheetRowLabel, isActive && styles.sheetRowLabelActive]}>
+                  {name}
+                </ThemedText>
+                {isActive && <Ionicons name="checkmark" size={18} color={Palette.primary} />}
+              </Pressable>
+            );
+          })}
+          <ThemedText style={styles.sheetSection}>{t('prayerTimes.method')}</ThemedText>
           {(Object.entries(CALCULATION_METHODS) as [CalculationMethodKey, string][]).map(([key, name]) => {
             const isActive = key === current;
             return (
@@ -96,11 +123,12 @@ function MethodPickerSheet({
 export default function PrayerTimesScreen() {
   const { t } = useTranslation();
   const router = useRouter();
-  const { methodKey, setMethodKey } = useCalculationMethod();
+  const { methodKey, setMethodKey, madhab, setMadhab } = useCalculationMethod();
   const { prayers, currentIndex, next: nextPrayer, isLoading, hasLocation } = usePrayerTimes(methodKey);
-  const { isEnabled, togglePrayer } = useAdhanSettings();
+  const { isEnabled, togglePrayer, reschedule } = useAdhanSettings();
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [methodPickerVisible, setMethodPickerVisible] = useState(false);
+  const [locationSheetVisible, setLocationSheetVisible] = useState(false);
 
   useEffect(() => {
     const id = setInterval(() => setNowMs(Date.now()), 30_000);
@@ -137,7 +165,10 @@ export default function PrayerTimesScreen() {
     if (!hasLocation) {
       return (
         <View style={styles.centered}>
-          <ThemedText style={styles.noLocationText}>{t('prayerTimes.locationRequired')}</ThemedText>
+          <ThemedText style={styles.noLocationText}>{t('dashboard.setLocationForPrayers')}</ThemedText>
+          <Pressable style={styles.setLocationButton} onPress={() => setLocationSheetVisible(true)}>
+            <ThemedText style={styles.setLocationLabel}>{t('location.setLocation')}</ThemedText>
+          </Pressable>
         </View>
       );
     }
@@ -262,10 +293,13 @@ export default function PrayerTimesScreen() {
       {renderPrayerContent()}
     </ScrollView>
 
-    <MethodPickerSheet
+<LocationSheet visible={locationSheetVisible} onClose={() => setLocationSheetVisible(false)} />
+        <MethodPickerSheet
       visible={methodPickerVisible}
       current={methodKey}
-      onSelect={setMethodKey}
+      onSelect={(key) => { setMethodKey(key).then(() => reschedule()); }}
+      madhab={madhab}
+      onSelectMadhab={(next) => { setMadhab(next).then(() => reschedule()); }}
       onClose={() => setMethodPickerVisible(false)}
     />
     </View>
@@ -457,6 +491,25 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.semiBold,
     fontSize: FontSizes.md,
     color: Palette.white,
+    marginBottom: Spacing.xs,
+  },
+  setLocationButton: {
+    backgroundColor: Palette.primary,
+    borderRadius: BorderRadius.full,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
+    marginTop: Spacing.md,
+  },
+  setLocationLabel: {
+    fontFamily: Fonts.semiBold,
+    fontSize: FontSizes.sm,
+    color: Palette.white,
+  },
+  sheetSection: {
+    fontFamily: Fonts.medium,
+    fontSize: FontSizes.xs,
+    color: Palette.base500,
+    marginTop: Spacing.sm,
     marginBottom: Spacing.xs,
   },
   sheetRow: {

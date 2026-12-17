@@ -4,8 +4,9 @@ import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
 
-import { CalculationMethod, Coordinates, PrayerTimes } from 'adhan';
+import { Coordinates, PrayerTimes } from 'adhan';
 
+import { getCalculationParams, loadPrayerSettings } from '@/hooks/use-calculation-method';
 import type { PrayerKey } from '@/hooks/use-prayer-times';
 import { api } from '@/lib/api';
 
@@ -100,7 +101,8 @@ export async function rescheduleAdhanNotifications(
   const MAX_SLOTS = Platform.OS === 'ios' ? 63 : 49;
   const days = Math.floor(MAX_SLOTS / enabledPrayers.length);
   const adhanCoords = new Coordinates(coords.latitude, coords.longitude);
-  const params = CalculationMethod.MuslimWorldLeague();
+  const { methodKey, madhab } = await loadPrayerSettings();
+  const params = getCalculationParams(methodKey, madhab);
   const now = Date.now();
 
   for (let i = 0; i < days; i++) {
