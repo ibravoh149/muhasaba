@@ -43,6 +43,7 @@ import {
   personName,
   scheduleText,
 } from '@/lib/challenge-display';
+import { toJoinCode } from '@/lib/join-code';
 import type { ChallengeByCode, ChallengeDetail, ChallengeInvitation, CreatedChallenge, DiscoverChallenge, JoinedChallenge } from '@/types/challenge';
 
 type TabKey = 'discover' | 'active' | 'created';
@@ -54,7 +55,6 @@ const TABS: { key: TabKey; labelKey: string }[] = [
 ];
 
 const VIEWABILITY_CONFIG = { viewAreaCoveragePercentThreshold: 50 };
-const JOIN_CODE = /^\d{6}$/;
 
 // ─── API → component mapping ──────────────────────────────────────────────────
 
@@ -258,7 +258,7 @@ function DiscoverPage({ width, bottomInset }: Readonly<{ width: number; bottomIn
   const pull = usePullRefresh(list.refetch);
   const { data: invitations = [] } = useInvitations();
   const trimmed = query.trim();
-  const byCode = useChallengeByCode(JOIN_CODE.test(trimmed) ? trimmed : undefined);
+  const byCode = useChallengeByCode(toJoinCode(trimmed));
   const { toCard } = useChallengeMappers();
   const onScroll = useLoadMore(list);
   const openLog = useOpenChallengeLog();
@@ -294,7 +294,7 @@ function DiscoverPage({ width, bottomInset }: Readonly<{ width: number; bottomIn
   // Nothing public to show, but the search (for a code) and any invites stay usable.
   const nothingToDiscover = all.length === 0 && !trimmed;
 
-  // A 6-digit query is a join code: show that challenge (it may be private, so it
+  // A query that is a join code: show that challenge (it may be private, so it
   // won't necessarily be in the list). Anything else filters the loaded list by title.
   const results = byCode.data
     ? [toCard(byCode.data)]

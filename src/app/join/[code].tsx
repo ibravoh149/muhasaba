@@ -8,8 +8,7 @@ import { ChallengeNotFound } from '@/components/challenge-not-found';
 import { Palette } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
 import { useChallengeByCode } from '@/hooks/use-challenges';
-
-const JOIN_CODE = /^\d{6}$/;
+import { toJoinCode } from '@/lib/join-code';
 
 // Where share links land: muhasaba://join/123456 (or the web link once universal
 // links are set up). Looks the code up and opens the challenge.
@@ -18,8 +17,9 @@ export default function JoinByCodeScreen() {
   const router = useRouter();
   const { code } = useLocalSearchParams<{ code: string }>();
   const { accessToken, isLoading } = useAuth();
-  const valid = JOIN_CODE.test(code ?? '');
-  const lookup = useChallengeByCode(valid && accessToken ? code : undefined);
+  const joinCode = toJoinCode(code);
+  const valid = !!joinCode;
+  const lookup = useChallengeByCode(accessToken ? joinCode : undefined);
   const challengeId = lookup.data?.id;
 
   useEffect(() => {
