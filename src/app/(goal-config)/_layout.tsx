@@ -10,6 +10,7 @@ export default function GoalConfigLayout() {
         headerStyle: { backgroundColor: Palette.background },
         headerTintColor: Palette.white,
         headerShadowVisible: false,
+        headerTitleAlign: 'center',
         headerTitleStyle: { fontFamily: Fonts.semiBold, fontSize: FontSizes.md },
         contentStyle: { backgroundColor: Palette.background },
         headerLeft: BackButton,
