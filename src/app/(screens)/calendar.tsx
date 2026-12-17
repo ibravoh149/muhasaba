@@ -10,6 +10,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
 import { hijriDaysInMonth, hijriMonthStart, toHijri } from '@/lib/hijri';
+import { flipInRtl } from '@/lib/rtl';
 
 function chunk<T>(arr: T[], size: number): T[][] {
   const out: T[][] = [];
@@ -118,7 +119,7 @@ function MonthPickerModal({
       <View style={[styles.pickerRoot, { paddingTop: insets.top }]}>
         <View style={styles.pickerHeader}>
           <Pressable onPress={onClose} hitSlop={8}>
-            <Ionicons name="chevron-back" size={24} color={Palette.white} />
+            <Ionicons name="chevron-back" size={24} color={Palette.white} style={flipInRtl} />
           </Pressable>
           <Pressable style={styles.pickerTitleRow} onPress={onClose}>
             <ThemedText style={styles.pickerTitle}>{yearLabel}</ThemedText>

@@ -16,6 +16,7 @@ import { ThemedText } from "@/components/themed-text";
 import { FontSizes, LineHeights, Palette, Spacing } from "@/constants/theme";
 import { api } from "@/lib/api";
 import { getApiError } from "@/lib/api-error";
+import { flipInRtl } from "@/lib/rtl";
 
 const schema = z
   .object({
@@ -72,7 +73,7 @@ export default function ResetPasswordScreen() {
           style={styles.back}
           hitSlop={8}
         >
-          <Ionicons name="chevron-back" size={24} color={Palette.white} />
+          <Ionicons name="chevron-back" size={24} color={Palette.white} style={flipInRtl} />
         </Pressable>
 
         <View style={styles.content}>

@@ -13,6 +13,7 @@ import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
 import { useRangeActivity } from '@/hooks/use-activity';
 import { useUserDeedConfigs } from '@/hooks/use-deed-configs';
+import { flipInRtl } from '@/lib/rtl';
 
 function scoreColor(score: number | undefined): string {
   if (score === undefined) return Palette.primaryShade1;
@@ -200,7 +201,7 @@ export default function StatsScreen() {
 
       <View style={styles.yearSelector}>
         <Pressable style={styles.chevronBtn} onPress={() => setYear((y) => y - 1)} hitSlop={8}>
-          <Ionicons name="chevron-back" size={20} color={Palette.white} />
+          <Ionicons name="chevron-back" size={20} color={Palette.white} style={flipInRtl} />
         </Pressable>
         <ThemedText style={styles.yearText}>{year}</ThemedText>
         <Pressable

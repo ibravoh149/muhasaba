@@ -13,6 +13,7 @@ import { TahajjudConfig } from '@/components/goal-config/tahajjud-config';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
 import { useUserDeedConfigs } from '@/hooks/use-deed-configs';
+import { flipInRtl } from '@/lib/rtl';
 
 function ReturnToGoalButton() {
   const router = useRouter();
@@ -23,7 +24,7 @@ function ReturnToGoalButton() {
       hitSlop={8}
       style={{ marginRight: Spacing.sm }}
     >
-      <Ionicons name="chevron-back" size={24} color={Palette.white} />
+      <Ionicons name="chevron-back" size={24} color={Palette.white} style={flipInRtl} />
     </Pressable>
   );
 }

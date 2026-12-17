@@ -15,6 +15,7 @@ import {
   Palette,
   Spacing,
 } from "@/constants/theme";
+import { flipInRtl } from "@/lib/rtl";
 
 export default function EmailSentScreen() {
   const router = useRouter();
@@ -30,7 +31,7 @@ export default function EmailSentScreen() {
           style={styles.back}
           hitSlop={8}
         >
-          <Ionicons name="chevron-back" size={24} color={Palette.white} />
+          <Ionicons name="chevron-back" size={24} color={Palette.white} style={flipInRtl} />
         </Pressable>
 
         <View style={styles.content}>
