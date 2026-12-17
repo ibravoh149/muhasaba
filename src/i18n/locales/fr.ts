@@ -156,6 +156,7 @@ export default {
     retry: 'Réessayer',
   },
   errors: {
+    invalidAppleToken: 'La connexion avec Apple n’a pas pu être vérifiée. Réessaie.',
     challengeEndedCannotDelete: 'Un défi terminé ne peut pas être supprimé, car d’autres y ont participé.',
     invalidDeedDate: 'Cette date n’est pas valide.',
     deedDateInFuture: 'Tu ne peux pas enregistrer un jour qui n’est pas encore arrivé.',

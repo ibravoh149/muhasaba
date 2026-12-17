@@ -28,6 +28,7 @@ const ERROR_MAP: Record<string, string> = {
   'challenge-start-in-past': 'errors.challengeStartInPast',
   'invalid-id': 'errors.invalidId',
   'incorrect-password': 'errors.incorrectPassword',
+  'invalid-apple-token': 'errors.invalidAppleToken',
   'challenge-ended-cannot-delete': 'errors.challengeEndedCannotDelete',
   'invalid-deed-date': 'errors.invalidDeedDate',
   'deed-date-in-future': 'errors.deedDateInFuture',

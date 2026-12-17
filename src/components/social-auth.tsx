@@ -1,4 +1,5 @@
-import { Image, Pressable, StyleSheet } from "react-native";
+import { useEffect, useState } from "react";
+import { Image, Platform, Pressable, StyleSheet } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import * as Linking from "expo-linking";
@@ -11,6 +12,8 @@ import {
   Palette,
   Spacing,
 } from "@/constants/theme";
+import { api } from "@/lib/api";
+import { getApiError } from "@/lib/api-error";
 import { API_URL } from "@/lib/api-url";
 
 import { ThemedText } from "./themed-text";
@@ -21,6 +24,39 @@ const SOCIAL_ICONS = {
 };
 
 const AUTH_BASE_URL = API_URL;
+
+type AppleModules = {
+  Apple: typeof import("expo-apple-authentication");
+  Crypto: typeof import("expo-crypto");
+};
+
+// Loaded on demand: a build made before these native modules were added throws on
+// import, and that must hide the button, not break the sign-in screen.
+function loadAppleModules(): AppleModules | null {
+  if (Platform.OS !== "ios") return null;
+  try {
+    /* eslint-disable @typescript-eslint/no-require-imports */
+    return {
+      Apple: require("expo-apple-authentication"),
+      Crypto: require("expo-crypto"),
+    };
+    /* eslint-enable @typescript-eslint/no-require-imports */
+  } catch {
+    return null;
+  }
+}
+
+function useAppleSignIn() {
+  const [modules, setModules] = useState<AppleModules | null>(null);
+  useEffect(() => {
+    const loaded = loadAppleModules();
+    if (!loaded) return;
+    loaded.Apple.isAvailableAsync()
+      .then((available) => setModules(available ? loaded : null))
+      .catch(() => {});
+  }, []);
+  return modules;
+}
 
 type Provider = "google" | "facebook";
 
@@ -63,6 +99,41 @@ function SocialButton({
 
 export function SocialAuth({ onSuccess, onError }: Readonly<SocialAuthProps>) {
   const { t } = useTranslation();
+  const apple = useAppleSignIn();
+
+  async function signInWithApple({ Apple, Crypto }: AppleModules) {
+    try {
+      // Apple gets the hash and the server gets the original, so a token taken from
+      // somewhere else can't be replayed.
+      const nonce = Crypto.randomUUID();
+      const hashedNonce = await Crypto.digestStringAsync(
+        Crypto.CryptoDigestAlgorithm.SHA256,
+        nonce,
+      );
+      const credential = await Apple.signInAsync({
+        requestedScopes: [
+          Apple.AppleAuthenticationScope.FULL_NAME,
+          Apple.AppleAuthenticationScope.EMAIL,
+        ],
+        nonce: hashedNonce,
+      });
+      if (!credential.identityToken) {
+        onError?.("errors.invalidAppleToken");
+        return;
+      }
+      const { data } = await api.post<SocialAuthTokens>("/auth/apple", {
+        identity_token: credential.identityToken,
+        nonce,
+        // Apple only shares the name the first time someone signs in.
+        ...(credential.fullName?.givenName ? { first_name: credential.fullName.givenName } : {}),
+        ...(credential.fullName?.familyName ? { last_name: credential.fullName.familyName } : {}),
+      });
+      onSuccess(data);
+    } catch (error) {
+      if ((error as { code?: string }).code === "ERR_REQUEST_CANCELED") return;
+      onError?.(getApiError(error));
+    }
+  }
 
   async function open(provider: Provider) {
     const { oauthUrl } = await fetch(
@@ -109,6 +180,17 @@ export function SocialAuth({ onSuccess, onError }: Readonly<SocialAuthProps>) {
 
   return (
     <>
+      {apple ? (
+        <apple.Apple.AppleAuthenticationButton
+          buttonType={apple.Apple.AppleAuthenticationButtonType.CONTINUE}
+          buttonStyle={apple.Apple.AppleAuthenticationButtonStyle.WHITE}
+          cornerRadius={BorderRadius.lg}
+          style={styles.appleBtn}
+          onPress={() => {
+            void signInWithApple(apple);
+          }}
+        />
+      ) : null}
       <SocialButton
         icon="google"
         label={t("auth.continueWithGoogle")}
@@ -139,6 +221,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Palette.base700,
     backgroundColor: Palette.secondaryTint,
+    height: 52,
+  },
+  appleBtn: {
     height: 52,
   },
   googleBtn: {

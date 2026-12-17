@@ -156,6 +156,7 @@ export default {
     retry: 'Erneut versuchen',
   },
   errors: {
+    invalidAppleToken: 'Die Anmeldung mit Apple konnte nicht bestätigt werden. Bitte versuch es noch einmal.',
     challengeEndedCannotDelete: 'Eine beendete Herausforderung kann nicht gelöscht werden, weil andere daran teilgenommen haben.',
     invalidDeedDate: 'Dieses Datum ist ungültig.',
     deedDateInFuture: 'Du kannst keinen Tag eintragen, der noch nicht gekommen ist.',

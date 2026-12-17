@@ -156,6 +156,7 @@ export default {
     retry: 'حاول مجددًا',
   },
   errors: {
+    invalidAppleToken: 'تعذّر التحقق من تسجيل الدخول عبر Apple. حاول مرة أخرى.',
     challengeEndedCannotDelete: 'لا يمكن حذف تحدٍّ انتهى لأن آخرين شاركوا فيه.',
     invalidDeedDate: 'هذا التاريخ غير صالح.',
     deedDateInFuture: 'لا يمكنك تسجيل يوم لم يأتِ بعد.',
