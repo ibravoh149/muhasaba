@@ -26,6 +26,7 @@ import { useCalculationMethod } from "@/hooks/use-calculation-method";
 import { useElapsedSeconds } from "@/hooks/use-elapsed-seconds";
 import { useIsPastMs } from "@/hooks/use-is-past-ms";
 import { usePrayerTimes } from "@/hooks/use-prayer-times";
+import { alertLogNotSaved } from "@/lib/log-error";
 import type { UserDeedConfig } from "@/types/deed";
 
 function formatElapsed(seconds: number): string {
@@ -142,10 +143,7 @@ export function TahajjudLiveTimer({
           clearStopped();
           setPhase(durationMinutes >= targetMinutes ? "success" : "reflection");
         },
-        onError: () => {
-          clearStopped();
-          setPhase(durationMinutes >= targetMinutes ? "success" : "reflection");
-        },
+        onError: alertLogNotSaved,
       },
     );
   }

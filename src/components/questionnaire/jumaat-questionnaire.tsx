@@ -14,6 +14,7 @@ import { QuestionnaireShell } from "@/components/questionnaire/questionnaire-she
 import { useAuth } from "@/context/auth";
 import { useLogActivity } from "@/hooks/use-activity-log";
 import { useProfile } from "@/hooks/use-profile";
+import { alertLogNotSaved } from "@/lib/log-error";
 import type { UserDeedConfig } from "@/types/deed";
 
 type Phase = "form" | "exempt" | "success" | "reflection";
@@ -76,7 +77,7 @@ export function JumaatQuestionnaire({
             reloadAuthSession();
             setPhase("exempt");
           },
-          onError: () => setPhase("exempt"),
+          onError: alertLogNotSaved,
         },
       );
       return;
@@ -94,7 +95,7 @@ export function JumaatQuestionnaire({
           setPhase(attended ? "success" : "reflection");
           reloadAuthSession();
         },
-        onError: () => setPhase(attended ? "success" : "reflection"),
+        onError: alertLogNotSaved,
       },
     );
   }

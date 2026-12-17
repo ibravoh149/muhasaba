@@ -17,6 +17,7 @@ import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from "@/constants/th
 import { useAuth } from "@/context/auth";
 import { useQuranSession } from "@/context/quran-session-context";
 import { useLogActivity } from "@/hooks/use-activity-log";
+import { alertLogNotSaved } from "@/lib/log-error";
 import type { UserDeedConfig } from "@/types/deed";
 
 const PAGE_PRESETS = ["0-2", "2-4", "4-6", "6-8"] as const;
@@ -211,7 +212,7 @@ export function QuranQuestionnaire({
           reloadAuthSession();
           setPhase(metTarget() ? "success" : "reflection");
         },
-        onError: () => setPhase(metTarget() ? "success" : "reflection"),
+        onError: alertLogNotSaved,
       },
     );
   }

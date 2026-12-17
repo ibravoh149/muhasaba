@@ -13,6 +13,7 @@ import { QuestionnaireShell } from "@/components/questionnaire/questionnaire-she
 import { useAuth } from "@/context/auth";
 import { useLogActivity } from "@/hooks/use-activity-log";
 import { useProfile } from "@/hooks/use-profile";
+import { alertLogNotSaved } from "@/lib/log-error";
 import type { UserDeedConfig } from "@/types/deed";
 
 type Phase = "form" | "exempt" | "success" | "reflection";
@@ -102,7 +103,7 @@ export function PrayerQuestionnaire({
             reloadAuthSession();
             setPhase("exempt");
           },
-          onError: () => setPhase("exempt"),
+          onError: alertLogNotSaved,
         },
       );
       return;
@@ -122,7 +123,7 @@ export function PrayerQuestionnaire({
           setPhase(allMet ? "success" : "reflection");
           reloadAuthSession();
         },
-        onError: () => setPhase(allMet ? "success" : "reflection"),
+        onError: alertLogNotSaved,
       },
     );
   }

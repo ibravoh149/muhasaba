@@ -17,6 +17,7 @@ import {
 import { useAuth } from "@/context/auth";
 import { useLogActivity } from "@/hooks/use-activity-log";
 import { useProfile } from "@/hooks/use-profile";
+import { alertLogNotSaved } from "@/lib/log-error";
 import type { UserDeedConfig } from "@/types/deed";
 
 type TrackingMode = "log_duration" | "live_timer";
@@ -73,7 +74,7 @@ export function TahajjudQuestionnaire({
             reloadAuthSession();
             setPhase("exempt");
           },
-          onError: () => setPhase("exempt"),
+          onError: alertLogNotSaved,
         },
       );
       return;

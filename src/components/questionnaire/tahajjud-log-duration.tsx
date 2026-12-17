@@ -27,6 +27,7 @@ import { useLogActivity } from "@/hooks/use-activity-log";
 import { useCalculationMethod } from "@/hooks/use-calculation-method";
 import { usePrayerTimes } from "@/hooks/use-prayer-times";
 import { formatMinutes } from "@/lib/format-duration";
+import { alertLogNotSaved } from "@/lib/log-error";
 import type { UserDeedConfig } from "@/types/deed";
 
 function formatTime(date: Date): string {
@@ -126,7 +127,7 @@ export function TahajjudLogDuration({
           reloadAuthSession();
           setPhase(durationMinutes >= targetMinutes ? "success" : "reflection");
         },
-        onError: () => setPhase(durationMinutes >= targetMinutes ? "success" : "reflection"),
+        onError: alertLogNotSaved,
       },
     );
   }
