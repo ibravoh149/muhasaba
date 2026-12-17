@@ -10,6 +10,7 @@ import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 
 import { BottomSheet } from "@/components/bottom-sheet";
+import { DeleteAccountSheet } from "@/components/delete-account-sheet";
 import { LocationSheet } from "@/components/location-sheet";
 import { ThemedText } from "@/components/themed-text";
 import {
@@ -165,6 +166,7 @@ export default function SettingsScreen() {
   const router = useRouter();
   const [showLangSheet, setShowLangSheet] = useState(false);
   const [showLocationSheet, setShowLocationSheet] = useState(false);
+  const [showDeleteSheet, setShowDeleteSheet] = useState(false);
 
   const { data: profile } = useProfile();
   const { mutate: updateProfile } = useUpdateProfile();
@@ -265,12 +267,19 @@ export default function SettingsScreen() {
                 destructive
                 onPress={handleSignOut}
               />
+              <SettingsRow
+                icon="trash-outline"
+                label={t("deleteAccount.title")}
+                destructive
+                onPress={() => setShowDeleteSheet(true)}
+              />
             </View>
           </View>
         </View>
       </ScrollView>
 
       <LocationSheet visible={showLocationSheet} onClose={() => setShowLocationSheet(false)} />
+      <DeleteAccountSheet visible={showDeleteSheet} onClose={() => setShowDeleteSheet(false)} />
       <BottomSheet
         visible={showLangSheet}
         onClose={() => setShowLangSheet(false)}
