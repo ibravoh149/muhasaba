@@ -1,3 +1,5 @@
+import { readSavedChapters, readSavedPage, saveChapters, savePage, trimVerse, WORD_PARAMS } from './quran-offline';
+
 const BASE = 'https://api.quran.com/api/v4';
 
 export const TOTAL_QURAN_PAGES = 604;
@@ -18,6 +20,13 @@ export type QuranChapter = {
   revelation_place: 'makkah' | 'madinah';
 };
 
+/** One mushaf glyph: a word or a verse-end marker, drawn with that page's own font. */
+export type QuranWord = {
+  code_v1: string;
+  line_number: number;
+  char_type_name: string;
+};
+
 export type QuranVerse = {
   id: number;
   verse_key: string; // e.g. "2:5"
@@ -25,21 +34,29 @@ export type QuranVerse = {
   page_number: number;
   text_uthmani: string;
   translations?: readonly { resource_id: number; text: string }[];
+  words?: readonly QuranWord[];
 };
 
 export async function fetchChapters(): Promise<QuranChapter[]> {
+  const saved = await readSavedChapters();
+  if (saved) return saved;
   const res = await fetch(`${BASE}/chapters`);
   if (!res.ok) throw new Error('Failed to fetch chapters');
   const json = (await res.json()) as { chapters: QuranChapter[] };
+  await saveChapters(json.chapters);
   return json.chapters;
 }
 
 export async function fetchPageVerses(page: number, translationId?: number): Promise<QuranVerse[]> {
+  const saved = await readSavedPage(page, translationId);
+  if (saved) return saved;
   const translationParam = translationId ? `&translations=${translationId}` : '';
-  const res = await fetch(`${BASE}/verses/by_page/${page}?fields=text_uthmani${translationParam}&per_page=50`);
+  const res = await fetch(`${BASE}/verses/by_page/${page}?fields=text_uthmani${translationParam}${WORD_PARAMS}&per_page=50`);
   if (!res.ok) throw new Error(`Failed to fetch page ${page}`);
   const json = (await res.json()) as { verses: QuranVerse[] };
-  return json.verses;
+  const verses = json.verses.map(trimVerse);
+  await savePage(page, verses, translationId);
+  return verses;
 }
 
 export function toArabicNumerals(n: number): string {

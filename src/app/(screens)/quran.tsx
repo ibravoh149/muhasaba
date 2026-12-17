@@ -7,10 +7,12 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 
 import { Ionicons } from '@expo/vector-icons';
 
+import { QuranDownloadCard } from '@/components/quran-download-card';
 import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
 import { useQuranChapters } from '@/hooks/use-quran-chapters';
 import type { QuranChapter } from '@/lib/quran-api';
+import { flipInRtl } from '@/lib/rtl';
 
 type Params = {
   configId: string;
@@ -94,7 +96,7 @@ export default function QuranSurahScreen() {
 
       <View style={styles.header}>
         <Pressable style={styles.backBtn} onPress={() => router.back()} hitSlop={8}>
-          <Ionicons name="chevron-back" size={22} color={Palette.white} />
+          <Ionicons name="chevron-back" size={22} color={Palette.white} style={flipInRtl} />
         </Pressable>
         <ThemedText style={styles.title}>{t('quranReader.selectSurah')}</ThemedText>
         <View style={styles.backBtn} />
@@ -139,6 +141,7 @@ export default function QuranSurahScreen() {
           renderItem={renderItem}
           keyExtractor={keyExtractor}
           ItemSeparatorComponent={separator}
+          ListHeaderComponent={query.trim() ? undefined : <QuranDownloadCard />}
           contentContainerStyle={styles.list}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
