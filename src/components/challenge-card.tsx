@@ -16,7 +16,7 @@ import {
 } from "@/constants/theme";
 
 export type ChallengePrivacy = "public" | "private";
-export type ChallengePhase = "upcoming" | "ongoing";
+export type ChallengePhase = "upcoming" | "ongoing" | "ended";
 export type JoinStatus = "not_joined" | "pending" | "joined";
 
 export interface ChallengeCreator {
@@ -113,11 +113,13 @@ export function ApprovalBadge() {
 export function StatusPill({ phase }: Readonly<{ phase: ChallengePhase }>) {
   const { t } = useTranslation();
   return (
-    <View style={styles.statusPill}>
-      <ThemedText style={styles.statusPillText}>
+    <View style={[styles.statusPill, phase === "ended" && styles.statusPillEnded]}>
+      <ThemedText style={[styles.statusPillText, phase === "ended" && styles.statusPillTextEnded]}>
         {phase === "upcoming"
           ? t("challenges.upcomingBadge")
-          : t("challenges.ongoingBadge")}
+          : phase === "ended"
+            ? t("challenges.endedBadge")
+            : t("challenges.ongoingBadge")}
       </ThemedText>
     </View>
   );
@@ -564,6 +566,12 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.medium,
     fontSize: FontSizes.xs,
     color: Palette.background,
+  },
+  statusPillEnded: {
+    backgroundColor: Palette.primaryShade1,
+  },
+  statusPillTextEnded: {
+    color: Palette.base300,
   },
   joinedPill: {
     backgroundColor: Palette.primaryShade3,

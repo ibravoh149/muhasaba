@@ -105,10 +105,15 @@ export type ChallengeDetail = ChallengeBase & {
   hasJoinedChallenge: boolean;
   hasPendingRequest: boolean;
   myProgress: MyChallengeProgress | null;
+  // The viewer has an open invite (they can decline it).
+  invited?: boolean;
   // The creator invited the viewer, so they can join a private challenge directly.
   invitedByCreator?: boolean;
   // Only present for the creator.
   request_counts?: number;
+  // In the viewer's timezone. Dates and schedule can only be edited before `started`.
+  started?: boolean;
+  ended?: boolean;
 };
 
 export type CursorPage<T> = {
@@ -210,3 +215,38 @@ export type ChallengeInvitation = ChallengeBase & {
 };
 
 export type InviteResult = { invited: number; skipped: number };
+
+export type UpdateChallengeBody = Partial<
+  Pick<
+    CreateChallengeBody,
+    'title' | 'description' | 'isPrivate' | 'leaderboard_mode' | 'start_date' | 'end_date' | 'schedule'
+  >
+>;
+
+export type InboxType =
+  | 'REQUEST_TO_JOIN_CHALLENGE'
+  | 'ACCEPTED_REQUEST_TO_JOIN_CHALLENGE'
+  | 'DECLINED_REQUEST_TO_JOIN_CHALLENGE'
+  | 'CHALLENGE_INVITE'
+  | 'CHALLENGE_ENDED'
+  | 'CHALLENGE_UPDATED';
+
+export type InboxItem = {
+  id: string;
+  entity_type: InboxType;
+  is_read: boolean;
+  createdAt: string;
+  meta: { state?: 'completed' | 'not_completed' } | null;
+  actor?: {
+    user_id: string;
+    first_name: string | null;
+    last_name: string | null;
+    avatar: string | null;
+  };
+  challenge: {
+    id: string;
+    title: string;
+    code: string;
+    deed_category_key?: string;
+  };
+};

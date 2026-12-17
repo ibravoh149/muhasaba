@@ -10,6 +10,7 @@ import { ChallengeMiniHeader } from '@/components/challenge-mini-header';
 import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
 import { useChallenge } from '@/hooks/use-challenges';
+import { challengeShareUrl } from '@/lib/share-link';
 
 
 
@@ -24,7 +25,11 @@ export default function ChallengeInviteScreen() {
   async function handleShareLink() {
     if (!challenge) return;
     await Share.share({
-      message: t('challengeInvite.shareMessage', { title: challenge.title, code: challenge.code }),
+      message: t('challengeInvite.shareMessage', {
+        title: challenge.title,
+        code: challenge.code,
+        link: challengeShareUrl(challenge.code) ?? '',
+      }),
     });
   }
 

@@ -21,6 +21,7 @@ import type {
   Leaderboard,
   PersonProfile,
   ProgressCalendar,
+  UpdateChallengeBody,
 } from '@/types/challenge';
 
 const PAGE_SIZE = 10;
@@ -32,6 +33,7 @@ const SOCIAL_STALE_TIME = 5_000;
 // log, which changes progress) can refresh it all with one invalidation.
 export const CHALLENGE_LISTS_KEY = ['challenges'] as const;
 export const CHALLENGE_KEY = ['challenge'] as const;
+export const INBOX_KEY = ['inbox'] as const;
 
 function useCursorList<T>(key: readonly unknown[], path: string, params?: object) {
   return useInfiniteQuery({
@@ -229,5 +231,32 @@ export function useInviteToChallenge() {
           ...(message?.trim() && { message: message.trim() }),
         })
         .then((r) => r.data),
+  });
+}
+
+export function useUpdateChallenge() {
+  const invalidate = useInvalidateChallenges();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: UpdateChallengeBody }) =>
+      api.patch<ChallengeDetail>(`/challenges/${id}`, body).then((r) => r.data),
+    onSuccess: invalidate,
+  });
+}
+
+export function useCancelJoinRequest() {
+  const invalidate = useInvalidateChallenges();
+  return useMutation({
+    mutationFn: (id: string) => api.delete(`/challenges/${id}/join-request`),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeclineInvite() {
+  const queryClient = useQueryClient();
+  const invalidate = useInvalidateChallenges();
+  return useMutation({
+    mutationFn: (id: string) => api.delete(`/challenges/${id}/invite`),
+    onSuccess: () =>
+      Promise.all([invalidate(), queryClient.invalidateQueries({ queryKey: INBOX_KEY })]),
   });
 }

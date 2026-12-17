@@ -18,6 +18,7 @@ import {
 } from '@/constants/theme';
 import { useChallenge } from '@/hooks/use-challenges';
 import { challengeImage, formatShortDate, hasStarted, personName } from '@/lib/challenge-display';
+import { challengeShareUrl } from '@/lib/share-link';
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
@@ -37,7 +38,11 @@ export default function ChallengeJoinedScreen() {
   async function handleShare() {
     if (!challenge) return;
     await Share.share({
-      message: t('challengeJoined.shareMessage', { title: challenge.title, code: challenge.code }),
+      message: t('challengeJoined.shareMessage', {
+        title: challenge.title,
+        code: challenge.code,
+        link: challengeShareUrl(challenge.code) ?? '',
+      }),
     });
   }
 

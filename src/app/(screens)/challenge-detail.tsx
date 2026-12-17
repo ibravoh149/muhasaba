@@ -17,6 +17,7 @@ import {
   StatDivider,
   StatusPill,
 } from '@/components/challenge-card';
+import { ChallengeNotFound } from '@/components/challenge-not-found';
 import { ProgressBar } from '@/components/progress-bar';
 import { ThemedButton } from '@/components/themed-button';
 import { ThemedText } from '@/components/themed-text';
@@ -29,8 +30,10 @@ import {
 } from '@/constants/theme';
 import { useOpenChallengeLog, useOpenGoalSetup } from '@/hooks/use-challenge-log';
 import {
+  useCancelJoinRequest,
   useChallenge,
   useChallengeLeaderboard,
+  useDeclineInvite,
   useDeleteChallenge,
   useJoinChallenge,
   useJoinRequests,
@@ -38,7 +41,7 @@ import {
   useRespondToJoinRequest,
 } from '@/hooks/use-challenges';
 import { useAddDeedCategories, useUserDeedConfigs } from '@/hooks/use-deed-configs';
-import { getApiError } from '@/lib/api-error';
+import { getApiError, isNotFoundError } from '@/lib/api-error';
 import {
   challengeImage,
   daysLeft,
@@ -49,6 +52,7 @@ import {
   scheduleText,
 } from '@/lib/challenge-display';
 import { hasTarget, isChallengeGoal } from '@/lib/challenge-goals';
+import { challengeShareUrl } from '@/lib/share-link';
 
 // ─── Medal icon ───────────────────────────────────────────────────────────────
 
@@ -172,6 +176,8 @@ export default function ChallengeDetailScreen() {
   const join = useJoinChallenge();
   const leave = useLeaveChallenge();
   const remove = useDeleteChallenge();
+  const cancelRequest = useCancelJoinRequest();
+  const declineInvite = useDeclineInvite();
   const respond = useRespondToJoinRequest();
   const openLog = useOpenChallengeLog();
   const openSetup = useOpenGoalSetup();
@@ -207,6 +213,16 @@ export default function ChallengeDetailScreen() {
     }, [joinAfterSetup, challenge, needsGoalSetup, isCreator, join, router]),
   );
 
+  // Cached data outlives a delete, so a 404 wins over whatever is still cached.
+  if (isNotFoundError(loadError)) {
+    return (
+      <>
+        <Stack.Screen options={{ title: '' }} />
+        <ChallengeNotFound title={t('challengeGone.title')} body={t('challengeGone.body')} />
+      </>
+    );
+  }
+
   if (loading || !challenge) {
     return (
       <>
@@ -226,11 +242,16 @@ export default function ChallengeDetailScreen() {
   const category = challenge.deed_category_id;
   const image = challengeImage(category?.key);
   const isOngoing = hasStarted(challenge.start_date);
-  const phase = isOngoing ? 'ongoing' : 'upcoming';
+  const isEnded = !!challenge.ended;
+  const phase = isEnded ? 'ended' : isOngoing ? 'ongoing' : 'upcoming';
   const isPending = !isJoined && challenge.hasPendingRequest;
   // Public, the creator, or invited by the creator: joining needs no approval.
   const canJoinDirectly = !isPrivate || isCreator || !!challenge.invitedByCreator;
-  const hasEnded = myProgress?.state === 'completed' || myProgress?.state === 'not_completed' || daysLeft(challenge.end_date) === 0;
+  const hasEnded =
+    isEnded ||
+    myProgress?.state === 'completed' ||
+    myProgress?.state === 'not_completed' ||
+    daysLeft(challenge.end_date) === 0;
 
   const showApprovalBadge = isPending;
   const showPrivateBadge = !isPending && isPrivate && !isJoined;
@@ -245,9 +266,11 @@ export default function ChallengeDetailScreen() {
     ? t('challengeDetail.requestPendingTitle')
     : `${code} ${t('challengeDetail.challengeSuffix')}`;
 
-  const subLabel = isOngoing
-    ? t('challengeDetail.startedLabel', { label: startsLabel })
-    : t('challengeDetail.startsInLabel', { label: startsLabel });
+  const subLabel = isEnded
+    ? t('challengeDetail.endedLabel', { label: formatShortDate(challenge.end_date, lang) })
+    : isOngoing
+      ? t('challengeDetail.startedLabel', { label: startsLabel })
+      : t('challengeDetail.startsInLabel', { label: startsLabel });
 
   const stats = [
     {
@@ -260,7 +283,7 @@ export default function ChallengeDetailScreen() {
       label: t('challenges.durationStat'),
       value: t('challenges.durationDays', { count: durationDays(challenge.start_date, challenge.end_date) }),
     },
-    ...(isOngoing
+    ...(isOngoing && !isEnded
       ? [{ icon: 'hourglass-outline', label: t('challenges.daysLeftStat'), value: `${daysLeft(challenge.end_date)}` }]
       : []),
   ];
@@ -283,7 +306,8 @@ export default function ChallengeDetailScreen() {
   const participantCount =
     leaderboard.data?.mode === 'group' ? leaderboard.data.summary.participant_count : leaderboard.data?.totalDocs;
 
-  const actionError = join.error ?? addGoal.error ?? leave.error ?? remove.error ?? respond.error;
+  const actionError =
+    join.error ?? addGoal.error ?? leave.error ?? remove.error ?? respond.error ?? cancelRequest.error ?? declineInvite.error;
   const joinBusy = join.isPending || addGoal.isPending;
 
   function joinLabelKey(kind: 'join' | 'request') {
@@ -331,7 +355,9 @@ export default function ChallengeDetailScreen() {
   }
 
   async function handleShare() {
-    await Share.share({ message: t('challengeJoined.shareMessage', { title: challenge!.title, code }) });
+    await Share.share({
+      message: t('challengeJoined.shareMessage', { title: challenge!.title, code, link: challengeShareUrl(code) ?? '' }),
+    });
   }
 
   function handleConfirm() {
@@ -422,6 +448,20 @@ export default function ChallengeDetailScreen() {
                 description={t('challengeDetail.shareChallengeDesc')}
                 onPress={handleShare}
               />
+              {isCreator && !challenge.ended && (
+                <>
+                  <View style={styles.sheetDivider} />
+                  <SheetMenuItem
+                    icon="create-outline"
+                    title={t('challengeDetail.challengeSettings')}
+                    description={t('challengeDetail.challengeSettingsDesc')}
+                    onPress={() => {
+                      setMoreOptionsVisible(false);
+                      router.push({ pathname: '/(screens)/challenge-create', params: { editId: challenge.id } });
+                    }}
+                  />
+                </>
+              )}
               {isCreator && (
                 <>
                   <View style={styles.sheetDivider} />
@@ -555,7 +595,7 @@ export default function ChallengeDetailScreen() {
             <ThemedText style={styles.howItWorksLink}>{t('challengeDetail.howItWorksLink')}</ThemedText>
             {howItWorks.map((item) => (
               <View key={item} style={styles.checkItem}>
-                <Ionicons name="checkmark" size={14} color={Palette.primaryShade3} />
+                <Ionicons name="checkmark" size={14} color={Palette.primaryShade3} style={styles.checkIcon} />
                 <ThemedText style={styles.checkItemText}>{item}</ThemedText>
               </View>
             ))}
@@ -706,7 +746,12 @@ export default function ChallengeDetailScreen() {
           <ThemedButton label={t('challengeDetail.goToMyChallengesBtn')} onPress={() => router.back()} variant="secondary" />
         )}
         {!isJoined && isPending && (
-          <ThemedButton label={t('challenges.requestPendingBtn')} onPress={() => {}} variant="secondary" disabled />
+          <ThemedButton
+            label={t('challengeDetail.cancelRequestBtn')}
+            onPress={() => cancelRequest.mutate(challenge.id)}
+            variant="secondary"
+            disabled={cancelRequest.isPending}
+          />
         )}
         {!isJoined && !isPending && !canJoinDirectly && (
           <ThemedButton
@@ -722,6 +767,14 @@ export default function ChallengeDetailScreen() {
             onPress={handleJoin}
             disabled={joinBusy}
             icon={<Ionicons name="person-add-outline" size={16} color={Palette.white} />}
+          />
+        )}
+        {!isJoined && !isPending && challenge.invited && (
+          <ThemedButton
+            label={t('challengeInvite.declineInvite')}
+            variant="ghost"
+            disabled={declineInvite.isPending}
+            onPress={() => declineInvite.mutate(challenge.id, { onSuccess: () => router.back() })}
           />
         )}
       </View>
@@ -956,10 +1009,14 @@ const styles = StyleSheet.create({
   },
   checkItem: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: Spacing.sm,
   },
+  checkIcon: {
+    marginTop: 3,
+  },
   checkItemText: {
+    flex: 1,
     fontFamily: Fonts.regular,
     fontSize: FontSizes.sm,
     color: Palette.base400,

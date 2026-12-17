@@ -8,6 +8,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { format } from 'date-fns';
 
+import { ChallengeNotFound } from '@/components/challenge-not-found';
 import { ProgressBar } from '@/components/progress-bar';
 import { ThemedButton } from '@/components/themed-button';
 import { ThemedText } from '@/components/themed-text';
@@ -21,6 +22,7 @@ import {
 import { useOpenChallengeLog } from '@/hooks/use-challenge-log';
 import { useChallenge, useProgressCalendar } from '@/hooks/use-challenges';
 import { useUserDeedConfigs } from '@/hooks/use-deed-configs';
+import { isNotFoundError } from '@/lib/api-error';
 import {
   challengeImage,
   dateOnly,
@@ -93,7 +95,7 @@ export default function ChallengeProgressScreen() {
   const lang = i18n.language;
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data: challenge } = useChallenge(id);
+  const { data: challenge, error: challengeError } = useChallenge(id);
   const { data: calendar, isPending } = useProgressCalendar(id);
   const { data: configs = [] } = useUserDeedConfigs();
   const openLog = useOpenChallengeLog();
@@ -106,6 +108,15 @@ export default function ChallengeProgressScreen() {
       ),
     [lang],
   );
+
+  if (isNotFoundError(challengeError)) {
+    return (
+      <>
+        <Stack.Screen options={{ title: '' }} />
+        <ChallengeNotFound title={t('challengeGone.title')} body={t('challengeGone.body')} />
+      </>
+    );
+  }
 
   if (!challenge || isPending || !calendar) {
     return (

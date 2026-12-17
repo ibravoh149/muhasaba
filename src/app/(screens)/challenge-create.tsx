@@ -1,4 +1,4 @@
-import { type ReactNode, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Modal,
   Pressable,
@@ -11,7 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Image } from 'expo-image';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 
 import { Ionicons } from '@expo/vector-icons';
 import { format } from 'date-fns';
@@ -24,9 +24,10 @@ import { ThemedButton } from '@/components/themed-button';
 import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
 import { useCalendarPreference } from '@/hooks/use-calendar-preference';
-import { useCreateChallenge } from '@/hooks/use-challenges';
+import { useChallenge, useCreateChallenge, useUpdateChallenge } from '@/hooks/use-challenges';
 import { useUserDeedConfigs } from '@/hooks/use-deed-configs';
 import { getApiError } from '@/lib/api-error';
+import { dateOnly } from '@/lib/challenge-display';
 import { hasTarget, isChallengeGoal } from '@/lib/challenge-goals';
 import type { ChallengeFrequency, LeaderboardMode } from '@/types/challenge';
 
@@ -158,6 +159,13 @@ export default function ChallengeCreateScreen() {
   const calendarType = useCalendarPreference();
   const { data: configs = [] } = useUserDeedConfigs();
   const createChallenge = useCreateChallenge();
+  const updateChallenge = useUpdateChallenge();
+  // Opened with editId from the challenge's menu: same form, prefilled, saved in one step.
+  const { editId } = useLocalSearchParams<{ editId?: string }>();
+  const isEdit = !!editId;
+  const { data: editing } = useChallenge(editId);
+  // Dates and schedule are fixed once the challenge has started (the server agrees).
+  const datesLocked = isEdit && !!editing?.started;
 
   const [step, setStep] = useState<1 | 2>(1);
   const [name, setName] = useState('');
@@ -175,6 +183,21 @@ export default function ChallengeCreateScreen() {
   const [endPickerVisible, setEndPickerVisible] = useState(false);
   const [endDateReset, setEndDateReset] = useState(false);
 
+  const prefilled = useRef(false);
+  useEffect(() => {
+    if (!editing || prefilled.current) return;
+    prefilled.current = true;
+    setName(editing.title);
+    setDescription(editing.description ?? '');
+    setCategoryId(editing.deed_category_id?.id ?? null);
+    setStartDate(dateOnly(editing.start_date));
+    setEndDate(dateOnly(editing.end_date));
+    setVisibility(editing.isPrivate ? 'private' : 'public');
+    setFrequency(editing.schedule?.frequency ?? 'daily');
+    setDays((editing.schedule?.target_days ?? []) as DayKey[]);
+    setLeaderboardMode(editing.leaderboard_mode ?? 'unranked');
+  }, [editing]);
+
   // You can only challenge others on a goal you track, have a target for, and can log.
   const categories = useMemo(
     () =>
@@ -188,7 +211,17 @@ export default function ChallengeCreateScreen() {
         })),
     [configs, t],
   );
-  const selectedCategory = categories.find((c) => c.id === categoryId) ?? null;
+  // When editing, the goal can't change and may no longer be one you track, so it
+  // comes from the challenge itself.
+  const editingCategory = editing?.deed_category_id
+    ? {
+        id: editing.deed_category_id.id,
+        key: editing.deed_category_id.key,
+        label: t(`goals.${editing.deed_category_id.key}`, { defaultValue: editing.deed_category_id.name }),
+        image: CATEGORY_IMAGES[editing.deed_category_id.key],
+      }
+    : null;
+  const selectedCategory = isEdit ? editingCategory : (categories.find((c) => c.id === categoryId) ?? null);
   const fridayOnly = selectedCategory != null && FRIDAY_ONLY_KEYS.has(selectedCategory.key);
   const scheduleValid = fridayOnly || frequency === 'daily' || days.length > 0;
 
@@ -253,6 +286,27 @@ export default function ChallengeCreateScreen() {
             params: { id: draft.id, title: draft.title, categoryKey: selectedCategory.key },
           }),
       },
+    );
+  }
+
+  function handleSave() {
+    if (!editId || !startDate || !endDate) return;
+    updateChallenge.mutate(
+      {
+        id: editId,
+        body: {
+          title: name.trim(),
+          description: description.trim(),
+          isPrivate: visibility === 'private',
+          leaderboard_mode: leaderboardMode,
+          ...(!datesLocked && {
+            start_date: format(startDate, 'yyyy-MM-dd'),
+            end_date: format(endDate, 'yyyy-MM-dd'),
+            schedule: { frequency, target_days: frequency === 'weekly' ? days : [] },
+          }),
+        },
+      },
+      { onSuccess: () => router.back() },
     );
   }
 
@@ -439,9 +493,10 @@ export default function ChallengeCreateScreen() {
   }
 
   // ── Step 1: Details ────────────────────────────────────────────────────────
+  const lockedHint = datesLocked ? t('challengeEdit.datesLockedHint') : undefined;
   return (
     <>
-      <Stack.Screen options={{ title: t('challengeCreate.title') }} />
+      <Stack.Screen options={{ title: t(isEdit ? 'challengeEdit.title' : 'challengeCreate.title') }} />
       {sheets}
 
       <ScrollView
@@ -450,7 +505,7 @@ export default function ChallengeCreateScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <StepIndicator step={1} />
+        {isEdit ? null : <StepIndicator step={1} />}
 
         <View style={styles.field}>
           <ThemedText style={styles.fieldLabel}>{t('challengeCreate.nameLabel')}</ThemedText>
@@ -480,7 +535,8 @@ export default function ChallengeCreateScreen() {
         <SelectorRow
           label={t('challengeCreate.categoryLabel')}
           placeholder={t('challengeCreate.selectCategory')}
-          onPress={() => setSheet('category')}
+          onPress={isEdit ? undefined : () => setSheet('category')}
+          hint={isEdit ? t('challengeEdit.goalLockedHint') : undefined}
         >
           {selectedCategory ? (
             <>
@@ -495,7 +551,7 @@ export default function ChallengeCreateScreen() {
         <SelectorRow
           label={t('challengeCreate.startDateLabel')}
           placeholder={t('challengeCreate.selectDate')}
-          onPress={() => setStartPickerVisible(true)}
+          onPress={datesLocked ? undefined : () => setStartPickerVisible(true)}
           icon="calendar-outline"
         >
           {startDate ? <ThemedText style={styles.selectorValue}>{formatDate(startDate)}</ThemedText> : null}
@@ -504,10 +560,14 @@ export default function ChallengeCreateScreen() {
         <SelectorRow
           label={t('challengeCreate.endDateLabel')}
           placeholder={t('challengeCreate.selectDate')}
-          onPress={() => {
-            setEndPickerVisible(true);
-            setEndDateReset(false);
-          }}
+          onPress={
+            datesLocked
+              ? undefined
+              : () => {
+                  setEndPickerVisible(true);
+                  setEndDateReset(false);
+                }
+          }
           icon="calendar-outline"
           hint={endDateReset && !endDate ? t('challengeCreate.endDateResetHint') : undefined}
         >
@@ -517,8 +577,8 @@ export default function ChallengeCreateScreen() {
         <SelectorRow
           label={t('challengeCreate.scheduleLabel')}
           placeholder=""
-          onPress={fridayOnly ? undefined : () => setSheet('schedule')}
-          hint={fridayOnly ? t('challengeCreate.scheduleFridaysHint') : undefined}
+          onPress={fridayOnly || datesLocked ? undefined : () => setSheet('schedule')}
+          hint={fridayOnly ? t('challengeCreate.scheduleFridaysHint') : lockedHint}
         >
           <Ionicons name="repeat-outline" size={16} color={Palette.primaryShade3} />
           <ThemedText style={styles.selectorValue}>{scheduleLabel()}</ThemedText>
@@ -542,7 +602,18 @@ export default function ChallengeCreateScreen() {
       </ScrollView>
 
       <View style={[styles.ctaContainer, { paddingBottom: insets.bottom + Spacing.md }]}>
-        <ThemedButton label={t('challengeCreate.continueBtn')} onPress={() => setStep(2)} disabled={!canContinue} />
+        {isEdit && updateChallenge.isError ? (
+          <ThemedText style={styles.errorText}>{t(getApiError(updateChallenge.error))}</ThemedText>
+        ) : null}
+        {isEdit ? (
+          <ThemedButton
+            label={t('challengeEdit.saveBtn')}
+            onPress={handleSave}
+            disabled={!canContinue || !editing || updateChallenge.isPending}
+          />
+        ) : (
+          <ThemedButton label={t('challengeCreate.continueBtn')} onPress={() => setStep(2)} disabled={!canContinue} />
+        )}
       </View>
     </>
   );

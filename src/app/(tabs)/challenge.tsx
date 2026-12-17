@@ -18,7 +18,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { Image } from 'expo-image';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 
 import { Ionicons } from '@expo/vector-icons';
 
@@ -27,9 +27,11 @@ import { type ActiveChallengeItem, ChallengeListItem, type CreatedChallengeItem,
 import { PersonAvatar } from '@/components/person-avatar';
 import { ThemedButton } from '@/components/themed-button';
 import { ThemedText } from '@/components/themed-text';
-import { BorderRadius, BottomTabInset, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
+import { BorderRadius, BottomTabInset, Fonts, FontSizes, LineHeights, Palette, Spacing } from '@/constants/theme';
 import { useOpenChallengeLog } from '@/hooks/use-challenge-log';
-import { useChallengeByCode, useCreatedChallenges, useDiscoverChallenges, useInvitations, useJoinedChallenges } from '@/hooks/use-challenges';
+import { useChallengeByCode, useCreatedChallenges, useDeclineInvite, useDiscoverChallenges, useInvitations, useJoinedChallenges } from '@/hooks/use-challenges';
+import { useUnreadCount } from '@/hooks/use-inbox';
+import { usePullRefresh } from '@/hooks/use-pull-refresh';
 import {
   challengeImage,
   currentDay,
@@ -217,6 +219,7 @@ function TabBar({
 
 function InvitationRow({ invite, onPress }: Readonly<{ invite: ChallengeInvitation; onPress: () => void }>) {
   const { t } = useTranslation();
+  const decline = useDeclineInvite();
   const inviter = personName(invite.invited_by);
   return (
     <Pressable style={styles.inviteRow} onPress={onPress}>
@@ -231,6 +234,15 @@ function InvitationRow({ invite, onPress }: Readonly<{ invite: ChallengeInvitati
         ) : null}
       </View>
       <Image source={challengeImage(invite.deed_category?.key)} style={styles.inviteThumb} contentFit="cover" />
+      <Pressable
+        hitSlop={10}
+        disabled={decline.isPending}
+        onPress={() => decline.mutate(invite.id)}
+        accessibilityRole="button"
+        accessibilityLabel={t('challengeInvite.declineInvite')}
+      >
+        <Ionicons name="close" size={18} color={Palette.base400} />
+      </Pressable>
     </Pressable>
   );
 }
@@ -243,6 +255,7 @@ function DiscoverPage({ width, bottomInset }: Readonly<{ width: number; bottomIn
   const [query, setQuery] = useState('');
   const { seen, markSeen } = useDiscoverIntroSeen();
   const list = useDiscoverChallenges();
+  const pull = usePullRefresh(list.refetch);
   const { data: invitations = [] } = useInvitations();
   const trimmed = query.trim();
   const byCode = useChallengeByCode(JOIN_CODE.test(trimmed) ? trimmed : undefined);
@@ -255,8 +268,8 @@ function DiscoverPage({ width, bottomInset }: Readonly<{ width: number; bottomIn
   // Still reading from storage — render blank to avoid flash
   if (seen === null) return <View style={{ width, flex: 1 }} />;
 
-  // First-time intro screen
-  if (!seen) {
+  // First-time intro screen, unless someone's already waiting on an invite
+  if (!seen && invitations.length === 0) {
     return (
       <View style={[{ width }, styles.discoverIntro]}>
         <View style={styles.discoverIntroCenter}>
@@ -278,17 +291,8 @@ function DiscoverPage({ width, bottomInset }: Readonly<{ width: number; bottomIn
   if (list.isPending) return <PageLoading width={width} />;
 
   const all = list.data ?? [];
-
-  // No challenges to discover
-  if (all.length === 0 && !trimmed) {
-    return (
-      <View style={[styles.emptyPage, { width }]}>
-        <Image source={require('@/assets/images/binacular.png')} style={styles.illustrationImage} contentFit="contain" />
-        <ThemedText style={styles.emptyTitle}>{t('challenges.noDiscoverTitle')}</ThemedText>
-        <ThemedText style={styles.emptySubtitle}>{t('challenges.noDiscoverSubtitle')}</ThemedText>
-      </View>
-    );
-  }
+  // Nothing public to show, but the search (for a code) and any invites stay usable.
+  const nothingToDiscover = all.length === 0 && !trimmed;
 
   // A 6-digit query is a join code: show that challenge (it may be private, so it
   // won't necessarily be in the list). Anything else filters the loaded list by title.
@@ -306,7 +310,7 @@ function DiscoverPage({ width, bottomInset }: Readonly<{ width: number; bottomIn
         keyboardShouldPersistTaps="handled"
         onScroll={onScroll}
         scrollEventThrottle={200}
-        refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => void list.refetch()} tintColor={Palette.primary} />}
+        refreshControl={<RefreshControl {...pull} tintColor={Palette.primary} />}
       >
         <View style={styles.searchBar}>
           <Ionicons name="search-outline" size={18} color={Palette.base500} />
@@ -330,9 +334,17 @@ function DiscoverPage({ width, bottomInset }: Readonly<{ width: number; bottomIn
           </View>
         ) : null}
 
-        <ThemedText style={styles.sectionHeader}>{t('challenges.featuredSection')}</ThemedText>
+        {nothingToDiscover ? (
+          <View style={styles.discoverEmpty}>
+            <Image source={require('@/assets/images/binacular.png')} style={styles.illustrationImage} contentFit="contain" />
+            <ThemedText style={styles.emptyTitle}>{t('challenges.noDiscoverTitle')}</ThemedText>
+            <ThemedText style={styles.emptySubtitle}>{t('challenges.noDiscoverSubtitle')}</ThemedText>
+          </View>
+        ) : (
+          <ThemedText style={styles.sectionHeader}>{t('challenges.featuredSection')}</ThemedText>
+        )}
 
-        {results.length === 0 && !byCode.isFetching ? (
+        {results.length === 0 && !nothingToDiscover && !byCode.isFetching ? (
           <ThemedText style={styles.noResults}>{t('challenges.noSearchResults')}</ThemedText>
         ) : null}
 
@@ -364,6 +376,7 @@ function ActivePage({
   const { t } = useTranslation();
   const router = useRouter();
   const list = useJoinedChallenges();
+  const pull = usePullRefresh(list.refetch);
   const { toActive } = useChallengeMappers();
   const onScroll = useLoadMore(list);
 
@@ -398,7 +411,7 @@ function ActivePage({
         showsVerticalScrollIndicator={false}
         onScroll={onScroll}
         scrollEventThrottle={200}
-        refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => void list.refetch()} tintColor={Palette.primary} />}
+        refreshControl={<RefreshControl {...pull} tintColor={Palette.primary} />}
       >
         {sections
           .filter((section) => section.items.length > 0)
@@ -427,6 +440,7 @@ function CreatedPage({ width, bottomInset }: Readonly<{ width: number; bottomIns
   const router = useRouter();
   const [query, setQuery] = useState('');
   const list = useCreatedChallenges();
+  const pull = usePullRefresh(list.refetch);
   const { toCreated } = useChallengeMappers();
   const onScroll = useLoadMore(list);
 
@@ -460,7 +474,7 @@ function CreatedPage({ width, bottomInset }: Readonly<{ width: number; bottomIns
         keyboardShouldPersistTaps="handled"
         onScroll={onScroll}
         scrollEventThrottle={200}
-        refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => void list.refetch()} tintColor={Palette.primary} />}
+        refreshControl={<RefreshControl {...pull} tintColor={Palette.primary} />}
       >
         <View style={styles.searchBar}>
           <Ionicons name="search-outline" size={18} color={Palette.base500} />
@@ -497,6 +511,7 @@ function CreatedPage({ width, bottomInset }: Readonly<{ width: number; bottomIns
 
 export default function ChallengeScreen() {
   const { t } = useTranslation();
+  const router = useRouter();
   const { width } = useWindowDimensions();
   const { bottom: bottomInset } = useSafeAreaInsets();
   const [activeIndex, setActiveIndex] = useState(0);
@@ -523,6 +538,14 @@ export default function ChallengeScreen() {
 
   const joined = useJoinedChallenges();
   const activeCount = (joined.data ?? []).filter((j) => j.state === 'active').length;
+  const unreadQuery = useUnreadCount();
+  const unread = unreadQuery.data ?? 0;
+  const { refetch: refetchUnread } = unreadQuery;
+  useFocusEffect(
+    useCallback(() => {
+      void refetchUnread();
+    }, [refetchUnread]),
+  );
 
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
@@ -530,8 +553,20 @@ export default function ChallengeScreen() {
         <View style={styles.headerSide} />
         <ThemedText style={styles.title}>{t('challenges.pageTitle')}</ThemedText>
         <View style={[styles.headerSide, styles.headerSideRight]}>
-          <Pressable hitSlop={8}>
+          <Pressable
+            hitSlop={8}
+            onPress={() => router.push('/(screens)/inbox')}
+            accessibilityRole="button"
+            accessibilityLabel={
+              unread ? t('inbox.bellLabelUnread', { count: unread }) : t('inbox.bellLabel')
+            }
+          >
             <Ionicons name="notifications-outline" size={22} color={Palette.base400} />
+            {unread > 0 && (
+              <View style={styles.bellBadge}>
+                <ThemedText style={styles.bellBadgeText}>{unread > 9 ? '9+' : unread}</ThemedText>
+              </View>
+            )}
           </Pressable>
         </View>
       </View>
@@ -588,6 +623,27 @@ const styles = StyleSheet.create({
   },
   headerSideRight: {
     alignItems: 'flex-end',
+  },
+  bellBadge: {
+    position: 'absolute',
+    top: -7,
+    right: -9,
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 4,
+    borderRadius: BorderRadius.full,
+    borderWidth: 2,
+    borderColor: Palette.background,
+    backgroundColor: Palette.danger,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bellBadgeText: {
+    fontFamily: Fonts.semiBold,
+    fontSize: 10,
+    lineHeight: 12,
+    color: Palette.white,
+    includeFontPadding: false,
   },
   title: {
     fontFamily: Fonts.semiBold,
@@ -685,7 +741,9 @@ const styles = StyleSheet.create({
   badgeText: {
     fontFamily: Fonts.bold,
     fontSize: FontSizes.xxs,
+    lineHeight: 12,
     color: Palette.black,
+    includeFontPadding: false,
   },
 
   // ── List wrapper ──
@@ -743,9 +801,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.xl,
     gap: Spacing.md,
   },
+  discoverEmpty: {
+    alignItems: 'center',
+    gap: Spacing.md,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.xl,
+  },
   emptyTitle: {
     fontFamily: Fonts.bold,
     fontSize: FontSizes.lg,
+    lineHeight: LineHeights.lg,
     color: Palette.white,
     textAlign: 'center',
   },
@@ -781,6 +846,7 @@ const styles = StyleSheet.create({
   discoverIntroTitle: {
     fontFamily: Fonts.bold,
     fontSize: FontSizes.xl,
+    lineHeight: LineHeights.xl,
     color: Palette.white,
     textAlign: 'center',
   },

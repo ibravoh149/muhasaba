@@ -24,6 +24,9 @@ const ERROR_MAP: Record<string, string> = {
   'challenge-not-joinable': 'errors.challengeNotJoinable',
   'challenge-nothing-left-to-schedule': 'errors.challengeNothingLeftToSchedule',
   'challenge-invalid-dates': 'errors.challengeInvalidDates',
+  'challenge-already-started': 'errors.challengeAlreadyStarted',
+  'challenge-start-in-past': 'errors.challengeStartInPast',
+  'invalid-id': 'errors.invalidId',
   'contact-update-failed': 'errors.contactUpdateFailed',
   'invalid-resource-id': 'errors.invalidResourceId',
 };
@@ -42,4 +45,8 @@ export function getApiError(error: unknown): string {
     if (message.includes('duplicate key') || message.includes('E11000')) return 'auth.emailAlreadyExists';
   }
   return 'common.error';
+}
+
+export function isNotFoundError(error: unknown): boolean {
+  return isAxiosError(error) && error.response?.status === 404;
 }
