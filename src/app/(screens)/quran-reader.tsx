@@ -7,6 +7,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Text,
   useWindowDimensions,
   View,
 } from 'react-native';
@@ -19,14 +20,17 @@ import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { ProgressBar } from '@/components/progress-bar';
+import { SurahFrame } from '@/components/surah-frame';
 import { ThemedButton } from '@/components/themed-button';
 import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
 import { useLanguage } from '@/context/language';
 import { useQuranSession } from '@/context/quran-session-context';
 import { useLogActivity } from '@/hooks/use-activity-log';
+import { mushafFontQuery, useMushafFont, useSurahNamesFont } from '@/hooks/use-mushaf-font';
 import { useQuranChapters } from '@/hooks/use-quran-chapters';
 import { useQuranPage } from '@/hooks/use-quran-page';
+import { surahNameGlyphs } from '@/lib/mushaf-fonts';
 import {
   fetchPageVerses,
   type QuranChapter,
@@ -35,6 +39,7 @@ import {
   TOTAL_QURAN_PAGES,
   TRANSLATION_IDS,
 } from '@/lib/quran-api';
+import { flipInRtl } from '@/lib/rtl';
 
 type Params = {
   configId: string;
@@ -63,10 +68,10 @@ type PaperTheme = {
   verseRefColor: string;
   verseRefBg: string;
   divider: string;
-  surahBorderColor: string;
   bismillahText: string;
-  surahArabicColor: string;
   pageNumColor: string;
+  frameLine: string;
+  framePattern: string;
 };
 
 const LIGHT_THEME: PaperTheme = {
@@ -77,10 +82,10 @@ const LIGHT_THEME: PaperTheme = {
   verseRefColor: '#8B6914',
   verseRefBg: 'rgba(139,105,20,0.14)',
   divider: 'rgba(0,0,0,0.1)',
-  surahBorderColor: '#C9B99A',
   bismillahText: '#1A1008',
-  surahArabicColor: '#3D2008',
   pageNumColor: '#8B6914',
+  frameLine: '#A08A5B',
+  framePattern: '#BCA97E',
 };
 
 const DARK_THEME: PaperTheme = {
@@ -91,10 +96,10 @@ const DARK_THEME: PaperTheme = {
   verseRefColor: Palette.primaryShade4,
   verseRefBg: Palette.secondaryTint,
   divider: Palette.background,
-  surahBorderColor: Palette.primaryShade1,
   bismillahText: Palette.white,
-  surahArabicColor: Palette.primaryShade4,
   pageNumColor: Palette.base500,
+  frameLine: '#6E7B7B',
+  framePattern: '#4A5757',
 };
 
 // Pages ordered right-to-left so page 1 appears on the right and
@@ -158,7 +163,7 @@ function ProgressHeader({
   return (
     <View style={styles.header}>
       <Pressable style={styles.headerBtn} onPress={onBack} hitSlop={8}>
-        <Ionicons name="chevron-back" size={22} color={Palette.white} />
+        <Ionicons name="chevron-back" size={22} color={Palette.white} style={flipInRtl} />
       </Pressable>
       <View style={styles.progressArea}>
         <ThemedText style={styles.progressLabel}>{progressLabel}</ThemedText>
@@ -194,19 +199,22 @@ function SurahBanner({
   theme: PaperTheme;
 }>) {
   const showBismillah = chapter.id !== 1 && chapter.id !== 9;
+  const namesFont = useSurahNamesFont();
   return (
-    <View
-      style={[
-        styles.surahBanner,
-        { borderTopColor: theme.surahBorderColor, borderBottomColor: theme.surahBorderColor },
-      ]}
-    >
-      <ThemedText style={[styles.surahNameArabic, { color: theme.surahArabicColor }]}>
-        {chapter.name_arabic}
-      </ThemedText>
+    <View style={styles.surahBanner}>
+      <SurahFrame
+        title={namesFont ? surahNameGlyphs(chapter.id) : `سورة ${chapter.name_arabic}`}
+        calligraphyFont={namesFont}
+        colors={{
+          line: theme.frameLine,
+          pattern: theme.framePattern,
+          background: theme.pageBg,
+          title: theme.arabicText,
+        }}
+      />
       {showBismillah ? (
         <ThemedText style={[styles.bismillah, { color: theme.bismillahText }]}>
-          {'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ'}
+          {'\uFDFD'}
         </ThemedText>
       ) : null}
     </View>
@@ -218,9 +226,11 @@ function SurahBanner({
 function VerseCard({
   verse,
   theme,
+  family,
 }: Readonly<{
   verse: QuranVerse;
   theme: PaperTheme;
+  family?: string;
 }>) {
   const rawTranslation = verse.translations?.[0]?.text;
   const translation = rawTranslation ? stripHtml(rawTranslation) : undefined;
@@ -232,9 +242,28 @@ function VerseCard({
           {verse.verse_key}
         </ThemedText>
       </View>
-      <ThemedText style={[styles.arabicText, { color: theme.arabicText }]}>
-        {verse.text_uthmani}
-      </ThemedText>
+      {family && verse.words ? (
+        <Text
+          allowFontScaling={false}
+          style={[styles.mushafVerse, { fontFamily: family, color: theme.arabicText }]}
+        >
+          {verse.words.map((word, i) => (
+            <Fragment key={i}>
+              {word.char_type_name === 'end' ? (
+                <Text style={{ color: theme.verseRefColor }}>{word.code_v1}</Text>
+              ) : (
+                word.code_v1
+              )}
+              {/* The glyphs carry their own spacing; this only lets the line wrap between words. */}
+              {'\u200B'}
+            </Fragment>
+          ))}
+        </Text>
+      ) : (
+        <ThemedText style={[styles.arabicText, { color: theme.arabicText }]}>
+          {verse.text_uthmani}
+        </ThemedText>
+      )}
       {translation ? (
         <>
           <View style={[styles.verseDivider, { backgroundColor: theme.divider }]} />
@@ -243,6 +272,59 @@ function VerseCard({
           </ThemedText>
         </>
       ) : null}
+    </View>
+  );
+}
+
+// ─── Mushaf lines (the printed Madinah page, line for line) ──────────────────
+
+// Every full line of a mushaf page font is this many ems wide.
+const MUSHAF_LINE_EMS = 14.6;
+
+function MushafLines({
+  verses,
+  family,
+  width,
+  theme,
+}: Readonly<{ verses: QuranVerse[]; family: string; width: number; theme: PaperTheme }>) {
+  const lines = useMemo(() => {
+    const byLine = new Map<number, { text: string; end: boolean }[]>();
+    for (const verse of verses) {
+      for (const word of verse.words ?? []) {
+        const line = byLine.get(word.line_number) ?? [];
+        line.push({ text: word.code_v1, end: word.char_type_name === 'end' });
+        byLine.set(word.line_number, line);
+      }
+    }
+    return [...byLine.entries()].sort((a, b) => a[0] - b[0]);
+  }, [verses]);
+
+  const fontSize = width / MUSHAF_LINE_EMS;
+
+  return (
+    <View>
+      {lines.map(([lineNumber, words]) => (
+        <Text
+          key={lineNumber}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          allowFontScaling={false}
+          style={[
+            styles.mushafLine,
+            { fontFamily: family, fontSize, lineHeight: fontSize * 1.95, color: theme.arabicText },
+          ]}
+        >
+          {words.map((word, i) =>
+            word.end ? (
+              <Text key={i} style={{ color: theme.verseRefColor }}>
+                {word.text}
+              </Text>
+            ) : (
+              word.text
+            ),
+          )}
+        </Text>
+      ))}
     </View>
   );
 }
@@ -261,6 +343,9 @@ function BlobPageContent({
   theme: PaperTheme;
 }>) {
   const { t } = useTranslation();
+  const { width } = useWindowDimensions();
+  const hasGlyphs = verses.every((v) => v.words && v.words.length > 0);
+  const { family, failed } = useMushafFont(pageNumber, hasGlyphs);
 
   const blobItems = useMemo<BlobItem[]>(() => {
     const result: BlobItem[] = [];
@@ -291,6 +376,15 @@ function BlobPageContent({
     return result;
   }, [verses, chapters]);
 
+  // Wait for the page's mushaf font; if it can't be fetched, fall back to plain text.
+  if (hasGlyphs && !family && !failed) {
+    return (
+      <View style={[styles.pageCenter, { backgroundColor: theme.pageBg }]}>
+        <ActivityIndicator color={Palette.primary} />
+      </View>
+    );
+  }
+
   return (
     <ScrollView
       style={[styles.pageScroll, { backgroundColor: theme.pageBg }]}
@@ -301,16 +395,28 @@ function BlobPageContent({
         if (item.type === 'surah') {
           return <SurahBanner key={`surah-${item.chapter.id}`} chapter={item.chapter} theme={theme} />;
         }
+        if (family) {
+          return (
+            <MushafLines
+              key={item.key}
+              verses={item.verses}
+              family={family}
+              width={width - Spacing.md * 2}
+              theme={theme}
+            />
+          );
+        }
         return (
           <ThemedText key={item.key} style={[styles.verseText, { color: theme.arabicText }]}>
             {item.verses.map((v, i) => (
               <Fragment key={v.verse_key}>
                 {v.text_uthmani}
-                {' '}
-                <ThemedText style={{ color: theme.verseRefColor }}>
-                  {'۝'}{toArabicNumerals(v.verse_number)}
-                </ThemedText>
-                {i < item.verses.length - 1 ? '  ' : ''}
+                {'\u00A0'}
+                {/* Plain Text so the marker keeps AmiriQuran, which draws the number inside U+06DD. */}
+                <Text style={{ color: theme.verseRefColor }}>
+                  {'\u06DD'}{toArabicNumerals(v.verse_number)}
+                </Text>
+                {i < item.verses.length - 1 ? ' ' : ''}
               </Fragment>
             ))}
           </ThemedText>
@@ -337,6 +443,8 @@ function CardPageContent({
   theme: PaperTheme;
 }>) {
   const { t } = useTranslation();
+  const hasGlyphs = verses.every((v) => v.words && v.words.length > 0);
+  const { family } = useMushafFont(pageNumber, hasGlyphs);
 
   const pageItems = useMemo<PageItem[]>(() => {
     if (!chapters) return verses.map((v) => ({ type: 'verse' as const, verse: v }));
@@ -364,7 +472,7 @@ function CardPageContent({
         if (item.type === 'surah') {
           return <SurahBanner key={`surah-${item.chapter.id}`} chapter={item.chapter} theme={theme} />;
         }
-        return <VerseCard key={item.verse.verse_key} verse={item.verse} theme={theme} />;
+        return <VerseCard key={item.verse.verse_key} verse={item.verse} theme={theme} family={family} />;
       })}
       <ThemedText style={[styles.pageNumber, { color: theme.pageNumColor }]}>
         {t('quranReader.pageIndicator', { page: pageNumber })}
@@ -517,6 +625,7 @@ export default function QuranReaderScreen() {
     for (let i = 1; i <= 3; i++) {
       const p = fromPage + i;
       if (p > TOTAL_QURAN_PAGES) break;
+      queryClient.prefetchQuery(mushafFontQuery(p)).catch(() => {});
       queryClient.prefetchQuery({
         queryKey: ['quran-page', p, tid ?? 0],
         queryFn: () => fetchPageVerses(p, tid),
@@ -763,17 +872,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.sm,
     paddingVertical: Spacing.md,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-  },
-  surahNameArabic: {
-    fontFamily: 'AmiriQuran',
-    fontSize: FontSizes.xl,
-    textAlign: 'center',
   },
   bismillah: {
     fontFamily: 'AmiriQuran',
-    fontSize: FontSizes.lg,
+    fontSize: 27,
+    lineHeight: 60,
+    alignSelf: 'stretch',
     textAlign: 'center',
     writingDirection: 'rtl',
   },
@@ -781,9 +885,20 @@ const styles = StyleSheet.create({
   // Blob text (no-translation mode)
   verseText: {
     fontFamily: 'AmiriQuran',
-    fontSize: 22,
-    lineHeight: 62,
+    fontSize: 25,
+    lineHeight: 56,
     textAlign: 'justify',
+    writingDirection: 'rtl',
+  },
+
+  mushafVerse: {
+    fontSize: 25,
+    lineHeight: 50,
+    textAlign: 'right',
+    writingDirection: 'rtl',
+  },
+  mushafLine: {
+    textAlign: 'center',
     writingDirection: 'rtl',
   },
 
