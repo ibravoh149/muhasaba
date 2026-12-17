@@ -9,6 +9,7 @@ import { isAxiosError } from 'axios';
 import { useLanguage } from '@/context/language';
 import { isSupportedLanguage, SupportedLanguage } from '@/i18n';
 import { api, REFRESH_TOKEN_KEY, refreshTokens, setAccessToken, setOnUnauthorized } from '@/lib/api';
+import { unregisterPushToken } from '@/lib/notifications';
 import type { ProfileResponse } from '@/types/user';
 
 export type User = {
@@ -246,6 +247,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
         dispatch({ type: 'SIGN_IN', accessToken, user: user ?? profile?.user, setupCompleted: profile?.setupCompleted ?? false, locationSet: profile?.locationSet ?? false });
       },
       signOut: async () => {
+        await unregisterPushToken().catch(() => {});
         try {
           await api.post('/auth/logout');
         } catch {

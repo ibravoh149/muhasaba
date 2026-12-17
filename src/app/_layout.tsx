@@ -58,9 +58,12 @@ function NotificationDeepLinker() {
       router.push('/(screens)/daily-check');
       return;
     }
-    // Server pushes (challenge invites, "challenge ended") carry the challenge to open.
+    // Challenge pushes carry the challenge to open, except "deleted": it's gone, so
+    // the Challenges tab is the closest thing to show.
     const data = notif.request.content.data as { type?: string; challenge_id?: string } | null;
-    if ((data?.type === 'challenge_invite' || data?.type === 'challenge_ended') && data.challenge_id) {
+    if (data?.type === 'challenge_deleted') {
+      router.push('/(tabs)/challenge');
+    } else if (data?.type?.startsWith('challenge_') && data.challenge_id) {
       router.push({ pathname: '/(screens)/challenge-detail', params: { id: data.challenge_id } });
     }
   }, [response, accessToken, router]);

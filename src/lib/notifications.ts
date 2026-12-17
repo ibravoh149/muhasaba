@@ -140,14 +140,28 @@ export async function topUpAdhanIfNeeded(
   }
 }
 
-export async function registerForPushNotifications(): Promise<void> {
+async function getExpoPushToken(): Promise<string | null> {
   const { status } = await Notifications.getPermissionsAsync();
-  if (status !== 'granted') return;
+  if (status !== 'granted') return null;
 
   const projectId = Constants.expoConfig?.extra?.eas?.projectId as string | undefined;
   const token = await Notifications.getExpoPushTokenAsync({ projectId });
+  return token.data;
+}
+
+export async function registerForPushNotifications(): Promise<void> {
+  const token = await getExpoPushToken();
+  if (!token) return;
 
   await api.patch('/users/update-notification-setting', {
-    push_notification_token: token.data,
+    push_notification_token: token,
   });
+}
+
+// Before logging out, so this device stops getting the account's pushes.
+export async function unregisterPushToken(): Promise<void> {
+  const token = await getExpoPushToken();
+  if (!token) return;
+
+  await api.patch('/users/remove-push-token', { push_notification_token: token });
 }
