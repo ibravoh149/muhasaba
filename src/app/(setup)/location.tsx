@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Alert, Linking, StyleSheet, View } from "react-native";
+import { Alert, Linking, Pressable, StyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import * as Location from "expo-location";
@@ -9,6 +9,7 @@ import { Ionicons } from "@expo/vector-icons";
 
 import { AuthBackground } from "@/components/auth-background";
 import { BrandLogo } from "@/components/brand-logo";
+import { LocationSheet } from "@/components/location-sheet";
 import { SetupProgress } from "@/components/setup-progress";
 import { ThemedButton } from "@/components/themed-button";
 import { ThemedText } from "@/components/themed-text";
@@ -28,6 +29,7 @@ export default function SetupLocationScreen() {
   const router = useRouter();
   const { locationSet, setLocationDone, user } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
+  const [showSearch, setShowSearch] = useState(false);
 
   useEffect(() => {
     if (locationSet) router.replace("/(setup)/goals");
@@ -41,9 +43,9 @@ export default function SetupLocationScreen() {
       if (status !== "granted") {
         Alert.alert(
           t("setup.locationDeniedTitle"),
-          t("setup.locationDeniedMessage"),
+          t("location.deniedUseSearch"),
           [
-            { text: t("common.cancel"), style: "cancel" },
+            { text: t("location.chooseCity"), onPress: () => setShowSearch(true) },
             {
               text: t("setup.openSettings"),
               onPress: () => Linking.openSettings(),
@@ -92,15 +94,21 @@ export default function SetupLocationScreen() {
           </ThemedText>
         </View>
 
-        <ThemedButton
-          label={t("setup.useCurrentLocation")}
-          onPress={handleCurrentLocation}
-          loading={isLoading}
-          icon={
-            <Ionicons name="location-outline" size={18} color={Palette.white} />
-          }
-        />
+        <View>
+          <ThemedButton
+            label={t("setup.useCurrentLocation")}
+            onPress={handleCurrentLocation}
+            loading={isLoading}
+            icon={
+              <Ionicons name="location-outline" size={18} color={Palette.white} />
+            }
+          />
+          <Pressable onPress={() => setShowSearch(true)} hitSlop={8} style={styles.searchLink}>
+            <ThemedText style={styles.searchLinkLabel}>{t("location.chooseCity")}</ThemedText>
+          </Pressable>
+        </View>
       </View>
+      <LocationSheet visible={showSearch} onClose={() => setShowSearch(false)} />
     </AuthBackground>
   );
 }
@@ -115,6 +123,15 @@ const styles = StyleSheet.create({
   },
   body: {
     gap: Spacing.md,
+  },
+  searchLink: {
+    alignSelf: "center",
+    marginTop: Spacing.md,
+  },
+  searchLinkLabel: {
+    fontFamily: Fonts.medium,
+    fontSize: FontSizes.sm,
+    color: Palette.primaryShade4,
   },
   logo: {
     fontFamily: Fonts.display,

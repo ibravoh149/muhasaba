@@ -10,6 +10,7 @@ import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 
 import { BottomSheet } from "@/components/bottom-sheet";
+import { LocationSheet } from "@/components/location-sheet";
 import { ThemedText } from "@/components/themed-text";
 import {
   BorderRadius,
@@ -163,6 +164,7 @@ export default function SettingsScreen() {
   const { language, setLanguage } = useLanguage();
   const router = useRouter();
   const [showLangSheet, setShowLangSheet] = useState(false);
+  const [showLocationSheet, setShowLocationSheet] = useState(false);
 
   const { data: profile } = useProfile();
   const { mutate: updateProfile } = useUpdateProfile();
@@ -232,6 +234,12 @@ export default function SettingsScreen() {
                 label={t("settings.notifications")}
                 onPress={() => router.push("/(screens)/notifications")}
               />
+              <SettingsRow
+                icon="location-outline"
+                label={t("location.title")}
+                value={profile?.location?.city ?? t("location.notSet")}
+                onPress={() => setShowLocationSheet(true)}
+              />
             </View>
           </View>
 
@@ -262,6 +270,7 @@ export default function SettingsScreen() {
         </View>
       </ScrollView>
 
+      <LocationSheet visible={showLocationSheet} onClose={() => setShowLocationSheet(false)} />
       <BottomSheet
         visible={showLangSheet}
         onClose={() => setShowLangSheet(false)}
