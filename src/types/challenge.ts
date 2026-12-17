@@ -168,6 +168,8 @@ export type ProgressCalendarDay = {
   score: number | null;
   status: CalendarDayStatus | null;
   counts: boolean;
+  /** Logged well enough, but more than 2 days after the day, so it doesn't count. */
+  late?: boolean;
 };
 
 export type ProgressCalendar = {

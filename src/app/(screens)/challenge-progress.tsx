@@ -33,13 +33,14 @@ import type { ChallengeSchedule, ProgressCalendarDay } from '@/types/challenge';
 
 // ─── Calendar cells ───────────────────────────────────────────────────────────
 
-type CellKind = 'done' | 'partial' | 'missed' | 'today' | 'upcoming' | 'off';
+type CellKind = 'done' | 'partial' | 'late' | 'missed' | 'today' | 'upcoming' | 'off';
 
 type Cell = { date: Date; kind: CellKind } | null;
 
 const CELL_COLORS: Record<CellKind, string> = {
   done: Palette.primaryShade3,
   partial: 'rgba(46,215,215,0.3)',
+  late: 'rgba(245,158,11,0.4)',
   missed: 'rgba(239,68,68,0.35)',
   today: 'transparent',
   upcoming: Palette.primaryShade1,
@@ -49,6 +50,7 @@ const CELL_COLORS: Record<CellKind, string> = {
 const LEGEND: { kind: CellKind; labelKey: string }[] = [
   { kind: 'done', labelKey: 'challengeProgress.legendDone' },
   { kind: 'partial', labelKey: 'challengeProgress.legendPartial' },
+  { kind: 'late', labelKey: 'challengeProgress.legendLate' },
   { kind: 'missed', labelKey: 'challengeProgress.legendMissed' },
   { kind: 'upcoming', labelKey: 'challengeProgress.legendUpcoming' },
 ];
@@ -65,6 +67,7 @@ function cellKind(day: ProgressCalendarDay | undefined, date: Date, todayKey: st
   if (key > todayKey) return isScheduledDay(date, schedule) ? 'upcoming' : 'off';
   if (!day || !day.scheduled) return 'off';
   if (day.counts) return 'done';
+  if (day.late) return 'late';
   if (day.status === 'pending') return 'today';
   if (day.score != null && day.score > 0) return 'partial';
   return 'missed';

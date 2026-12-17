@@ -376,6 +376,11 @@ export default function ChallengeDetailScreen() {
           setMoreOptionsVisible(false);
           router.replace('/(tabs)/challenge');
         },
+        // Close the sheets so the reason shows on the screen behind them.
+        onError: () => {
+          setConfirm(null);
+          setMoreOptionsVisible(false);
+        },
       });
     }
   }
@@ -462,7 +467,7 @@ export default function ChallengeDetailScreen() {
                   />
                 </>
               )}
-              {isCreator && (
+              {isCreator && !(challenge.ended && (participantCount ?? 0) > 1) && (
                 <>
                   <View style={styles.sheetDivider} />
                   <SheetMenuItem
