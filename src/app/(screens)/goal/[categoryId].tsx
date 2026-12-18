@@ -216,13 +216,6 @@ export default function GoalDetailScreen() {
           <ThemedText style={styles.heatmapMetaText}>
             {t("goalDetail.tapToView")}
           </ThemedText>
-          <Pressable hitSlop={8} style={styles.filterIcon}>
-            <Ionicons
-              name="options-outline"
-              size={18}
-              color={Palette.base400}
-            />
-          </Pressable>
         </View>
 
         <ActivityHeatmap
@@ -347,11 +340,6 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.regular,
     fontSize: FontSizes.sm,
     color: Palette.base400,
-  },
-  filterIcon: {
-    position: "absolute",
-    right: 0,
-    top: 0,
   },
 
   footer: {

@@ -17,6 +17,7 @@ import { GoalCard } from "@/components/goal-card";
 import { AddGoalSheet } from "@/components/goals/add-goal-sheet";
 import { ManageGoalSheet } from "@/components/goals/manage-goal-sheet";
 import { RemoveGoalDialog } from "@/components/goals/remove-goal-dialog";
+import { ThemedButton } from "@/components/themed-button";
 import { ThemedText } from "@/components/themed-text";
 import {
   BottomTabInset,
@@ -40,7 +41,7 @@ const hijri = toHijri(new Date());
 export default function GoalsScreen() {
   const { t } = useTranslation();
   const router = useRouter();
-  const { data: configs = [], isLoading } = useUserDeedConfigs();
+  const { data: configs = [], isLoading, isError, refetch } = useUserDeedConfigs();
   const { data: allCategories = [] } = useDeedCategories();
 
   const removeMutation = useRemoveDeedCategory();
@@ -120,12 +121,11 @@ export default function GoalsScreen() {
         </Pressable>
       </View>
 
-      <Pressable style={styles.dateRow}>
+      <View style={styles.dateRow}>
         <ThemedText style={styles.dateText}>
           {hijri.day}, {hijri.dayName} {hijri.monthName} {hijri.year}
         </ThemedText>
-        <Ionicons name="chevron-down" size={14} color={Palette.base400} />
-      </Pressable>
+      </View>
 
       <View style={styles.sectionHead}>
         <ThemedText style={styles.sectionTitle}>{t("goals.ongoingGoals")}</ThemedText>
@@ -145,6 +145,18 @@ export default function GoalsScreen() {
           ]}
           showsVerticalScrollIndicator={false}
         >
+          {isError && configs.length === 0 ? (
+            <View style={styles.notice}>
+              <ThemedText style={styles.noticeText}>{t("goals.loadError")}</ThemedText>
+              <ThemedButton label={t("common.retry")} variant="secondary" onPress={() => refetch()} />
+            </View>
+          ) : null}
+          {!isError && configs.length === 0 ? (
+            <View style={styles.notice}>
+              <ThemedText style={styles.noticeText}>{t("goals.empty")}</ThemedText>
+              <ThemedButton label={t("goals.addGoal")} onPress={openAddGoal} />
+            </View>
+          ) : null}
           {configs.map((config) => (
             <GoalCard
               key={config.id}
@@ -256,5 +268,16 @@ const styles = StyleSheet.create({
   },
   loader: {
     marginTop: Spacing.xl,
+  },
+  notice: {
+    alignItems: "center",
+    gap: Spacing.md,
+    paddingVertical: Spacing.xl,
+  },
+  noticeText: {
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.sm,
+    color: Palette.base400,
+    textAlign: "center",
   },
 });
