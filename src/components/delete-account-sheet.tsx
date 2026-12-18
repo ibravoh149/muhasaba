@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Keyboard, Platform, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { useQuery } from '@tanstack/react-query';
@@ -10,26 +10,12 @@ import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
+import { useKeyboardInset } from '@/hooks/use-keyboard-inset';
 import { api } from '@/lib/api';
 import { getApiError } from '@/lib/api-error';
 import { queryClient } from '@/lib/query-client';
 
 const DANGER = '#EF4444';
-
-/** The sheet sits at the bottom of the screen, so on iOS the keyboard would cover its buttons. */
-function useKeyboardInset() {
-  const [inset, setInset] = useState(0);
-  useEffect(() => {
-    if (Platform.OS !== 'ios') return;
-    const show = Keyboard.addListener('keyboardWillShow', (e) => setInset(e.endCoordinates.height));
-    const hide = Keyboard.addListener('keyboardWillHide', () => setInset(0));
-    return () => {
-      show.remove();
-      hide.remove();
-    };
-  }, []);
-  return inset;
-}
 
 export function DeleteAccountSheet({ visible, onClose }: Readonly<{ visible: boolean; onClose: () => void }>) {
   const { t } = useTranslation();
