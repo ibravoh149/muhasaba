@@ -9,7 +9,9 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 
 import { Ionicons } from "@expo/vector-icons";
+import { useQuery } from "@tanstack/react-query";
 
+import { ChangePasswordSheet, EditNameSheet, FeedbackSheet } from "@/components/account-sheets";
 import { BottomSheet } from "@/components/bottom-sheet";
 import { DeleteAccountSheet } from "@/components/delete-account-sheet";
 import { LocationSheet } from "@/components/location-sheet";
@@ -168,6 +170,13 @@ export default function SettingsScreen() {
   const [showLangSheet, setShowLangSheet] = useState(false);
   const [showLocationSheet, setShowLocationSheet] = useState(false);
   const [showDeleteSheet, setShowDeleteSheet] = useState(false);
+  const [showNameSheet, setShowNameSheet] = useState(false);
+  const [showPasswordSheet, setShowPasswordSheet] = useState(false);
+  const [showFeedbackSheet, setShowFeedbackSheet] = useState(false);
+  const { data: account } = useQuery({
+    queryKey: ["account"],
+    queryFn: async () => (await api.get<{ has_password: boolean }>("/users/account")).data,
+  });
 
   const { data: profile } = useProfile();
   const { mutate: updateProfile } = useUpdateProfile();
@@ -263,6 +272,23 @@ export default function SettingsScreen() {
             <SectionHeader label={t("settings.account")} />
             <View style={styles.card}>
               <SettingsRow
+                icon="person-outline"
+                label={t("account.editName")}
+                onPress={() => setShowNameSheet(true)}
+              />
+              {account?.has_password ? (
+                <SettingsRow
+                  icon="key-outline"
+                  label={t("account.changePassword")}
+                  onPress={() => setShowPasswordSheet(true)}
+                />
+              ) : null}
+              <SettingsRow
+                icon="chatbubble-ellipses-outline"
+                label={t("account.feedback")}
+                onPress={() => setShowFeedbackSheet(true)}
+              />
+              <SettingsRow
                 icon="log-out-outline"
                 label={t("auth.signOut")}
                 destructive
@@ -285,6 +311,9 @@ export default function SettingsScreen() {
 
       <LocationSheet visible={showLocationSheet} onClose={() => setShowLocationSheet(false)} />
       <DeleteAccountSheet visible={showDeleteSheet} onClose={() => setShowDeleteSheet(false)} />
+      <EditNameSheet visible={showNameSheet} onClose={() => setShowNameSheet(false)} />
+      <ChangePasswordSheet visible={showPasswordSheet} onClose={() => setShowPasswordSheet(false)} />
+      <FeedbackSheet visible={showFeedbackSheet} onClose={() => setShowFeedbackSheet(false)} />
       <BottomSheet
         visible={showLangSheet}
         onClose={() => setShowLangSheet(false)}
