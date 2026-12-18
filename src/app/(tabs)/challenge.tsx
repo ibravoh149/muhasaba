@@ -30,6 +30,7 @@ import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, BottomTabInset, Fonts, FontSizes, LineHeights, Palette, Spacing } from '@/constants/theme';
 import { useOpenChallengeLog } from '@/hooks/use-challenge-log';
 import { useChallengeByCode, useCreatedChallenges, useDeclineInvite, useDiscoverChallenges, useInvitations, useJoinedChallenges } from '@/hooks/use-challenges';
+import { useDeedCategories } from '@/hooks/use-deed-categories';
 import { useUnreadCount } from '@/hooks/use-inbox';
 import { usePullRefresh } from '@/hooks/use-pull-refresh';
 import {
@@ -43,6 +44,7 @@ import {
   personName,
   scheduleText,
 } from '@/lib/challenge-display';
+import { isChallengeGoal } from '@/lib/challenge-goals';
 import { toJoinCode } from '@/lib/join-code';
 import type { ChallengeByCode, ChallengeDetail, ChallengeInvitation, CreatedChallenge, DiscoverChallenge, JoinedChallenge } from '@/types/challenge';
 
@@ -254,10 +256,17 @@ function DiscoverPage({ width, bottomInset }: Readonly<{ width: number; bottomIn
   const router = useRouter();
   const [query, setQuery] = useState('');
   const { seen, markSeen } = useDiscoverIntroSeen();
-  const list = useDiscoverChallenges();
+  const trimmed = query.trim();
+  const [search, setSearch] = useState('');
+  const [goalId, setGoalId] = useState<string | null>(null);
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(trimmed), 350);
+    return () => clearTimeout(timer);
+  }, [trimmed]);
+  const list = useDiscoverChallenges(search, goalId);
+  const goals = (useDeedCategories().data ?? []).filter((c) => isChallengeGoal(c.key));
   const pull = usePullRefresh(list.refetch);
   const { data: invitations = [] } = useInvitations();
-  const trimmed = query.trim();
   const byCode = useChallengeByCode(toJoinCode(trimmed));
   const { toCard } = useChallengeMappers();
   const onScroll = useLoadMore(list);
@@ -292,7 +301,7 @@ function DiscoverPage({ width, bottomInset }: Readonly<{ width: number; bottomIn
 
   const all = list.data ?? [];
   // Nothing public to show, but the search (for a code) and any invites stay usable.
-  const nothingToDiscover = all.length === 0 && !trimmed;
+  const nothingToDiscover = all.length === 0 && !trimmed && !goalId;
 
   // A query that is a join code: show that challenge (it may be private, so it
   // won't necessarily be in the list). Anything else filters the loaded list by title.
@@ -324,6 +333,26 @@ function DiscoverPage({ width, bottomInset }: Readonly<{ width: number; bottomIn
             autoCorrect={false}
           />
         </View>
+
+        {goals.length > 0 ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.goalChips}>
+            {[{ id: null, label: t('challenges.allGoals') }, ...goals.map((g) => ({ id: g.id, label: t(`goals.${g.key}`, { defaultValue: g.name }) }))].map(
+              (chip) => (
+                <Pressable
+                  key={chip.id ?? 'all'}
+                  style={[styles.goalChip, goalId === chip.id && styles.goalChipActive]}
+                  onPress={() => setGoalId(chip.id)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: goalId === chip.id }}
+                >
+                  <ThemedText style={[styles.goalChipText, goalId === chip.id && styles.goalChipTextActive]}>
+                    {chip.label}
+                  </ThemedText>
+                </Pressable>
+              ),
+            )}
+          </ScrollView>
+        ) : null}
 
         {invitations.length > 0 && !trimmed ? (
           <View style={styles.section}>
@@ -780,6 +809,30 @@ const styles = StyleSheet.create({
     fontSize: FontSizes.sm,
     color: Palette.white,
     padding: 0,
+  },
+
+  goalChips: {
+    gap: Spacing.sm,
+  },
+  goalChip: {
+    borderRadius: BorderRadius.full,
+    borderWidth: 1,
+    borderColor: Palette.primaryShade1,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs + 2,
+  },
+  goalChipActive: {
+    backgroundColor: Palette.primaryShade3,
+    borderColor: Palette.primaryShade3,
+  },
+  goalChipText: {
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.xs,
+    color: Palette.base400,
+  },
+  goalChipTextActive: {
+    fontFamily: Fonts.semiBold,
+    color: Palette.background,
   },
 
   // ── Section headers ──
