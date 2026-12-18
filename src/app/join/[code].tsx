@@ -9,6 +9,7 @@ import { Palette } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
 import { useChallengeByCode } from '@/hooks/use-challenges';
 import { toJoinCode } from '@/lib/join-code';
+import { rememberJoinCode } from '@/lib/pending-join';
 
 // Where share links land: muhasaba://join/123456 (or the web link once universal
 // links are set up). Looks the code up and opens the challenge.
@@ -28,7 +29,13 @@ export default function JoinByCodeScreen() {
     }
   }, [challengeId, router]);
 
-  if (!isLoading && !accessToken) return <Redirect href="/" />;
+  // Signed out: keep the code so the challenge opens after they sign in.
+  const signedOut = !isLoading && !accessToken;
+  useEffect(() => {
+    if (signedOut && joinCode) rememberJoinCode(joinCode).catch(() => {});
+  }, [signedOut, joinCode]);
+
+  if (signedOut) return <Redirect href="/" />;
 
   const notFound = !valid || lookup.isError || (lookup.isFetched && !lookup.data);
   if (!notFound) {
