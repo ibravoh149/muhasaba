@@ -715,6 +715,7 @@ export default {
     reviewLeaderboardLabel: 'Leaderboard',
     completionNote: 'To complete the challenge, hit at least 70% of the scheduled days.',
     noTrackedGoals: 'Challenges work with Fard, Nawafil, Jumu\'ah, Tahajjud and Qur\'an goals that have a target. Set one up in Goals first.',
+    goToGoals: 'Go to Goals',
     title: 'Create Challenge',
     step1Label: 'Challenge Details',
     step2Label: 'Review & Publish',
@@ -834,6 +835,7 @@ export default {
     shareMessage: "I just joined the '{{title}}' challenge on Muhasaba! Open {{link}} or use code {{code}} to join me.",
   },
   challengeLeaderboard: {
+    yourPosition: 'Your position',
     title: 'Leaderboard',
     updatesHint: 'Positions update as people log their deeds.',
     meBadge: 'Me',

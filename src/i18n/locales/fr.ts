@@ -715,6 +715,7 @@ export default {
     reviewLeaderboardLabel: 'Classement',
     completionNote: 'Pour réussir le défi, atteins au moins 70 % des jours prévus.',
     noTrackedGoals: 'Les défis fonctionnent avec les objectifs Fard, Nawafil, Jumu\'ah, Tahajjud et Coran qui ont une cible. Configure-en un dans Objectifs d\'abord.',
+    goToGoals: 'Aller aux objectifs',
     title: 'Créer un défi',
     step1Label: 'Détails du défi',
     step2Label: 'Révision et publication',
@@ -834,6 +835,7 @@ export default {
     shareMessage: 'Je viens de rejoindre le défi « {{title}} » sur Muhasaba ! Ouvre {{link}} ou utilise le code {{code}} pour me rejoindre.',
   },
   challengeLeaderboard: {
+    yourPosition: 'Ta position',
     title: 'Classement',
     updatesHint: 'Les positions se mettent à jour quand chacun enregistre ses actions.',
     meBadge: 'Moi',

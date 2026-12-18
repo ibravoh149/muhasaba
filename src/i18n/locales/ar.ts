@@ -739,6 +739,7 @@ export default {
     reviewLeaderboardLabel: 'لوحة المتصدرين',
     completionNote: 'لإتمام التحدي، أنجز 70% على الأقل من الأيام المجدولة.',
     noTrackedGoals: 'التحديات متاحة لأهداف الفرض والنوافل والجمعة والتهجد والقرآن التي حدّدت لها مقدارًا. أعدّ واحدًا من الأهداف أولًا.',
+    goToGoals: 'الذهاب إلى الأهداف',
     title: 'إنشاء تحدٍّ',
     step1Label: 'تفاصيل التحدي',
     step2Label: 'المراجعة والنشر',
@@ -890,6 +891,7 @@ export default {
     shareMessage: 'لقد انضممت للتو إلى تحدي "{{title}}" في تطبيق محاسبة! افتح {{link}} أو استخدم الرمز {{code}} للانضمام إليّ.',
   },
   challengeLeaderboard: {
+    yourPosition: 'ترتيبك',
     title: 'المتصدرون',
     updatesHint: 'تتحدث المراكز كلما سجّل المشاركون أعمالهم.',
     meBadge: 'أنا',

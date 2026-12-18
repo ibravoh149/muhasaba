@@ -715,6 +715,7 @@ export default {
     reviewLeaderboardLabel: 'Bestenliste',
     completionNote: 'Um die Herausforderung abzuschließen, schaffe mindestens 70 % der geplanten Tage.',
     noTrackedGoals: 'Herausforderungen gibt es für Fard, Nawafil, Jumu\'ah, Tahajjud und Koran, sobald du ein Ziel dafür festgelegt hast. Richte zuerst eins unter Ziele ein.',
+    goToGoals: 'Zu den Zielen',
     title: 'Herausforderung erstellen',
     step1Label: 'Details',
     step2Label: 'Überprüfen & Veröffentlichen',
@@ -834,6 +835,7 @@ export default {
     shareMessage: "Ich bin gerade der Herausforderung '{{title}}' auf Muhasaba beigetreten! Öffne {{link}} oder verwende den Code {{code}}, um mitzumachen.",
   },
   challengeLeaderboard: {
+    yourPosition: 'Deine Platzierung',
     title: 'Rangliste',
     updatesHint: 'Die Platzierungen aktualisieren sich, sobald jemand Taten einträgt.',
     meBadge: 'Ich',
