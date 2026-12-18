@@ -208,6 +208,9 @@ export default {
     reminderTime: 'Erinnerungszeit',
     prayerAdhan: 'Gebetstöne',
     prayerAdhanSubtitle: 'Zeiten werden anhand deines Standorts berechnet',
+    challenges: 'Herausforderungen',
+    challengeReminders: 'Erinnerungen an Herausforderungen',
+    challengeRemindersSubtitle: 'Beginn morgen, letzter Tag und Tage ohne Eintrag',
   },
   calendar: {
     title: 'Kalender',

@@ -208,6 +208,9 @@ export default {
     reminderTime: 'Reminder time',
     prayerAdhan: 'Prayer Adhan',
     prayerAdhanSubtitle: 'Times are calculated from your location',
+    challenges: 'Challenges',
+    challengeReminders: 'Challenge reminders',
+    challengeRemindersSubtitle: 'Starts tomorrow, last day, and days you haven\'t logged',
   },
   calendar: {
     hijri: 'Hijri',

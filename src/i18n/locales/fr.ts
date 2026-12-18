@@ -208,6 +208,9 @@ export default {
     reminderTime: "Heure du rappel",
     prayerAdhan: 'Adhan de prière',
     prayerAdhanSubtitle: 'Les horaires sont calculés selon ta position',
+    challenges: 'Défis',
+    challengeReminders: 'Rappels des défis',
+    challengeRemindersSubtitle: 'Début demain, dernier jour et jours non notés',
   },
   calendar: {
     title: 'Calendrier',

@@ -318,6 +318,34 @@ function PrayerAdhanSection() {
   );
 }
 
+// ─── Challenge reminders section ──────────────────────────────────────────────
+
+function ChallengeReminderSection() {
+  const { t } = useTranslation();
+  const { data: settings } = useNotificationSettings();
+  const { mutateAsync: updateSettings } = useUpdateNotificationSettings();
+  const [override, setOverride] = useState<boolean | null>(null);
+  const isOn = override ?? settings?.notification?.challenge_notification?.is_on ?? true;
+
+  async function toggle() {
+    const next = !isOn;
+    setOverride(next);
+    await updateSettings({ challenge_notification: { is_on: next } }).catch(() => setOverride(!next));
+  }
+
+  return (
+    <View style={styles.card}>
+      <ToggleRow
+        icon="trophy-outline"
+        label={t("notifications.challengeReminders")}
+        subtitle={t("notifications.challengeRemindersSubtitle")}
+        isOn={isOn}
+        onToggle={toggle}
+      />
+    </View>
+  );
+}
+
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export default function NotificationsScreen() {
@@ -339,6 +367,13 @@ export default function NotificationsScreen() {
             {t("notifications.dailyReminder")}
           </ThemedText>
           <DailyReminderSection />
+        </View>
+
+        <View style={styles.section}>
+          <ThemedText style={styles.sectionLabel}>
+            {t("notifications.challenges")}
+          </ThemedText>
+          <ChallengeReminderSection />
         </View>
 
         <View style={styles.section}>

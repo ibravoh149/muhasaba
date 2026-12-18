@@ -19,6 +19,7 @@ export type NotificationSettings = {
       notification_time: { minute: number; hour: number };
     } | null;
   };
+  challenge_notification?: { is_on: boolean };
 };
 
 export type UserLocation = {
@@ -74,4 +75,5 @@ export type UpdateNotificationSettingBody = {
     is_on: boolean;
     fasting_notification_config?: NotificationConfig;
   };
+  challenge_notification?: { is_on: boolean };
 };

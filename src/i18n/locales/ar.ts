@@ -208,6 +208,9 @@ export default {
     reminderTime: 'وقت التذكير',
     prayerAdhan: 'أذان الصلاة',
     prayerAdhanSubtitle: 'تُحسب الأوقات بناءً على موقعك',
+    challenges: 'التحديات',
+    challengeReminders: 'تذكيرات التحديات',
+    challengeRemindersSubtitle: 'يبدأ غدًا، آخر يوم، والأيام التي لم تسجّلها',
   },
   calendar: {
     title: 'التقويم',
