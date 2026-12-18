@@ -56,6 +56,9 @@ export default {
     emailSentTo: 'Nous avons envoyé un lien de réinitialisation à',
     emailSentInstructions: 'Vérifie ta boîte de réception et suis les instructions pour réinitialiser ton mot de passe.',
     didntReceive: "Tu ne l'as pas reçu ? Vérifie tes spams ou réessaie.",
+    resendEmail: 'Renvoyer l’e-mail',
+    resendIn: 'Renvoyer dans {{seconds}} s',
+    emailResent: 'Envoyé. Vérifie ta boîte de réception.',
     resendLink: 'Renvoyer le lien',
     openEmailApp: "Ouvrir l'application e-mail",
 
@@ -159,10 +162,10 @@ export default {
     title: 'Impossible de se connecter à Muhasaba',
     hint: 'Vérifie ta connexion et réessaie.',
     retry: 'Réessayer',
+    banner: 'Pas de connexion. Touche pour réessayer.',
   },
   errors: {
     crashTitle: 'Un problème est survenu',
-    banner: 'Pas de connexion. Touche pour réessayer.',
     crashBody: 'Cet écran a rencontré un problème. Réessaie, ou ferme et rouvre l’application.',
     invalidAppleToken: 'La connexion avec Apple n’a pas pu être vérifiée. Réessaie.',
     challengeEndedCannotDelete: 'Un défi terminé ne peut pas être supprimé, car d’autres y ont participé.',

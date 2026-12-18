@@ -56,6 +56,9 @@ export default {
     emailSentTo: 'Wir haben einen Passwort-Reset-Link gesendet an',
     emailSentInstructions: 'Bitte überprüfe deinen Posteingang und folge den Anweisungen zum Zurücksetzen deines Passworts.',
     didntReceive: 'Nicht erhalten? Überprüfe deinen Spam oder versuche es erneut.',
+    resendEmail: 'E-Mail erneut senden',
+    resendIn: 'Erneut senden in {{seconds}} s',
+    emailResent: 'Gesendet. Schau in dein Postfach.',
     resendLink: 'Link erneut senden',
     openEmailApp: 'E-Mail-App öffnen',
 
@@ -159,10 +162,10 @@ export default {
     title: 'Keine Verbindung zu Muhasaba',
     hint: 'Überprüfe deine Verbindung und versuche es erneut.',
     retry: 'Erneut versuchen',
+    banner: 'Keine Verbindung. Tippe zum Wiederholen.',
   },
   errors: {
     crashTitle: 'Etwas ist schiefgelaufen',
-    banner: 'Keine Verbindung. Tippe zum Wiederholen.',
     crashBody: 'Auf diesem Bildschirm gab es ein Problem. Versuch es nochmal oder starte die App neu.',
     invalidAppleToken: 'Die Anmeldung mit Apple konnte nicht bestätigt werden. Bitte versuch es noch einmal.',
     challengeEndedCannotDelete: 'Eine beendete Herausforderung kann nicht gelöscht werden, weil andere daran teilgenommen haben.',

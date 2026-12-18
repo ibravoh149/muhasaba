@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Linking, Pressable, StyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
@@ -15,13 +16,40 @@ import {
   Palette,
   Spacing,
 } from "@/constants/theme";
+import { api } from "@/lib/api";
+import { getApiError } from "@/lib/api-error";
 import { flipInRtl } from "@/lib/rtl";
+
+const RESEND_WAIT_S = 60;
 
 export default function EmailSentScreen() {
   const router = useRouter();
   const { t } = useTranslation();
   const { email, type } = useLocalSearchParams<{ email: string; type: 'verify' | 'reset' }>();
   const isVerify = type === 'verify';
+  const [sending, setSending] = useState(false);
+  const [waitLeft, setWaitLeft] = useState(0);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (waitLeft <= 0) return;
+    const id = setTimeout(() => setWaitLeft((s) => s - 1), 1000);
+    return () => clearTimeout(id);
+  }, [waitLeft]);
+
+  async function resend() {
+    setSending(true);
+    setNotice(null);
+    try {
+      await api.post(isVerify ? "/auth/resend-token" : "/auth/request-password-reset", { email });
+      setNotice(t("auth.emailResent"));
+      setWaitLeft(RESEND_WAIT_S);
+    } catch (e) {
+      setNotice(t(getApiError(e) as never));
+    } finally {
+      setSending(false);
+    }
+  }
 
   return (
     <AuthBackground variant="center">
@@ -50,7 +78,10 @@ export default function EmailSentScreen() {
             {t(isVerify ? "auth.verificationInstructions" : "auth.emailSentInstructions")}
           </ThemedText>
 
-          <ThemedText style={styles.hint}>{t("auth.didntReceive")}</ThemedText>
+          <View style={styles.heading}>
+            <ThemedText style={styles.hint}>{t("auth.didntReceive")}</ThemedText>
+            {notice ? <ThemedText style={styles.notice}>{notice}</ThemedText> : null}
+          </View>
 
           <View style={styles.actions}>
             <View style={styles.actions}>
@@ -58,6 +89,15 @@ export default function EmailSentScreen() {
                 label={t("auth.openEmailApp")}
                 onPress={() => Linking.openURL("mailto:")}
               />
+              {email ? (
+                <ThemedButton
+                  variant="secondary"
+                  label={waitLeft > 0 ? t("auth.resendIn", { seconds: waitLeft }) : t("auth.resendEmail")}
+                  onPress={resend}
+                  loading={sending}
+                  disabled={waitLeft > 0}
+                />
+              ) : null}
             </View>
 
             <View style={styles.linkRow}>
@@ -120,6 +160,11 @@ const styles = StyleSheet.create({
     color: Palette.base500,
     fontSize: FontSizes.md,
     lineHeight: LineHeights.xs * 1.6,
+    textAlign: "center",
+  },
+  notice: {
+    color: Palette.white,
+    fontSize: FontSizes.md,
     textAlign: "center",
   },
   actions: {
