@@ -22,11 +22,6 @@ import {
 import { formatCountdown, type PrayerKey, usePrayerTimes } from '@/hooks/use-prayer-times';
 import { toHijri } from '@/lib/hijri';
 
-const GREGORIAN_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const GREGORIAN_MONTHS = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
-];
 
 function CountdownBadge({ targetMs, nowMs }: Readonly<{ targetMs: number; nowMs: number }>) {
   const { t } = useTranslation();
@@ -121,7 +116,7 @@ function MethodPickerSheet({
 }
 
 export default function PrayerTimesScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const router = useRouter();
   const { methodKey, setMethodKey, madhab, setMadhab } = useCalculationMethod();
   const { prayers, currentIndex, next: nextPrayer, isLoading, hasLocation } = usePrayerTimes(methodKey);
@@ -139,8 +134,8 @@ export default function PrayerTimesScreen() {
   const hijri = toHijri(now);
 
   const gregorianDay = now.getDate();
-  const gregorianDayName = GREGORIAN_DAYS[now.getDay()];
-  const gregorianMonth = GREGORIAN_MONTHS[now.getMonth()];
+  const gregorianDayName = new Intl.DateTimeFormat(i18n.language, { weekday: 'long' }).format(now);
+  const gregorianMonth = new Intl.DateTimeFormat(i18n.language, { month: 'long' }).format(now);
   const gregorianYear = now.getFullYear();
 
   const currentPrayer = currentIndex === null ? null : prayers[currentIndex];

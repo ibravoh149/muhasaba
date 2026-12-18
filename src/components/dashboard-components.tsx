@@ -23,7 +23,8 @@ import {
   type PrayerKey,
   usePrayerTimes,
 } from "@/hooks/use-prayer-times";
-import { GREGORIAN_MONTHS, toHijri } from "@/lib/hijri";
+import i18n from "@/i18n";
+import { toHijri } from "@/lib/hijri";
 import { flipInRtl } from "@/lib/rtl";
 
 import { ThemedText } from "./themed-text";
@@ -113,7 +114,7 @@ export function NextPrayerCard() {
         <ThemedText style={styles.islamicDate}>
           {calendarType === 'hijri'
             ? `${hijri.day} ${hijri.dayName}`
-            : `${now.getDate()} ${GREGORIAN_MONTHS[now.getMonth()].slice(0, 3)}`}
+            : new Intl.DateTimeFormat(i18n.language, { day: "numeric", month: "short" }).format(now)}
         </ThemedText>
         <Ionicons
           name="chevron-forward"

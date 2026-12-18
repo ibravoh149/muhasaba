@@ -24,9 +24,8 @@ import {
   Spacing,
 } from "@/constants/theme";
 import { useCalendarPreference } from "@/hooks/use-calendar-preference";
-import { GREGORIAN_MONTHS, HIJRI_MONTHS, toHijri } from "@/lib/hijri";
-
-const GREGORIAN_DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+import i18n from "@/i18n";
+import { HIJRI_MONTHS, toHijri } from "@/lib/hijri";
 
 function formatChipDate(
   date: Date,
@@ -36,11 +35,12 @@ function formatChipDate(
     const h = toHijri(date);
     return `${h.day} ${HIJRI_MONTHS[h.month - 1]} ${h.year}`;
   }
-  const dayName = GREGORIAN_DAY_NAMES[date.getDay()];
-  const day = date.getDate();
-  const month = GREGORIAN_MONTHS[date.getMonth()].slice(0, 3);
-  const year = date.getFullYear();
-  return `${dayName}, ${day} ${month} ${year}`;
+  return new Intl.DateTimeFormat(i18n.language, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(date);
 }
 
 export function QuestionnaireShell({
