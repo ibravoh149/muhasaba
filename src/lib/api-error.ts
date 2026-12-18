@@ -31,6 +31,7 @@ const ERROR_MAP: Record<string, string> = {
   'invalid-current-password': 'errors.incorrectPassword',
   'invalid-apple-token': 'errors.invalidAppleToken',
   'challenge-ended-cannot-delete': 'errors.challengeEndedCannotDelete',
+  'library-unavailable': 'errors.libraryUnavailable',
   'challenge-ended-cannot-leave': 'errors.challengeEndedCannotLeave',
   'creator-cannot-leave': 'errors.creatorCannotLeave',
   'challenge-too-long': 'errors.challengeTooLong',
