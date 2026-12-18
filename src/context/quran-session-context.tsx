@@ -50,6 +50,8 @@ type QuranSessionContextValue = {
   /** Stops the clock and returns the session with the current page's time added. */
   pauseReading: () => PersistedSession | null;
   resumeReading: () => void;
+  /** The clock only runs while the open page is actually showing its text. */
+  setPageReady: (ready: boolean) => void;
   setBaseline: (value: number) => void;
   markPrompted: () => void;
   addSurahs: (ids: number[]) => void;
@@ -66,6 +68,7 @@ const QuranSessionContext = createContext<QuranSessionContextValue>({
   onPageChange: () => {},
   pauseReading: () => null,
   resumeReading: () => {},
+  setPageReady: () => {},
   setBaseline: () => {},
   markPrompted: () => {},
   addSurahs: () => {},
@@ -95,6 +98,10 @@ export function QuranSessionProvider({ children }: Readonly<{ children: React.Re
   const pageEnteredAtRef = useRef<number | null>(null);
   const [elapsedMs, setElapsedMs] = useState(0);
   const isReaderOpenRef = useRef(false);
+  const pageReadyRef = useRef(true);
+  const startClock = () => {
+    pageEnteredAtRef.current = pageReadyRef.current ? Date.now() : null;
+  };
 
   useEffect(() => {
     if (!isReaderOpenRef.current) return;
@@ -107,7 +114,7 @@ export function QuranSessionProvider({ children }: Readonly<{ children: React.Re
         const total = (s.pageTimeMs[s.currentPage] ?? 0) + (Date.now() - enteredAt);
         if (total >= PAGE_MIN_MS) {
           const flushed = flushCurrentPage(s);
-          pageEnteredAtRef.current = Date.now();
+          startClock();
           sessionRef.current = flushed;
           persist(flushed);
           setElapsedMs(0);
@@ -158,8 +165,20 @@ export function QuranSessionProvider({ children }: Readonly<{ children: React.Re
     const raw = await AsyncStorage.getItem(STORAGE_KEY).catch(() => null);
     if (raw) {
       const existing = JSON.parse(raw) as PersistedSession;
-      if (existing.dateKey === todayKey() && existing.configId === params.configId) {
-        setSession(existing);
+      if (
+        existing.dateKey === todayKey() &&
+        existing.configId === params.configId &&
+        existing.mode === params.mode
+      ) {
+        // The goal may have been edited since the session began; measure against today's target.
+        const retargeted = existing.targetMin !== params.targetMin;
+        persist({
+          ...existing,
+          currentPage: params.startPage,
+          target: params.target,
+          targetMin: params.targetMin,
+          prompted: retargeted ? false : existing.prompted,
+        });
         return;
       }
     }
@@ -180,7 +199,7 @@ export function QuranSessionProvider({ children }: Readonly<{ children: React.Re
 
   function openPage(page: number) {
     isReaderOpenRef.current = true;
-    pageEnteredAtRef.current = Date.now();
+    startClock();
     const s = sessionRef.current;
     if (!s) return;
     if (s.currentPage !== page) {
@@ -193,7 +212,7 @@ export function QuranSessionProvider({ children }: Readonly<{ children: React.Re
     if (!s) return;
     const flushed = flushCurrentPage({ ...s, currentPage: from });
     const updated = { ...flushed, currentPage: to };
-    pageEnteredAtRef.current = Date.now();
+    startClock();
     sessionRef.current = updated;
     // The flushed time is now in the session; leaving it in elapsedMs would count it twice.
     setElapsedMs(0);
@@ -228,8 +247,27 @@ export function QuranSessionProvider({ children }: Readonly<{ children: React.Re
   }
 
   function resumeReading() {
-    pageEnteredAtRef.current = Date.now();
     isReaderOpenRef.current = true;
+    startClock();
+  }
+
+  function setPageReady(ready: boolean) {
+    if (pageReadyRef.current === ready) return;
+    pageReadyRef.current = ready;
+    if (!isReaderOpenRef.current) return;
+    if (ready) {
+      startClock();
+      return;
+    }
+    const s = sessionRef.current;
+    if (!s) {
+      pageEnteredAtRef.current = null;
+      return;
+    }
+    const flushed = flushCurrentPage(s);
+    sessionRef.current = flushed;
+    setElapsedMs(0);
+    persist(flushed);
   }
 
   function addSurahs(ids: number[]) {
@@ -262,7 +300,7 @@ export function QuranSessionProvider({ children }: Readonly<{ children: React.Re
   const isTargetMet = session ? modeMetTarget : false;
 
   const value = useMemo(
-    () => ({ session, pagesRead, liveSeconds, isTargetMet, initSession, openPage, onPageChange, pauseReading, resumeReading, setBaseline, markPrompted, addSurahs, clearSession }),
+    () => ({ session, pagesRead, liveSeconds, isTargetMet, initSession, openPage, onPageChange, pauseReading, resumeReading, setPageReady, setBaseline, markPrompted, addSurahs, clearSession }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [session, pagesRead, liveSeconds, isTargetMet],
   );

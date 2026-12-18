@@ -59,6 +59,12 @@ export async function fetchPageVerses(page: number, translationId?: number): Pro
   return verses;
 }
 
+/** The Arabic of a page from whatever is saved on the phone, for when its translation can't be fetched. */
+export async function readSavedArabicPage(page: number): Promise<QuranVerse[] | null> {
+  const saved = await readSavedPage(page);
+  return saved ? saved.map(({ translations: _dropped, ...verse }) => verse) : null;
+}
+
 export function toArabicNumerals(n: number): string {
   return String(n).replace(/\d/g, (d) => String.fromCharCode(0x0660 + Number(d)));
 }
