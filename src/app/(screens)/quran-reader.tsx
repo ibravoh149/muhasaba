@@ -351,13 +351,25 @@ function VerseCard({
 
 // Every full line of a mushaf page font is this many ems wide.
 const MUSHAF_LINE_EMS = 14.6;
+const MUSHAF_LINE_HEIGHT = 1.95;
+// Below this the text is too small to read; the page scrolls instead.
+const MIN_MUSHAF_SCALE = 0.6;
+
+const mushafFontSize = (width: number, scale: number) => (width / MUSHAF_LINE_EMS) * scale;
+
+function countMushafLines(verses: readonly QuranVerse[]): number {
+  const lines = new Set<number>();
+  for (const verse of verses) for (const word of verse.words ?? []) lines.add(word.line_number);
+  return lines.size;
+}
 
 function MushafLines({
   verses,
   family,
   width,
+  scale,
   theme,
-}: Readonly<{ verses: QuranVerse[]; family: string; width: number; theme: PaperTheme }>) {
+}: Readonly<{ verses: QuranVerse[]; family: string; width: number; scale: number; theme: PaperTheme }>) {
   const lines = useMemo(() => {
     const byLine = new Map<number, { text: string; end: boolean }[]>();
     for (const verse of verses) {
@@ -370,7 +382,7 @@ function MushafLines({
     return [...byLine.entries()].sort((a, b) => a[0] - b[0]);
   }, [verses]);
 
-  const fontSize = width / MUSHAF_LINE_EMS;
+  const fontSize = mushafFontSize(width, scale);
 
   return (
     <View>
@@ -382,7 +394,7 @@ function MushafLines({
           allowFontScaling={false}
           style={[
             styles.mushafLine,
-            { fontFamily: family, fontSize, lineHeight: fontSize * 1.95, color: theme.arabicText },
+            { fontFamily: family, fontSize, lineHeight: fontSize * MUSHAF_LINE_HEIGHT, color: theme.arabicText },
           ]}
         >
           {words.map((word, i) =>
@@ -447,6 +459,19 @@ function BlobPageContent({
     return result;
   }, [verses, chapters]);
 
+  // Shrink the text until the whole page fits the screen, as a printed page does. Everything
+  // that isn't a line of text (banners, page number, padding) keeps its size.
+  const lineWidth = width - Spacing.md * 2;
+  const linesHeightAt = (scale: number) =>
+    countMushafLines(verses) * mushafFontSize(lineWidth, scale) * MUSHAF_LINE_HEIGHT;
+  const [viewportHeight, setViewportHeight] = useState(0);
+  const [fixedHeight, setFixedHeight] = useState<number | null>(null);
+  const fullLinesHeight = linesHeightAt(1);
+  const fitScale =
+    viewportHeight > 0 && fixedHeight !== null && fullLinesHeight > 0
+      ? Math.min(1, Math.max(MIN_MUSHAF_SCALE, (viewportHeight - fixedHeight) / fullLinesHeight))
+      : 1;
+
   // Wait for the page's mushaf font; if it can't be fetched, fall back to plain text.
   if (hasGlyphs && !family && !failed) {
     return (
@@ -461,6 +486,12 @@ function BlobPageContent({
       style={[styles.pageScroll, { backgroundColor: theme.pageBg }]}
       contentContainerStyle={styles.pageContent}
       showsVerticalScrollIndicator={false}
+      onLayout={(e) => setViewportHeight(e.nativeEvent.layout.height)}
+      onContentSizeChange={(_, contentHeight) => {
+        if (!family) return;
+        const fixed = Math.round(contentHeight - linesHeightAt(fitScale));
+        if (fixedHeight === null || Math.abs(fixed - fixedHeight) > 2) setFixedHeight(fixed);
+      }}
     >
       {blobItems.map((item) => {
         if (item.type === 'surah') {
@@ -472,7 +503,8 @@ function BlobPageContent({
               key={item.key}
               verses={item.verses}
               family={family}
-              width={width - Spacing.md * 2}
+              width={lineWidth}
+              scale={fitScale}
               theme={theme}
             />
           );
