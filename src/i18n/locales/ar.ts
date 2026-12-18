@@ -528,8 +528,19 @@ export default {
     editConfig: 'تعديل الإعداد',
   },
   questionnaire: {
+    fasting: {
+      question: "هل صمت؟",
+      yes: "نعم، صمت",
+      no: "لا، لم أصم",
+      excused: "كان لي عذر",
+      excusedHint: "مرض أو سفر أو حيض أو عذر شرعي آخر",
+      excusedTitle: "تم تسجيل هذا اليوم بعذر.",
+      excusedNote: "يوم العذر لا يُنقص نتيجتك. أيام القضاء لا تُتابَع بعد.",
+      fastedLabel: "الصيام",
+    },
     reflectOnPrayers: 'تأمل في صلواتك اليوم.',
     goalSubtitles: {
+      fasting: "سجّل صيامك لهذا اليوم.",
       fard: 'تأمل في صلواتك اليوم.',
       nawafil: 'صلوات طوعية تقربك من الله.',
       tahajjud: 'كل ليلة فرصة جديدة للتقرب من الله.',

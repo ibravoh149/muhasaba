@@ -524,8 +524,19 @@ export default {
     editConfig: 'Edit Config',
   },
   questionnaire: {
+    fasting: {
+      question: "Did you fast?",
+      yes: "Yes, I fasted",
+      no: "No, I didn't",
+      excused: "I was excused",
+      excusedHint: "Illness, travel, menstruation or another valid reason",
+      excusedTitle: "This day is marked as excused.",
+      excusedNote: "An excused day doesn't lower your score. Days to make up later aren't tracked yet.",
+      fastedLabel: "Fasted",
+    },
     reflectOnPrayers: 'Reflect on your prayers for today.',
     goalSubtitles: {
+      fasting: "Log your fast for the day.",
       fard: 'Reflect on your prayers for today.',
       nawafil: 'Voluntary prayers that bring you closer to Allah.',
       tahajjud: 'Every night is a new opportunity to draw closer to Allah.',

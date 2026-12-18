@@ -45,14 +45,16 @@ function ConfirmationBase({
 }
 
 export function ExemptConfirmation({
+  title,
+  description,
   onUpdateAnother,
   onGoHome,
-}: Readonly<{ onUpdateAnother: () => void; onGoHome: () => void }>) {
+}: Readonly<{ title?: string; description?: string; onUpdateAnother: () => void; onGoHome: () => void }>) {
   const { t } = useTranslation();
   return (
     <ConfirmationBase
-      title={t('questionnaire.exemptTitle')}
-      description={t('questionnaire.exemptDesc')}
+      title={title ?? t('questionnaire.exemptTitle')}
+      description={description ?? t('questionnaire.exemptDesc')}
       onUpdateAnother={onUpdateAnother}
       onGoHome={onGoHome}
     />

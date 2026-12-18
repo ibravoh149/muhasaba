@@ -524,8 +524,19 @@ export default {
     editConfig: 'Konfiguration bearbeiten',
   },
   questionnaire: {
+    fasting: {
+      question: "Hast du gefastet?",
+      yes: "Ja, ich habe gefastet",
+      no: "Nein",
+      excused: "Ich war entschuldigt",
+      excusedHint: "Krankheit, Reise, Menstruation oder ein anderer gültiger Grund",
+      excusedTitle: "Dieser Tag ist als entschuldigt markiert.",
+      excusedNote: "Ein entschuldigter Tag senkt deine Wertung nicht. Nachzuholende Tage werden noch nicht erfasst.",
+      fastedLabel: "Gefastet",
+    },
     reflectOnPrayers: 'Reflektiere über deine Gebete von heute.',
     goalSubtitles: {
+      fasting: "Trage dein Fasten für den Tag ein.",
       fard: 'Reflektiere über deine Gebete von heute.',
       nawafil: 'Freiwillige Gebete, die dich Allah näherbringen.',
       tahajjud: 'Jede Nacht ist eine neue Gelegenheit, Allah näherzukommen.',

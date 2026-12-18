@@ -524,8 +524,19 @@ export default {
     editConfig: 'Modifier la config',
   },
   questionnaire: {
+    fasting: {
+      question: "As-tu jeûné ?",
+      yes: "Oui, j'ai jeûné",
+      no: "Non",
+      excused: "J'étais dispensé(e)",
+      excusedHint: "Maladie, voyage, règles ou autre raison valable",
+      excusedTitle: "Ce jour est marqué comme dispensé.",
+      excusedNote: "Un jour de dispense ne fait pas baisser ton score. Les jours à rattraper ne sont pas encore suivis.",
+      fastedLabel: "Jeûne",
+    },
     reflectOnPrayers: 'Réfléchis à tes prières d\'aujourd\'hui.',
     goalSubtitles: {
+      fasting: "Note ton jeûne du jour.",
       fard: 'Réfléchis à tes prières d\'aujourd\'hui.',
       nawafil: 'Prières volontaires qui te rapprochent d\'Allah.',
       tahajjud: 'Chaque nuit est une nouvelle occasion de se rapprocher d\'Allah.',

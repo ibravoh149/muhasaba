@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 
 import { Stack, useLocalSearchParams } from "expo-router";
 
+import { FastingQuestionnaire } from "@/components/questionnaire/fasting-questionnaire";
 import { JumaatQuestionnaire } from "@/components/questionnaire/jumaat-questionnaire";
 import { PrayerQuestionnaire } from "@/components/questionnaire/prayer-questionnaire";
 import { QuranQuestionnaire } from "@/components/questionnaire/quran-questionnaire";
@@ -37,6 +38,9 @@ export default function QuestionnaireScreen() {
         break;
       case "quran":
         content = <QuranQuestionnaire configId={categoryId} config={config} />;
+        break;
+      case "fasting":
+        content = <FastingQuestionnaire configId={categoryId} config={config} />;
         break;
     }
   }

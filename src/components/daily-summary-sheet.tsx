@@ -68,6 +68,19 @@ function LoggedDetail({ value }: Readonly<{ value: Record<string, unknown> }>) {
     );
   }
 
+  if (typeof value.fasted === 'boolean') {
+    return (
+      <View style={styles.detailSection}>
+        <View style={styles.detailRow}>
+          <ThemedText style={styles.detailKey}>{t('questionnaire.fasting.fastedLabel')}</ThemedText>
+          <ThemedText style={styles.detailVal}>
+            {value.fasted ? t('questionnaire.jumaat.yes') : t('questionnaire.jumaat.no')}
+          </ThemedText>
+        </View>
+      </View>
+    );
+  }
+
   if (typeof value.attended === 'boolean') {
     const rituals = Array.isArray(value.rituals) ? (value.rituals as string[]) : [];
     return (
