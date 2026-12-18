@@ -22,7 +22,7 @@ const HEAT_LEVELS = [
   { max: 1.0, color: Palette.primary, label: "50-100%" },
 ] as const;
 
-function scoreToColor(score: number): string {
+export function scoreToColor(score: number): string {
   for (const level of HEAT_LEVELS) {
     if (score <= level.max) return level.color;
   }

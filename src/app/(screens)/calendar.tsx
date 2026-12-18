@@ -7,10 +7,16 @@ import { Stack } from 'expo-router';
 
 import { Ionicons } from '@expo/vector-icons';
 
+import { scoreToColor } from '@/components/activity-heatmap';
 import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
+import { useMonthlyActivity, useRangeActivity } from '@/hooks/use-activity';
 import { hijriDaysInMonth, hijriMonthStart, toHijri } from '@/lib/hijri';
 import { flipInRtl } from '@/lib/rtl';
+
+function dateKey(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
 
 function chunk<T>(arr: T[], size: number): T[][] {
   const out: T[][] = [];
@@ -32,12 +38,15 @@ function CalendarGrid({
   daysInMonth,
   selectedDay,
   todayDay,
+  dayScores,
   onDayPress,
 }: Readonly<{
   startWeekday: number;
   daysInMonth: number;
   selectedDay: number | null;
   todayDay: number | null;
+  /** Day of the month → how much of that day's goals were done (0–1). */
+  dayScores: Record<number, number>;
   onDayPress: (day: number) => void;
 }>) {
   const { i18n } = useTranslation();
@@ -89,6 +98,9 @@ function CalendarGrid({
                 >
                   {day ?? ''}
                 </ThemedText>
+                {day !== null && dayScores[day] > 0 ? (
+                  <View style={[styles.dayDot, { backgroundColor: scoreToColor(dayScores[day]) }]} />
+                ) : null}
               </Pressable>
             );
           })}
@@ -208,6 +220,30 @@ export default function CalendarScreen() {
       ? todayHijri.day
       : null;
 
+  const gregActivity = useMonthlyActivity(gregYear, gregMonth).data;
+  const gregScores = useMemo(() => {
+    const scores: Record<number, number> = {};
+    for (const [date, score] of Object.entries(gregActivity)) scores[Number(date.slice(8))] = score;
+    return scores;
+  }, [gregActivity]);
+
+  const hijriEnd = useMemo(() => {
+    const end = new Date(hijriStart);
+    end.setDate(end.getDate() + hijriDays - 1);
+    return end;
+  }, [hijriStart, hijriDays]);
+  const hijriActivity = useRangeActivity(dateKey(hijriStart), dateKey(hijriEnd)).data;
+  const hijriScores = useMemo(() => {
+    const scores: Record<number, number> = {};
+    for (let day = 1; day <= hijriDays; day++) {
+      const date = new Date(hijriStart);
+      date.setDate(date.getDate() + day - 1);
+      const score = hijriActivity[dateKey(date)];
+      if (score !== undefined) scores[day] = score;
+    }
+    return scores;
+  }, [hijriActivity, hijriStart, hijriDays]);
+
   const [selectedGregDay, setSelectedGregDay] = useState<number | null>(null);
   const [selectedHijriDay, setSelectedHijriDay] = useState<number | null>(null);
 
@@ -287,6 +323,7 @@ export default function CalendarScreen() {
             daysInMonth={hijriDays}
             selectedDay={selectedHijriDay}
             todayDay={hijriTodayDay}
+            dayScores={hijriScores}
             onDayPress={handleHijriDayPress}
           />
         </View>
@@ -318,6 +355,7 @@ export default function CalendarScreen() {
             daysInMonth={gregDaysInMonth}
             selectedDay={selectedGregDay}
             todayDay={gregTodayDay}
+            dayScores={gregScores}
             onDayPress={handleGregDayPress}
           />
         </View>
@@ -440,6 +478,13 @@ const styles = StyleSheet.create({
   dayCellToday: {
     borderWidth: 1.5,
     borderColor: Palette.accent,
+  },
+  dayDot: {
+    position: 'absolute',
+    bottom: 5,
+    width: 5,
+    height: 5,
+    borderRadius: 3,
   },
   dayText: {
     fontFamily: Fonts.regular,
