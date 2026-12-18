@@ -158,6 +158,8 @@ export default {
     retry: 'Réessayer',
   },
   errors: {
+    crashTitle: 'Un problème est survenu',
+    crashBody: 'Cet écran a rencontré un problème. Réessaie, ou ferme et rouvre l’application.',
     invalidAppleToken: 'La connexion avec Apple n’a pas pu être vérifiée. Réessaie.',
     challengeEndedCannotDelete: 'Un défi terminé ne peut pas être supprimé, car d’autres y ont participé.',
     challengeEndedCannotLeave: 'Ce défi est terminé, il reste donc dans ton historique.',
@@ -349,9 +351,9 @@ export default {
     days: 'jours',
   },
   settings: {
+    version: 'Version {{version}}',
     tab: 'Paramètres',
     language: 'Langue',
-    version: 'Version {{version}}',
     account: 'Compte',
     preferences: 'Préférences',
     notifications: 'Notifications',

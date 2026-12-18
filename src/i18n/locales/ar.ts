@@ -158,6 +158,8 @@ export default {
     retry: 'حاول مجددًا',
   },
   errors: {
+    crashTitle: 'حدث خطأ ما',
+    crashBody: 'واجهت هذه الشاشة مشكلة. حاول مرة أخرى، أو أغلق التطبيق وافتحه من جديد.',
     invalidAppleToken: 'تعذّر التحقق من تسجيل الدخول عبر Apple. حاول مرة أخرى.',
     challengeEndedCannotDelete: 'لا يمكن حذف تحدٍّ انتهى لأن آخرين شاركوا فيه.',
     challengeEndedCannotLeave: 'انتهى هذا التحدي، لذلك يبقى في سجلّك.',
@@ -353,9 +355,9 @@ export default {
     days: 'يوم',
   },
   settings: {
+    version: 'الإصدار {{version}}',
     tab: 'الإعدادات',
     language: 'اللغة',
-    version: 'الإصدار {{version}}',
     account: 'الحساب',
     preferences: 'التفضيلات',
     notifications: 'الإشعارات',

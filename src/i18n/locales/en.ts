@@ -158,6 +158,8 @@ export default {
     retry: 'Try again',
   },
   errors: {
+    crashTitle: 'Something went wrong',
+    crashBody: 'This screen ran into a problem. Try again, or close and reopen the app.',
     invalidAppleToken: "Sign in with Apple couldn't be verified. Please try again.",
     challengeEndedCannotDelete: "A challenge that has ended can't be deleted, because others took part in it.",
     challengeEndedCannotLeave: 'This challenge has ended, so it stays in your history.',
@@ -349,9 +351,9 @@ export default {
     days: 'days',
   },
   settings: {
+    version: 'Version {{version}}',
     tab: 'Settings',
     language: 'Language',
-    version: 'Version {{version}}',
     account: 'Account',
     preferences: 'Preferences',
     notifications: 'Notifications',

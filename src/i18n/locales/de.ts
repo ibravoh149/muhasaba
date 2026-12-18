@@ -158,6 +158,8 @@ export default {
     retry: 'Erneut versuchen',
   },
   errors: {
+    crashTitle: 'Etwas ist schiefgelaufen',
+    crashBody: 'Auf diesem Bildschirm gab es ein Problem. Versuch es nochmal oder starte die App neu.',
     invalidAppleToken: 'Die Anmeldung mit Apple konnte nicht bestätigt werden. Bitte versuch es noch einmal.',
     challengeEndedCannotDelete: 'Eine beendete Herausforderung kann nicht gelöscht werden, weil andere daran teilgenommen haben.',
     challengeEndedCannotLeave: 'Diese Herausforderung ist beendet und bleibt deshalb in deinem Verlauf.',
@@ -349,9 +351,9 @@ export default {
     days: 'Tage',
   },
   settings: {
+    version: 'Version {{version}}',
     tab: 'Einstellungen',
     language: 'Sprache',
-    version: 'Version {{version}}',
     account: 'Konto',
     preferences: 'Einstellungen',
     notifications: 'Benachrichtigungen',

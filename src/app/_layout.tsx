@@ -1,14 +1,12 @@
-import '@/i18n';
-
 import { useEffect, useRef } from 'react';
-import { Pressable, StyleSheet, useColorScheme, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { useFonts } from 'expo-font';
 import * as Notifications from 'expo-notifications';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider, useRouter } from 'expo-router';
+import { DarkTheme, type ErrorBoundaryProps, Stack, ThemeProvider, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 
 import { Ionicons } from '@expo/vector-icons';
@@ -33,6 +31,7 @@ import { LanguageProvider } from '@/context/language';
 import { QuranSessionProvider } from '@/context/quran-session-context';
 import { TahajjudTimerProvider } from '@/context/tahajjud-timer-context';
 import { usePushNotifications } from '@/hooks/use-push-notifications';
+import i18n from '@/i18n';
 import { queryClient } from '@/lib/query-client';
 
 SplashScreen.preventAutoHideAsync();
@@ -102,8 +101,26 @@ function OfflineGate({ children }: Readonly<{ children: React.ReactNode }>) {
   );
 }
 
+// The app is dark only, whatever the phone is set to.
+const APP_THEME = {
+  ...DarkTheme,
+  colors: { ...DarkTheme.colors, background: Palette.background, card: Palette.background },
+};
+
+/** Shown by the router instead of a blank screen when a screen crashes while rendering. */
+export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
+  return (
+    <View style={styles.crash}>
+      <ThemedText style={styles.crashTitle}>{i18n.t('errors.crashTitle')}</ThemedText>
+      <ThemedText style={styles.crashBody}>{i18n.t('errors.crashBody')}</ThemedText>
+      <Pressable style={styles.retryBtn} onPress={retry} accessibilityRole="button">
+        <ThemedText style={styles.retryLabel}>{i18n.t('common.retry')}</ThemedText>
+      </Pressable>
+    </View>
+  );
+}
+
 export default function RootLayout() {
-  const colorScheme = useColorScheme();
   const [fontsLoaded] = useFonts({
     DMSans_400Regular,
     DMSans_400Regular_Italic,
@@ -123,7 +140,7 @@ export default function RootLayout() {
     <QueryClientProvider client={queryClient}>
       <SafeAreaProvider>
         <GestureHandlerRootView style={{ flex: 1 }}>
-          <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+          <ThemeProvider value={APP_THEME}>
             <LanguageProvider>
               <AuthProvider>
                 <TahajjudTimerProvider>
@@ -170,6 +187,26 @@ const styles = StyleSheet.create({
     color: Palette.base400,
     textAlign: 'center',
     lineHeight: LineHeights.sm * 1.5,
+  },
+  crash: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.md,
+    padding: Spacing.xl,
+    backgroundColor: Palette.background,
+  },
+  crashTitle: {
+    fontFamily: Fonts.semiBold,
+    fontSize: FontSizes.lg,
+    color: Palette.white,
+    textAlign: 'center',
+  },
+  crashBody: {
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.sm,
+    color: Palette.base400,
+    textAlign: 'center',
   },
   retryBtn: {
     marginTop: Spacing.sm,
