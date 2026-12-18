@@ -124,6 +124,8 @@ export function SocialAuth({ onSuccess, onError }: Readonly<SocialAuthProps>) {
       const { data } = await api.post<SocialAuthTokens>("/auth/apple", {
         identity_token: credential.identityToken,
         nonce,
+        // Lets the server revoke Apple's token if the account is later deleted.
+        ...(credential.authorizationCode ? { authorization_code: credential.authorizationCode } : {}),
         // Apple only shares the name the first time someone signs in.
         ...(credential.fullName?.givenName ? { first_name: credential.fullName.givenName } : {}),
         ...(credential.fullName?.familyName ? { last_name: credential.fullName.familyName } : {}),

@@ -29,9 +29,18 @@ No key is needed for sign-in itself.
 
 ## Sign in with Apple: before App Store submission
 
-- [ ] Create a Sign in with Apple key (`.p8`) and note the Key ID and Team ID.
-- [ ] Build token revocation on account deletion (Apple expects it). Needs the key above and
-      storing each user's refresh token. Not built yet.
+Token revocation on account deletion is built (18 Dec 2026). It stays switched off until the
+server has the key:
+
+- [ ] developer.apple.com → Keys → create a key with **Sign in with Apple** ticked, tied to the
+      app's primary App ID. Download the `.p8` file (it can be downloaded once only).
+- [ ] Set three variables on the server: `APPLE_TEAM_ID`, `APPLE_KEY_ID` and `APPLE_PRIVATE_KEY`
+      (the text of the `.p8` file; line breaks may be written as `\n`).
+- [ ] Test on a real iPhone: sign in with Apple, delete the account, then check on the phone
+      under Settings → your name → Sign in with Apple that Muhasaba is gone from the list.
+
+People who signed in with Apple before the key was set have no token stored; they get one the
+next time they sign in.
 
 ## If the bundle ID changes
 
