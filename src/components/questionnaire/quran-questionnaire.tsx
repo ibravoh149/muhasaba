@@ -17,6 +17,7 @@ import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from "@/constants/th
 import { useAuth } from "@/context/auth";
 import { useQuranSession } from "@/context/quran-session-context";
 import { useLogActivity } from "@/hooks/use-activity-log";
+import { useLoggedEntry } from "@/hooks/use-logged-entry";
 import { alertLogNotSaved } from "@/lib/log-error";
 import type { UserDeedConfig } from "@/types/deed";
 
@@ -179,6 +180,15 @@ export function QuranQuestionnaire({
     String(selectedDate.getMonth() + 1).padStart(2, "0"),
     String(selectedDate.getDate()).padStart(2, "0"),
   ].join("-");
+
+  useLoggedEntry(dateKey, config?.category_id.id, (entry) => {
+    const logged = entry?.value as { pages?: unknown; duration?: unknown } | null | undefined;
+    const amount = Number(isPages ? logged?.pages : logged?.duration);
+    const known = Number.isFinite(amount) && amount > 0;
+    setPreset(null);
+    setIsCustom(known);
+    setCustom(known ? amount : 0);
+  });
 
   const canSubmit = preset !== null || (isCustom && custom > 0);
 

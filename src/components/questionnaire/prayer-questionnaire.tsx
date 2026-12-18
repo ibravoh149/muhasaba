@@ -12,6 +12,7 @@ import { PrayerCheckList } from "@/components/questionnaire/prayer-check-list";
 import { QuestionnaireShell } from "@/components/questionnaire/questionnaire-shell";
 import { useAuth } from "@/context/auth";
 import { useLogActivity } from "@/hooks/use-activity-log";
+import { useLoggedEntry } from "@/hooks/use-logged-entry";
 import { useProfile } from "@/hooks/use-profile";
 import { alertLogNotSaved } from "@/lib/log-error";
 import type { UserDeedConfig } from "@/types/deed";
@@ -74,6 +75,12 @@ export function PrayerQuestionnaire({
     String(selectedDate.getMonth() + 1).padStart(2, "0"),
     String(selectedDate.getDate()).padStart(2, "0"),
   ].join("-");
+
+  useLoggedEntry(dateKey, config?.category_id.id, (entry) => {
+    const logged = (entry?.value as { prayers?: string[] } | null | undefined)?.prayers ?? [];
+    setIsExempt(showExemption && entry?.status === "exempt");
+    setSelected(new Set(logged.filter((p) => configuredPrayers.includes(p))));
+  });
 
   function togglePrayer(key: string) {
     setSelected((prev) => {

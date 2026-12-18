@@ -13,6 +13,7 @@ import { JumaatCheckList } from "@/components/questionnaire/jumaat-check-list";
 import { QuestionnaireShell } from "@/components/questionnaire/questionnaire-shell";
 import { useAuth } from "@/context/auth";
 import { useLogActivity } from "@/hooks/use-activity-log";
+import { useLoggedEntry } from "@/hooks/use-logged-entry";
 import { useProfile } from "@/hooks/use-profile";
 import { alertLogNotSaved } from "@/lib/log-error";
 import type { UserDeedConfig } from "@/types/deed";
@@ -48,6 +49,13 @@ export function JumaatQuestionnaire({
     String(selectedDate.getMonth() + 1).padStart(2, "0"),
     String(selectedDate.getDate()).padStart(2, "0"),
   ].join("-");
+
+  useLoggedEntry(dateKey, config?.category_id.id, (entry) => {
+    const logged = entry?.value as { attended?: boolean; rituals?: string[] } | null | undefined;
+    setIsExempt(isFemale && entry?.status === "exempt");
+    setAttended(typeof logged?.attended === "boolean" ? logged.attended : null);
+    setSelectedRituals(new Set(logged?.rituals ?? []));
+  });
 
   function toggleRitual(key: string) {
     setSelectedRituals((prev) => {
