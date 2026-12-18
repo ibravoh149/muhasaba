@@ -409,6 +409,14 @@ export default {
     confirmAction: 'حذف',
   },
   goalConfig: {
+    learningSetup: {
+      countQuestion: "كيف تريد احتسابه؟",
+      countSubtitle: "الدقائق تناسب الدروس والمحاضرات، والصفحات تناسب الكتب.",
+      byMinutes: "دقائق",
+      byPages: "صفحات",
+      target: "الهدف لكل يوم",
+      other: "قيمة أخرى",
+    },
     fastingSetup: {
       whenQuestion: "متى تصوم؟",
       whenSubtitle: "اختر الأيام التي تنوي صيامها. هذه الأيام فقط تُحتسب في نتيجتك.",

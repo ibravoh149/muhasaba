@@ -405,6 +405,14 @@ export default {
     confirmAction: 'Supprimer',
   },
   goalConfig: {
+    learningSetup: {
+      countQuestion: "Comment veux-tu le compter ?",
+      countSubtitle: "Les minutes conviennent aux cours et aux conférences. Les pages conviennent aux livres.",
+      byMinutes: "Minutes",
+      byPages: "Pages",
+      target: "Objectif par jour",
+      other: "Autre valeur",
+    },
     fastingSetup: {
       whenQuestion: "Quand jeûnes-tu ?",
       whenSubtitle: "Choisis les jours où tu comptes jeûner. Seuls ces jours comptent pour ton score.",

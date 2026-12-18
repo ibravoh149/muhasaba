@@ -405,6 +405,14 @@ export default {
     confirmAction: 'Delete',
   },
   goalConfig: {
+    learningSetup: {
+      countQuestion: "How do you want to count it?",
+      countSubtitle: "Minutes suit classes and lectures. Pages suit books.",
+      byMinutes: "Minutes",
+      byPages: "Pages",
+      target: "Target per day",
+      other: "Other amount",
+    },
     fastingSetup: {
       whenQuestion: "When do you fast?",
       whenSubtitle: "Pick the days you plan to fast. Only these days count towards your score.",

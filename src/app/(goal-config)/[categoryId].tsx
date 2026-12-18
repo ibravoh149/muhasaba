@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { CATEGORY_IMAGES } from '@/components/goal-config/category-images';
 import { FastingConfig } from '@/components/goal-config/fasting-config';
 import { JumaatConfig } from '@/components/goal-config/jumaat-config';
+import { LearningConfig } from '@/components/goal-config/learning-config';
 import { PrayerPickerConfig } from '@/components/goal-config/prayer-picker';
 import { QuranConfig } from '@/components/goal-config/quran-config';
 import { TahajjudConfig } from '@/components/goal-config/tahajjud-config';
@@ -74,6 +75,9 @@ export default function GoalConfigScreen() {
       break;
     case 'fasting':
       content = <FastingConfig configId={categoryId} existingConfig={existingConfig} />;
+      break;
+    case 'islamicLearning':
+      content = <LearningConfig configId={categoryId} existingConfig={existingConfig} />;
       break;
     default:
       content = <GenericConfigPlaceholder categoryKey={categoryKey} />;

@@ -11,6 +11,16 @@ type UpdateCategoryPayload =
   | (BasePayload & { key: 'tahajjud'; tahajjud: { target: number; frequency?: DeedFrequency } }) // we must not send frequency for tahajjud to the backend
   | (BasePayload & { key: 'jumaat'; jumaat: { target: number; frequency?: DeedFrequency } }) // we must not send frequency for jumaat to the backend
   | (BasePayload & {
+      key: 'islamicLearning';
+      islamicLearning: {
+        target: number;
+        target_format: 'fixed';
+        unit: 'pages' | 'minutes';
+        frequency: DeedFrequency;
+        target_days?: string[];
+      };
+    })
+  | (BasePayload & {
       key: 'fasting';
       fasting: {
         frequency: DeedFrequency;

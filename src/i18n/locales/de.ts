@@ -405,6 +405,14 @@ export default {
     confirmAction: 'Löschen',
   },
   goalConfig: {
+    learningSetup: {
+      countQuestion: "Wie möchtest du es zählen?",
+      countSubtitle: "Minuten passen zu Unterricht und Vorträgen. Seiten passen zu Büchern.",
+      byMinutes: "Minuten",
+      byPages: "Seiten",
+      target: "Ziel pro Tag",
+      other: "Anderer Wert",
+    },
     fastingSetup: {
       whenQuestion: "Wann fastest du?",
       whenSubtitle: "Wähle die Tage, an denen du fasten möchtest. Nur diese Tage zählen für deine Wertung.",
