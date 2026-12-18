@@ -16,6 +16,7 @@ import {
 } from "@/constants/theme";
 import { useAuth } from "@/context/auth";
 import { useLogActivity } from "@/hooks/use-activity-log";
+import { useLoggedEntry } from "@/hooks/use-logged-entry";
 import { useProfile } from "@/hooks/use-profile";
 import { alertLogNotSaved } from "@/lib/log-error";
 import type { UserDeedConfig } from "@/types/deed";
@@ -55,6 +56,14 @@ export function TahajjudQuestionnaire({
 
   const goalName = config ? t(`goals.${config.category_id.key}`) : "";
 
+  // A live timer can only be for tonight; an earlier day is entered by hand.
+  const isToday = selectedDate.toDateString() === new Date().toDateString();
+  const mode = !isToday && selectedMode === "live_timer" ? null : selectedMode;
+
+  useLoggedEntry(dateKey, config?.category_id.id, (entry) => {
+    setIsExempt(isFemale && entry?.status === "exempt");
+  });
+
   function reloadAuthSession() {
     if (user?.has_activity) return;
     retryRestore();
@@ -82,7 +91,7 @@ export function TahajjudQuestionnaire({
 
     // Navigate to the chosen mode's screen
     const params = `configId=${configId}&categoryId=${config?.category_id.id ?? ""}&date=${dateKey}`;
-    if (selectedMode === "log_duration") {
+    if (mode === "log_duration") {
       router.push(`/(questionnaire)/tahajjud-log?${params}`);
     } else {
       router.push(`/(questionnaire)/tahajjud-live?configId=${configId}&categoryId=${config?.category_id.id ?? ""}`);
@@ -98,7 +107,7 @@ export function TahajjudQuestionnaire({
     );
   }
 
-  const canSubmit = isExempt || selectedMode !== null;
+  const canSubmit = isExempt || mode !== null;
 
   return (
     <QuestionnaireShell
@@ -125,15 +134,17 @@ export function TahajjudQuestionnaire({
           <SelectOption
             label={t("questionnaire.tahajjud.logDuration")}
             description={t("questionnaire.tahajjud.logDurationDesc")}
-            selected={selectedMode === "log_duration"}
+            selected={mode === "log_duration"}
             onPress={() => setSelectedMode("log_duration")}
           />
-          <SelectOption
-            label={t("questionnaire.tahajjud.liveTimer")}
-            description={t("questionnaire.tahajjud.liveTimerDesc")}
-            selected={selectedMode === "live_timer"}
-            onPress={() => setSelectedMode("live_timer")}
-          />
+          {isToday ? (
+            <SelectOption
+              label={t("questionnaire.tahajjud.liveTimer")}
+              description={t("questionnaire.tahajjud.liveTimerDesc")}
+              selected={mode === "live_timer"}
+              onPress={() => setSelectedMode("live_timer")}
+            />
+          ) : null}
         </View>
       </View>
     </QuestionnaireShell>
