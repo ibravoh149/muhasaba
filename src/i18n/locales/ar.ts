@@ -355,6 +355,7 @@ export default {
   settings: {
     tab: 'الإعدادات',
     language: 'اللغة',
+    version: 'الإصدار {{version}}',
     account: 'الحساب',
     preferences: 'التفضيلات',
     notifications: 'الإشعارات',

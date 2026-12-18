@@ -3,6 +3,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Switch, View } from "react-na
 import { useTranslation } from "react-i18next";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import Constants from "expo-constants";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
@@ -275,6 +276,10 @@ export default function SettingsScreen() {
               />
             </View>
           </View>
+
+          <ThemedText style={styles.version}>
+            {t("settings.version", { version: Constants.expoConfig?.version ?? "" })}
+          </ThemedText>
         </View>
       </ScrollView>
 
@@ -384,6 +389,12 @@ const styles = StyleSheet.create({
   },
   section: {
     gap: Spacing.sm,
+  },
+  version: {
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.xs,
+    color: Palette.base500,
+    textAlign: "center",
   },
   sectionHeader: {
     fontFamily: Fonts.semiBold,

@@ -351,6 +351,7 @@ export default {
   settings: {
     tab: 'Einstellungen',
     language: 'Sprache',
+    version: 'Version {{version}}',
     account: 'Konto',
     preferences: 'Einstellungen',
     notifications: 'Benachrichtigungen',
