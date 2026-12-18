@@ -1,5 +1,14 @@
 import { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, ListRenderItem, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import {
+  ActivityIndicator,
+  FlatList,
+  ListRenderItem,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -12,7 +21,7 @@ import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
 import { useQuranChapters } from '@/hooks/use-quran-chapters';
 import { type QuranChapter, TOTAL_QURAN_PAGES } from '@/lib/quran-api';
-import { chapterOfPage, foldArabic, readBookmarks, readLastPage } from '@/lib/quran-reader-prefs';
+import { chapterOfPage, foldArabic, JUZ_COUNT, juzStartPage, readBookmarks, readLastPage } from '@/lib/quran-reader-prefs';
 import { flipInRtl } from '@/lib/rtl';
 
 type Params = {
@@ -121,6 +130,23 @@ export default function QuranSurahScreen() {
       {lastPage ? pageRow(lastPage, t('quranReader.continueFromLast')) : null}
       {bookmarks.map((page) => pageRow(page, t('quranReader.bookmark'), 'bookmark'))}
       <QuranDownloadCard />
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.juzRow}
+        style={styles.juzScroll}
+      >
+        {Array.from({ length: JUZ_COUNT }, (_, i) => i + 1).map((juz) => (
+          <Pressable
+            key={juz}
+            style={({ pressed }) => [styles.juzChip, pressed && styles.rowPressed]}
+            onPress={() => openPage(juzStartPage(juz))}
+            accessibilityRole="button"
+          >
+            <ThemedText style={styles.juzLabel}>{t('quranReader.juz', { juz })}</ThemedText>
+          </Pressable>
+        ))}
+      </ScrollView>
     </>
   );
 
@@ -246,6 +272,23 @@ const styles = StyleSheet.create({
   },
   rowPressed: {
     opacity: 0.7,
+  },
+  juzScroll: {
+    marginBottom: Spacing.sm,
+  },
+  juzRow: {
+    gap: Spacing.sm,
+  },
+  juzChip: {
+    backgroundColor: Palette.primaryShade1,
+    borderRadius: BorderRadius.full,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+  },
+  juzLabel: {
+    fontFamily: Fonts.medium,
+    fontSize: FontSizes.sm,
+    color: Palette.white,
   },
   pageRow: {
     flexDirection: 'row',

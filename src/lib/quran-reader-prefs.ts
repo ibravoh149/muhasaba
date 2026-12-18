@@ -62,6 +62,12 @@ const JUZ_START_PAGES = [
   482, 502, 522, 542, 562, 582,
 ];
 
+export const JUZ_COUNT = JUZ_START_PAGES.length;
+
+export function juzStartPage(juz: number): number {
+  return JUZ_START_PAGES[juz - 1] ?? 1;
+}
+
 export function juzOfPage(page: number): number {
   let juz = 1;
   for (let i = 0; i < JUZ_START_PAGES.length; i++) {
