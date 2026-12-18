@@ -146,6 +146,25 @@ export function ReadQuranCard() {
   );
 }
 
+export function LibraryCard() {
+  const { t } = useTranslation();
+  const router = useRouter();
+  return (
+    <Pressable
+      style={({ pressed }) => [styles.quranCard, pressed && styles.quranCardPressed]}
+      onPress={() => router.push("/(screens)/library")}
+      accessibilityRole="button"
+    >
+      <Ionicons name="library-outline" size={22} color={Palette.accent} />
+      <View style={styles.quranCardText}>
+        <ThemedText style={styles.quranCardTitle}>{t("dashboard.library")}</ThemedText>
+        <ThemedText style={styles.quranCardSubtitle}>{t("dashboard.librarySubtitle")}</ThemedText>
+      </View>
+      <Ionicons name="chevron-forward" size={16} color={Palette.base500} style={flipInRtl} />
+    </Pressable>
+  );
+}
+
 export function DashboardHeader({ onInfoPress }: Readonly<{ onInfoPress?: () => void }> = {}) {
   const { user } = useAuth();
   const router = useRouter();

@@ -12,6 +12,7 @@ import {
 import { DailySummarySheet } from "@/components/daily-summary-sheet";
 import {
   DashboardHeader,
+  LibraryCard,
   NextPrayerCard,
   ReadQuranCard,
 } from "@/components/dashboard-components";
@@ -90,6 +91,7 @@ export default function HomeScreen() {
       >
         <NextPrayerCard />
         <ReadQuranCard />
+        <LibraryCard />
 
         <GoalsList
           configs={configs}
