@@ -9,6 +9,7 @@ import { Coordinates, PrayerTimes } from 'adhan';
 import { getCalculationParams, loadPrayerSettings } from '@/hooks/use-calculation-method';
 import type { PrayerKey } from '@/hooks/use-prayer-times';
 import { api } from '@/lib/api';
+import type { ProfileResponse } from '@/types/user';
 
 const DAILY_REMINDER_ID = 'daily-reminder';
 const ADHAN_PREFIX = 'adhan-';
@@ -58,6 +59,8 @@ export async function scheduleDailyReminder(
   body: string,
 ): Promise<void> {
   await Notifications.cancelScheduledNotificationAsync(DAILY_REMINDER_ID).catch(() => {});
+  // The server's reminder knows when the day is already logged; two would be one too many.
+  if (await serverSendsReminders()) return;
 
   await Notifications.scheduleNotificationAsync({
     identifier: DAILY_REMINDER_ID,
@@ -158,6 +161,23 @@ export async function registerForPushNotifications(): Promise<void> {
   await api.patch('/users/update-notification-setting', {
     push_notification_token: token,
   });
+  if (await serverSendsReminders()) await cancelDailyReminder().catch(() => {});
+}
+
+/** True when the server has what it needs to push this phone its daily reminder. */
+async function serverSendsReminders(): Promise<boolean> {
+  try {
+    const token = await getExpoPushToken();
+    if (!token) return false;
+    const { data } = await api.get<ProfileResponse>('/users/profile');
+    return (
+      !!data.location?.timezone &&
+      data.notification?.has_subscribed_for_push_notification === true &&
+      (data.notification.push_notification_tokens ?? []).includes(token)
+    );
+  } catch {
+    return false;
+  }
 }
 
 // Before logging out, so this device stops getting the account's pushes.

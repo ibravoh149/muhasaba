@@ -54,7 +54,8 @@ function NotificationDeepLinker() {
     const key = `${notif.request.identifier}-${notif.date}`;
     if (key === handled.current) return;
     handled.current = key;
-    if (notif.request.identifier === 'daily-reminder') {
+    const pushType = (notif.request.content.data as { type?: string } | null)?.type;
+    if (notif.request.identifier === 'daily-reminder' || pushType === 'daily_reminder') {
       router.push('/(screens)/daily-check');
       return;
     }
