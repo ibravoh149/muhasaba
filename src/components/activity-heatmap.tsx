@@ -279,7 +279,7 @@ export function ActivityHeatmap({
       <View style={styles.gridSection}>
         <View style={styles.row}>
           {dayLabels.map((label) => (
-            <View key={label} style={styles.cell}>
+            <View key={label} style={styles.dayLabelCell}>
               <ThemedText style={styles.dayLabel}>{label}</ThemedText>
             </View>
           ))}
@@ -496,9 +496,14 @@ const styles = StyleSheet.create({
   },
   cell: {
     flex: 1,
-    aspectRatio: 1,
+    aspectRatio: 1.25,
     alignItems: "center",
     justifyContent: "center",
+  },
+  dayLabelCell: {
+    flex: 1,
+    alignItems: "center",
+    paddingVertical: 6,
   },
   dayLabel: {
     fontFamily: Fonts.medium,
