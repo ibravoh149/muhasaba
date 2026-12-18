@@ -38,6 +38,7 @@ import {
   useJoinChallenge,
   useJoinRequests,
   useLeaveChallenge,
+  usePublishChallenge,
   useRespondToJoinRequest,
 } from '@/hooks/use-challenges';
 import { useAddDeedCategories, useUserDeedConfigs } from '@/hooks/use-deed-configs';
@@ -176,6 +177,7 @@ export default function ChallengeDetailScreen() {
   const join = useJoinChallenge();
   const leave = useLeaveChallenge();
   const remove = useDeleteChallenge();
+  const publish = usePublishChallenge();
   const cancelRequest = useCancelJoinRequest();
   const declineInvite = useDeclineInvite();
   const respond = useRespondToJoinRequest();
@@ -243,6 +245,8 @@ export default function ChallengeDetailScreen() {
   const image = challengeImage(category?.key);
   const isOngoing = hasStarted(challenge.start_date);
   const isEnded = !!challenge.ended;
+  // Left behind when publishing failed on the create screen; only its creator sees it.
+  const isDraft = challenge.status === 'draft' && isCreator;
   const phase = isEnded ? 'ended' : isOngoing ? 'ongoing' : 'upcoming';
   const isPending = !isJoined && challenge.hasPendingRequest;
   // Public, the creator, or invited by the creator: joining needs no approval.
@@ -307,7 +311,7 @@ export default function ChallengeDetailScreen() {
     leaderboard.data?.mode === 'group' ? leaderboard.data.summary.participant_count : leaderboard.data?.totalDocs;
 
   const actionError =
-    join.error ?? addGoal.error ?? leave.error ?? remove.error ?? respond.error ?? cancelRequest.error ?? declineInvite.error;
+    join.error ?? addGoal.error ?? leave.error ?? remove.error ?? publish.error ?? respond.error ?? cancelRequest.error ?? declineInvite.error;
   const joinBusy = join.isPending || addGoal.isPending;
 
   function joinLabelKey(kind: 'join' | 'request') {
@@ -437,16 +441,20 @@ export default function ChallengeDetailScreen() {
             </View>
 
             <View style={styles.sheetMenu}>
-              <SheetMenuItem
-                icon="people-outline"
-                title={t('challengeDetail.inviteMembers')}
-                description={t('challengeDetail.inviteMembersDesc')}
-                onPress={() => {
-                  setMoreOptionsVisible(false);
-                  router.push({ pathname: '/(screens)/challenge-invite', params: { id: challenge.id } });
-                }}
-              />
-              <View style={styles.sheetDivider} />
+              {(isJoined || isCreator) && !challenge.ended && (
+                <>
+                  <SheetMenuItem
+                    icon="people-outline"
+                    title={t('challengeDetail.inviteMembers')}
+                    description={t('challengeDetail.inviteMembersDesc')}
+                    onPress={() => {
+                      setMoreOptionsVisible(false);
+                      router.push({ pathname: '/(screens)/challenge-invite', params: { id: challenge.id } });
+                    }}
+                  />
+                  <View style={styles.sheetDivider} />
+                </>
+              )}
               <SheetMenuItem
                 icon="share-social-outline"
                 title={t('challengeDetail.shareChallenge')}
@@ -758,7 +766,14 @@ export default function ChallengeDetailScreen() {
             disabled={cancelRequest.isPending}
           />
         )}
-        {!isJoined && !isPending && !canJoinDirectly && (
+        {isDraft && (
+          <ThemedButton
+            label={t('challengeCreate.publishBtn')}
+            onPress={() => publish.mutate(challenge.id)}
+            loading={publish.isPending}
+          />
+        )}
+        {!isDraft && !isJoined && !isPending && !canJoinDirectly && (
           <ThemedButton
             label={t(joinLabelKey('request'))}
             onPress={handleJoin}
@@ -766,7 +781,7 @@ export default function ChallengeDetailScreen() {
             icon={<Ionicons name="person-add-outline" size={16} color={Palette.white} />}
           />
         )}
-        {!isJoined && !isPending && canJoinDirectly && (
+        {!isDraft && !isJoined && !isPending && canJoinDirectly && (
           <ThemedButton
             label={t(joinLabelKey('join'))}
             onPress={handleJoin}

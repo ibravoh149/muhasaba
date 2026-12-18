@@ -1,3 +1,5 @@
+import { useRef } from 'react';
+
 import {
   useInfiniteQuery,
   useMutation,
@@ -168,12 +170,31 @@ function useInvalidateChallenges() {
 // create screen does both in one go.
 export function useCreateChallenge() {
   const invalidate = useInvalidateChallenges();
+  // The draft from an attempt whose publish step failed, so trying again publishes
+  // that one instead of leaving a second draft behind.
+  const saved = useRef<{ key: string; draft: CreatedDraft } | null>(null);
   return useMutation({
     mutationFn: async (body: CreateChallengeBody) => {
-      const { data: draft } = await api.post<CreatedDraft>('/challenges', body);
+      const key = JSON.stringify(body);
+      let draft = saved.current?.key === key ? saved.current.draft : null;
+      if (!draft) {
+        draft = (await api.post<CreatedDraft>('/challenges', body)).data;
+        saved.current = { key, draft };
+      }
       await api.patch(`/challenges/${draft.id}/publish`);
+      saved.current = null;
       return draft;
     },
+    // Also after a failure: a draft may have been saved and belongs in the Created list.
+    onSettled: invalidate,
+  });
+}
+
+/** Publishes a draft that was left behind when publishing failed. */
+export function usePublishChallenge() {
+  const invalidate = useInvalidateChallenges();
+  return useMutation({
+    mutationFn: (id: string) => api.patch(`/challenges/${id}/publish`),
     onSuccess: invalidate,
   });
 }

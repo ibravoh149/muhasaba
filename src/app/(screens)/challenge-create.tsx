@@ -315,7 +315,17 @@ export default function ChallengeCreateScreen() {
     <>
       <Sheet visible={sheet === 'category'} title={t('challengeCreate.categoryLabel')} onClose={() => setSheet(null)}>
         {categories.length === 0 ? (
-          <ThemedText style={styles.sheetEmpty}>{t('challengeCreate.noTrackedGoals')}</ThemedText>
+          <>
+            <ThemedText style={styles.sheetEmpty}>{t('challengeCreate.noTrackedGoals')}</ThemedText>
+            <ThemedButton
+              label={t('challengeCreate.goToGoals')}
+              variant="secondary"
+              onPress={() => {
+                setSheet(null);
+                router.navigate('/(tabs)/goals');
+              }}
+            />
+          </>
         ) : (
           categories.map((cat) => (
             <SelectOption
