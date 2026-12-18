@@ -10,6 +10,7 @@ import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
 import { useDailySummary } from '@/hooks/use-daily-summary';
 import { formatMinutes } from '@/lib/format-duration';
+import { flipInRtl } from '@/lib/rtl';
 import type { DailySummaryCategory, DeedStatus } from '@/types/deed';
 
 type DayMeta = { color: string; dayKey: string; msgKey: string };
@@ -189,6 +190,81 @@ function CategoryRow({
   );
 }
 
+function todayKey(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** One line for a logged goal: what was done, in the fewest words. */
+function useLoggedSummary() {
+  const { t } = useTranslation();
+  return (item: DailySummaryCategory): string => {
+    if (item.status === 'exempt') return t('dashboard.statusExempt');
+    const value = item.value ?? {};
+    if (typeof value.duration === 'number') return formatMinutes(t, value.duration);
+    if (typeof value.pages === 'number') return t('dashboard.detailPages', { count: value.pages });
+    if (typeof value.pages === 'string' && /^\d+-\d+$/.test(value.pages)) {
+      return t('dashboard.detailPagesRange', { range: value.pages.replace('-', '–') });
+    }
+    if (typeof value.attended === 'boolean') {
+      return value.attended ? t('questionnaire.jumaat.yes') : t('questionnaire.jumaat.no');
+    }
+    return item.score === null ? '' : `${Math.round(item.score * 100)}%`;
+  };
+}
+
+function GoalRow({
+  item,
+  onPress,
+}: Readonly<{ item: DailySummaryCategory; onPress?: () => void }>) {
+  const { t } = useTranslation();
+  const summarise = useLoggedSummary();
+  const logged = item.status !== null;
+  return (
+    <Pressable
+      style={({ pressed }) => [styles.goalRow, pressed && styles.goalRowPressed]}
+      onPress={onPress}
+      disabled={!onPress}
+      accessibilityRole={onPress ? 'button' : undefined}
+    >
+      <View style={[styles.goalMark, logged && styles.goalMarkLogged]}>
+        {logged ? <Ionicons name="checkmark" size={14} color={Palette.white} /> : null}
+      </View>
+      <ThemedText style={styles.goalName} numberOfLines={1}>
+        {t(`goals.${item.category.key}`, { defaultValue: item.category.name })}
+      </ThemedText>
+      {logged ? <ThemedText style={styles.goalValue}>{summarise(item)}</ThemedText> : null}
+      {onPress ? <Ionicons name="chevron-forward" size={16} color={Palette.base600} style={flipInRtl} /> : null}
+    </Pressable>
+  );
+}
+
+function GoalGroup({
+  title,
+  items,
+  onGoalPress,
+}: Readonly<{
+  title: string;
+  items: DailySummaryCategory[];
+  onGoalPress?: (categoryId: string, categoryKey: string) => void;
+}>) {
+  if (items.length === 0) return null;
+  return (
+    <View>
+      <ThemedText style={styles.groupTitle}>{title}</ThemedText>
+      {items.map((item, i) => (
+        <View key={item.category.id}>
+          {i > 0 ? <View style={styles.goalDivider} /> : null}
+          <GoalRow
+            item={item}
+            onPress={onGoalPress ? () => onGoalPress(item.category.id, item.category.key) : undefined}
+          />
+        </View>
+      ))}
+    </View>
+  );
+}
+
 export function DailySummarySheet({
   visible,
   onClose,
@@ -220,6 +296,11 @@ export function DailySummarySheet({
       }).format(new Date(date + 'T00:00:00'))
     : '';
 
+  const isToday = date === todayKey();
+  const allRows = data?.categories ?? [];
+  const loggedRows = allRows.filter((c) => c.was_expected && c.status !== null);
+  const openRows = allRows.filter((c) => c.was_expected && c.status === null);
+
   const rows = filterCategoryId
     ? (data?.categories ?? []).filter(c => c.category.id === filterCategoryId)
     : (data?.categories ?? []).filter(c => c.was_expected);
@@ -240,22 +321,24 @@ export function DailySummarySheet({
             </>
           ) : (
             <>
-              {/* Hero */}
-              <View style={styles.hero}>
-                <View style={[styles.iconBox, { backgroundColor: dayMeta.color }]} />
-                <ThemedText style={styles.dateText}>{formattedDate}</ThemedText>
-                <ThemedText style={styles.subtitle}>{t('dashboard.summarySubtitle')}</ThemedText>
-              </View>
-
-              {/* Score section */}
               <View style={styles.scoreSection}>
-                <ThemedText style={styles.overallLabel}>{t('dashboard.overallCompletion')}</ThemedText>
+                <View>
+                  <ThemedText style={styles.dateTitle}>{formattedDate}</ThemedText>
+                  {isToday ? <ThemedText style={styles.subtitle}>{t('dashboard.today')}</ThemedText> : null}
+                </View>
                 {isLoading ? (
                   <ThemedText style={styles.loadingText}>{t('dashboard.loading')}</ThemedText>
                 ) : (
                   <>
-                    <ThemedText style={styles.bigPct}>{combinedPct ?? 0}%</ThemedText>
-                    <ThemedText style={styles.dayMessage}>{t(dayMeta.msgKey)}</ThemedText>
+                    <View style={styles.scoreRow}>
+                      <ThemedText style={styles.bigPct}>{combinedPct ?? 0}%</ThemedText>
+                      <ThemedText style={styles.scoreCount}>
+                        {t('dashboard.goalsLogged', {
+                          done: loggedRows.length,
+                          total: loggedRows.length + openRows.length,
+                        })}
+                      </ThemedText>
+                    </View>
                     <ProgressBar progress={combinedPct ?? 0} height={6} />
                     <View style={styles.dayLabelRow}>
                       <View style={[styles.dot, { backgroundColor: Palette.accent }]} />
@@ -265,23 +348,24 @@ export function DailySummarySheet({
                 )}
               </View>
 
-              {/* Category breakdown */}
-              {!isLoading && rows.length > 0 && (
+              {!isLoading && (
                 <>
-                  <View style={styles.divider} />
-                  <View style={styles.categories}>
-                    {rows.map(item => (
-                      <CategoryRow key={item.category.id} item={item} onGoalPress={onGoalPress} />
-                    ))}
-                  </View>
+                  <GoalGroup title={t('dashboard.groupLogged')} items={loggedRows} onGoalPress={onGoalPress} />
+                  <GoalGroup
+                    title={t(isToday ? 'dashboard.groupNotYet' : 'dashboard.statusMissed')}
+                    items={openRows}
+                    onGoalPress={onGoalPress}
+                  />
                 </>
               )}
             </>
           )}
 
-          <Pressable style={styles.gotItButton} onPress={onClose}>
-            <ThemedText style={styles.gotItText}>{t('dashboard.gotIt')}</ThemedText>
-          </Pressable>
+          {filterCategoryId ? (
+            <Pressable style={styles.gotItButton} onPress={onClose}>
+              <ThemedText style={styles.gotItText}>{t('dashboard.gotIt')}</ThemedText>
+            </Pressable>
+          ) : null}
         </View>
       </ScrollView>
     </BottomSheet>
@@ -294,49 +378,86 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.md,
     gap: Spacing.lg,
   },
-  hero: {
-    alignItems: 'center',
-    gap: Spacing.xs,
-    paddingTop: Spacing.xs,
-  },
-  iconBox: {
-    width: 56,
-    height: 56,
-    borderRadius: BorderRadius.md,
-    marginBottom: Spacing.xs,
-  },
   dateText: {
     fontFamily: Fonts.semiBold,
     fontSize: FontSizes.md,
     color: Palette.white,
     textAlign: 'center',
   },
+  dateTitle: {
+    fontFamily: Fonts.semiBold,
+    fontSize: FontSizes.lg,
+    color: Palette.white,
+  },
   subtitle: {
     fontFamily: Fonts.regular,
     fontSize: FontSizes.sm,
     color: Palette.base400,
-    textAlign: 'center',
+    marginTop: 2,
+  },
+  scoreRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: Spacing.md,
+  },
+  scoreCount: {
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.sm,
+    color: Palette.base400,
+  },
+  groupTitle: {
+    fontFamily: Fonts.medium,
+    fontSize: FontSizes.xs,
+    color: Palette.base500,
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+    marginBottom: Spacing.xs,
+  },
+  goalRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    paddingVertical: 14,
+  },
+  goalRowPressed: {
+    opacity: 0.6,
+  },
+  goalMark: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 1.5,
+    borderColor: Palette.base600,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  goalMarkLogged: {
+    borderWidth: 0,
+    backgroundColor: Palette.primary,
+  },
+  goalName: {
+    flex: 1,
+    fontFamily: Fonts.medium,
+    fontSize: FontSizes.md,
+    color: Palette.white,
+  },
+  goalValue: {
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.sm,
+    color: Palette.base400,
+  },
+  goalDivider: {
+    height: 1,
+    backgroundColor: Palette.secondaryTint,
   },
   scoreSection: {
     gap: Spacing.sm,
-  },
-  overallLabel: {
-    fontFamily: Fonts.medium,
-    fontSize: FontSizes.xs,
-    color: Palette.base400,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
   },
   bigPct: {
     fontFamily: Fonts.bold,
     fontSize: 48,
     color: Palette.white,
     lineHeight: 52,
-  },
-  dayMessage: {
-    fontFamily: Fonts.regular,
-    fontSize: FontSizes.sm,
-    color: Palette.base300,
   },
   dayLabelRow: {
     flexDirection: 'row',
@@ -353,14 +474,6 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.medium,
     fontSize: FontSizes.sm,
     color: Palette.base300,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: Palette.secondaryTint,
-    marginHorizontal: -Spacing.lg,
-  },
-  categories: {
-    gap: Spacing.md,
   },
   gotItButton: {
     backgroundColor: Palette.primary,
