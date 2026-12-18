@@ -4,10 +4,13 @@ import { type QuranChapter, TOTAL_QURAN_PAGES } from './quran-api';
 
 const PREFS_KEY = 'quran-reader-prefs';
 const LAST_PAGE_KEY = 'quran-last-page';
+const BOOKMARKS_KEY = 'quran-bookmarks';
 
-export type ReaderPrefs = { showTranslation: boolean; paperMode: 'light' | 'dark' };
+export const TEXT_SCALES: readonly number[] = [1, 1.2, 1.4];
 
-export const DEFAULT_READER_PREFS: ReaderPrefs = { showTranslation: true, paperMode: 'light' };
+export type ReaderPrefs = { showTranslation: boolean; paperMode: 'light' | 'dark'; textScale: number };
+
+export const DEFAULT_READER_PREFS: ReaderPrefs = { showTranslation: true, paperMode: 'light', textScale: 1 };
 
 export async function readReaderPrefs(): Promise<ReaderPrefs> {
   try {
@@ -15,6 +18,7 @@ export async function readReaderPrefs(): Promise<ReaderPrefs> {
     return {
       showTranslation: typeof saved.showTranslation === 'boolean' ? saved.showTranslation : DEFAULT_READER_PREFS.showTranslation,
       paperMode: saved.paperMode === 'dark' ? 'dark' : DEFAULT_READER_PREFS.paperMode,
+      textScale: TEXT_SCALES.find((scale) => scale === saved.textScale) ?? DEFAULT_READER_PREFS.textScale,
     };
   } catch {
     return DEFAULT_READER_PREFS;
@@ -32,6 +36,24 @@ export async function readLastPage(): Promise<number | null> {
 
 export function saveLastPage(page: number) {
   AsyncStorage.setItem(LAST_PAGE_KEY, String(page)).catch(() => {});
+}
+
+export async function readBookmarks(): Promise<number[]> {
+  try {
+    const saved = JSON.parse((await AsyncStorage.getItem(BOOKMARKS_KEY)) ?? '[]') as unknown;
+    if (!Array.isArray(saved)) return [];
+    return saved.filter((p): p is number => Number.isInteger(p) && p >= 1 && p <= TOTAL_QURAN_PAGES);
+  } catch {
+    return [];
+  }
+}
+
+export function toggleBookmark(bookmarks: readonly number[], page: number): number[] {
+  const next = bookmarks.includes(page)
+    ? bookmarks.filter((p) => p !== page)
+    : [...bookmarks, page].sort((a, b) => a - b);
+  AsyncStorage.setItem(BOOKMARKS_KEY, JSON.stringify(next)).catch(() => {});
+  return next;
 }
 
 // First page of each juz in the 604-page Madinah mushaf.

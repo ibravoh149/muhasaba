@@ -12,7 +12,7 @@ import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
 import { useQuranChapters } from '@/hooks/use-quran-chapters';
 import { type QuranChapter, TOTAL_QURAN_PAGES } from '@/lib/quran-api';
-import { chapterOfPage, foldArabic, readLastPage } from '@/lib/quran-reader-prefs';
+import { chapterOfPage, foldArabic, readBookmarks, readLastPage } from '@/lib/quran-reader-prefs';
 import { flipInRtl } from '@/lib/rtl';
 
 type Params = {
@@ -67,9 +67,11 @@ export default function QuranSurahScreen() {
   }, [chapters, query]);
 
   const [lastPage, setLastPage] = useState<number | null>(null);
+  const [bookmarks, setBookmarks] = useState<number[]>([]);
   useFocusEffect(
     useCallback(() => {
       readLastPage().then(setLastPage).catch(() => {});
+      readBookmarks().then(setBookmarks).catch(() => {});
     }, []),
   );
   const typedPage = /^\d+$/.test(query.trim()) ? Number(query.trim()) : null;
@@ -93,13 +95,14 @@ export default function QuranSurahScreen() {
   );
   const handleSelect = useCallback((chapter: QuranChapter) => openPage(chapter.pages[0]), [openPage]);
 
-  const pageRow = (page: number, title: string) => (
+  const pageRow = (page: number, title: string, icon: 'bookmark' | 'bookmark-outline' = 'bookmark-outline') => (
     <Pressable
+      key={`${icon}-${page}`}
       style={({ pressed }) => [styles.pageRow, pressed && styles.rowPressed]}
       onPress={() => openPage(page)}
       accessibilityRole="button"
     >
-      <Ionicons name="bookmark-outline" size={20} color={Palette.primaryShade3} />
+      <Ionicons name={icon} size={20} color={icon === 'bookmark' ? Palette.accent : Palette.primaryShade3} />
       <View style={styles.chapterInfo}>
         <ThemedText style={styles.chapterName}>{title}</ThemedText>
         <ThemedText style={styles.chapterMeta}>
@@ -116,6 +119,7 @@ export default function QuranSurahScreen() {
   ) : (
     <>
       {lastPage ? pageRow(lastPage, t('quranReader.continueFromLast')) : null}
+      {bookmarks.map((page) => pageRow(page, t('quranReader.bookmark'), 'bookmark'))}
       <QuranDownloadCard />
     </>
   );

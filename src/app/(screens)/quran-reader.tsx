@@ -31,7 +31,7 @@ import { useLogActivity } from '@/hooks/use-activity-log';
 import { useDailySummary } from '@/hooks/use-daily-summary';
 import { mushafFontQuery, useMushafFont, useSurahNamesFont } from '@/hooks/use-mushaf-font';
 import { useQuranChapters } from '@/hooks/use-quran-chapters';
-import { useQuranPage } from '@/hooks/use-quran-page';
+import { useQuranPage, useSavedArabicPage } from '@/hooks/use-quran-page';
 import { alertLogNotSaved } from '@/lib/log-error';
 import { surahNameGlyphs } from '@/lib/mushaf-fonts';
 import {
@@ -46,10 +46,13 @@ import {
   chapterOfPage,
   DEFAULT_READER_PREFS,
   juzOfPage,
+  readBookmarks,
   type ReaderPrefs,
   readReaderPrefs,
   saveLastPage,
   saveReaderPrefs,
+  TEXT_SCALES,
+  toggleBookmark,
 } from '@/lib/quran-reader-prefs';
 import { flipInRtl } from '@/lib/rtl';
 
@@ -118,6 +121,7 @@ const DARK_THEME: PaperTheme = {
 // swiping right advances forward — matching a physical Quran.
 const ALL_PAGES_RTL = Array.from({ length: TOTAL_QURAN_PAGES }, (_, i) => TOTAL_QURAN_PAGES - i);
 const VIEWABILITY_CONFIG = { viewAreaCoveragePercentThreshold: 50 };
+const NOOP = () => {};
 
 function todayKey(): string {
   const d = new Date();
@@ -128,7 +132,9 @@ function getChapterIdForVerse(verseKey: string): number {
   return Number.parseInt(verseKey.split(':')[0], 10);
 }
 
-function stripHtml(text: string): string {
+function stripHtml(raw: string): string {
+  // Footnote markers are numbers in <sup>; without their notes they only add noise.
+  const text = raw.replace(/<sup[^>]*>.*?<\/sup>/g, '');
   let result = '';
   let inTag = false;
   for (const ch of text) {
@@ -143,6 +149,7 @@ function stripHtml(text: string): string {
 
 function ProgressHeader({
   mode,
+  showProgress,
   pagesRead,
   liveSeconds,
   targetMin,
@@ -152,8 +159,10 @@ function ProgressHeader({
   onBack,
   onTogglePaper,
   onToggleTranslation,
+  onChangeTextSize,
 }: Readonly<{
   mode: string;
+  showProgress: boolean;
   pagesRead: number;
   liveSeconds: number;
   targetMin: number;
@@ -163,6 +172,7 @@ function ProgressHeader({
   onBack: () => void;
   onTogglePaper: () => void;
   onToggleTranslation: () => void;
+  onChangeTextSize: () => void;
 }>) {
   const { t } = useTranslation();
   const isPages = mode === 'pages';
@@ -184,9 +194,24 @@ function ProgressHeader({
         <Ionicons name="chevron-back" size={22} color={Palette.white} style={flipInRtl} />
       </Pressable>
       <View style={styles.progressArea}>
-        <ThemedText style={styles.progressLabel}>{progressLabel}</ThemedText>
-        <ProgressBar progress={progress} />
+        {showProgress ? (
+          <>
+            <ThemedText style={styles.progressLabel}>{progressLabel}</ThemedText>
+            <ProgressBar progress={progress} />
+          </>
+        ) : null}
       </View>
+      {hasTranslationSupport && showTranslation ? (
+        <Pressable
+          style={styles.headerBtn}
+          onPress={onChangeTextSize}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={t('quranReader.textSizeLabel')}
+        >
+          <Ionicons name="text-outline" size={20} color={Palette.white} />
+        </Pressable>
+      ) : null}
       {hasTranslationSupport ? (
         <Pressable
           style={styles.headerBtn}
@@ -258,10 +283,12 @@ function VerseCard({
   verse,
   theme,
   family,
+  textScale,
 }: Readonly<{
   verse: QuranVerse;
   theme: PaperTheme;
   family?: string;
+  textScale: number;
 }>) {
   const rawTranslation = verse.translations?.[0]?.text;
   const translation = rawTranslation ? stripHtml(rawTranslation) : undefined;
@@ -276,7 +303,10 @@ function VerseCard({
       {family && verse.words ? (
         <Text
           allowFontScaling={false}
-          style={[styles.mushafVerse, { fontFamily: family, color: theme.arabicText }]}
+          style={[
+            styles.mushafVerse,
+            { fontFamily: family, color: theme.arabicText, fontSize: 25 * textScale, lineHeight: 50 * textScale },
+          ]}
         >
           {verse.words.map((word, i) => (
             <Fragment key={i}>
@@ -291,14 +321,24 @@ function VerseCard({
           ))}
         </Text>
       ) : (
-        <ThemedText style={[styles.arabicText, { color: theme.arabicText }]}>
+        <ThemedText
+          style={[
+            styles.arabicText,
+            { color: theme.arabicText, fontSize: 22 * textScale, lineHeight: 62 * textScale },
+          ]}
+        >
           {verse.text_uthmani}
         </ThemedText>
       )}
       {translation ? (
         <>
           <View style={[styles.verseDivider, { backgroundColor: theme.divider }]} />
-          <ThemedText style={[styles.translationText, { color: theme.translationText }]}>
+          <ThemedText
+            style={[
+              styles.translationText,
+              { color: theme.translationText, fontSize: FontSizes.sm * textScale, lineHeight: 21 * textScale },
+            ]}
+          >
             {translation}
           </ThemedText>
         </>
@@ -467,11 +507,13 @@ function CardPageContent({
   verses,
   chapters,
   theme,
+  textScale,
 }: Readonly<{
   pageNumber: number;
   verses: QuranVerse[];
   chapters: QuranChapter[] | undefined;
   theme: PaperTheme;
+  textScale: number;
 }>) {
   const { t } = useTranslation();
   const hasGlyphs = verses.every((v) => v.words && v.words.length > 0);
@@ -503,7 +545,13 @@ function CardPageContent({
         if (item.type === 'surah') {
           return <SurahBanner key={`surah-${item.chapter.id}`} chapter={item.chapter} theme={theme} />;
         }
-        return <VerseCard key={item.verse.verse_key} verse={item.verse} theme={theme} family={family} />;
+        return <VerseCard
+            key={item.verse.verse_key}
+            verse={item.verse}
+            theme={theme}
+            family={family}
+            textScale={textScale}
+          />;
       })}
       <ThemedText style={[styles.pageNumber, { color: theme.pageNumColor }]}>
         {t('quranReader.pageIndicator', { page: pageNumber })}
@@ -519,14 +567,27 @@ function QuranPageView({
   chapters,
   translationId,
   theme,
+  textScale,
+  onReadyChange,
 }: Readonly<{
   pageNumber: number;
   chapters: QuranChapter[] | undefined;
   translationId: number | undefined;
   theme: PaperTheme;
+  textScale: number;
+  onReadyChange: (page: number, ready: boolean) => void;
 }>) {
   const { t } = useTranslation();
-  const { data: verses, isPending, isError, refetch } = useQuranPage(pageNumber, translationId);
+  const page = useQuranPage(pageNumber, translationId);
+  const { isError, refetch } = page;
+  // Offline with the Quran saved in another language: show its Arabic rather than an error.
+  const saved = useSavedArabicPage(pageNumber, isError && translationId !== undefined);
+  const verses = page.data ?? (isError ? saved.data : undefined);
+  const isPending = page.isPending || (isError && translationId !== undefined && saved.isPending);
+  const ready = !isPending && !!verses;
+  useEffect(() => {
+    onReadyChange(pageNumber, ready);
+  }, [onReadyChange, pageNumber, ready]);
 
   if (isPending) {
     return (
@@ -536,7 +597,7 @@ function QuranPageView({
     );
   }
 
-  if (isError || !verses) {
+  if (!verses) {
     return (
       <View style={[styles.pageCenter, { backgroundColor: theme.pageBg }]}>
         <ThemedText style={styles.errorText}>{t('quranReader.pageError')}</ThemedText>
@@ -549,7 +610,13 @@ function QuranPageView({
 
   if (translationId !== undefined) {
     return (
-      <CardPageContent pageNumber={pageNumber} verses={verses} chapters={chapters} theme={theme} />
+      <CardPageContent
+        pageNumber={pageNumber}
+        verses={verses}
+        chapters={chapters}
+        theme={theme}
+        textScale={textScale}
+      />
     );
   }
 
@@ -618,11 +685,13 @@ export default function QuranReaderScreen() {
   const params = useLocalSearchParams<Params>();
   const startPageNum = Number.parseInt(params.startPage ?? '1', 10) || 1;
   const targetMinNum = Number.parseInt(params.targetMin ?? '1', 10) || 1;
+  // Opened without a goal: just reading, nothing is timed or logged.
+  const hasGoal = !!params.configId;
 
   const { language, languageLoaded } = useLanguage();
   const hasTranslationSupport = languageLoaded && TRANSLATION_IDS[language] !== undefined;
   const [prefs, setPrefs] = useState<ReaderPrefs>(DEFAULT_READER_PREFS);
-  const { showTranslation, paperMode } = prefs;
+  const { showTranslation, paperMode, textScale } = prefs;
   useEffect(() => {
     readReaderPrefs().then(setPrefs).catch(() => {});
   }, []);
@@ -632,6 +701,11 @@ export default function QuranReaderScreen() {
     saveReaderPrefs(next);
   }
   const [currentPage, setCurrentPage] = useState(startPageNum);
+  const [bookmarks, setBookmarks] = useState<number[]>([]);
+  useEffect(() => {
+    readBookmarks().then(setBookmarks).catch(() => {});
+  }, []);
+  const isBookmarked = bookmarks.includes(currentPage);
 
   const theme = paperMode === 'light' ? LIGHT_THEME : DARK_THEME;
   const effectiveTranslationId =
@@ -646,6 +720,7 @@ export default function QuranReaderScreen() {
     onPageChange,
     pauseReading,
     resumeReading,
+    setPageReady,
     setBaseline,
     markPrompted,
     clearSession,
@@ -655,7 +730,7 @@ export default function QuranReaderScreen() {
   const queryClient = useQueryClient();
 
   // Asked once per session: answering marks it, so reopening the reader doesn't ask again.
-  const showPrompt = isTargetMet && !!session && !session.prompted;
+  const showPrompt = hasGoal && isTargetMet && !!session && !session.prompted;
 
   // What is already logged for today. The server replaces the day's value on every log,
   // so each log sends this plus what the session has added.
@@ -703,13 +778,24 @@ export default function QuranReaderScreen() {
   const currentPageRef = useRef(startPageNum);
   useKeepAwake();
 
+  const readyPagesRef = useRef(new Map<number, boolean>());
+  const setPageReadyRef = useRef<(ready: boolean) => void>(NOOP);
+  const handleReadyChange = useCallback((page: number, ready: boolean) => {
+    readyPagesRef.current.set(page, ready);
+    if (page === currentPageRef.current) setPageReadyRef.current(ready);
+  }, []);
+  useEffect(() => {
+    setPageReadyRef.current(readyPagesRef.current.get(currentPageRef.current) ?? false);
+    return () => setPageReadyRef.current(true);
+  }, []);
+
   useEffect(() => {
     saveLastPage(startPageNum);
   }, [startPageNum]);
 
-  const pauseRef = useRef(pauseAndSave);
-  const resumeRef = useRef(resumeReading);
-  const onPageChangeRef = useRef(onPageChange);
+  const pauseRef = useRef(NOOP);
+  const resumeRef = useRef(NOOP);
+  const onPageChangeRef = useRef<(from: number, to: number) => void>(NOOP);
   const translationIdRef = useRef(effectiveTranslationId);
 
   function prefetchAhead(fromPage: number) {
@@ -729,14 +815,16 @@ export default function QuranReaderScreen() {
   const prefetchAheadRef = useRef(prefetchAhead);
 
   useLayoutEffect(() => {
-    pauseRef.current = pauseAndSave;
-    resumeRef.current = resumeReading;
-    onPageChangeRef.current = onPageChange;
+    pauseRef.current = hasGoal ? pauseAndSave : NOOP;
+    resumeRef.current = hasGoal ? resumeReading : NOOP;
+    onPageChangeRef.current = hasGoal ? onPageChange : NOOP;
+    setPageReadyRef.current = hasGoal ? setPageReady : NOOP;
     translationIdRef.current = effectiveTranslationId;
     prefetchAheadRef.current = prefetchAhead;
   });
 
   useEffect(() => {
+    if (!hasGoal) return;
     initSession({
       configId: params.configId ?? '',
       categoryId: params.categoryId ?? '',
@@ -778,6 +866,7 @@ export default function QuranReaderScreen() {
     if (newPage !== prev) {
       onPageChangeRef.current(prev, newPage);
       currentPageRef.current = newPage;
+      setPageReadyRef.current(readyPagesRef.current.get(newPage) ?? false);
       setCurrentPage(newPage);
       saveLastPage(newPage);
       prefetchAheadRef.current(newPage);
@@ -821,10 +910,12 @@ export default function QuranReaderScreen() {
           chapters={chapters}
           translationId={effectiveTranslationId}
           theme={theme}
+          textScale={textScale}
+          onReadyChange={handleReadyChange}
         />
       </View>
     ),
-    [width, chapters, effectiveTranslationId, theme],
+    [width, chapters, effectiveTranslationId, theme, textScale, handleReadyChange],
   );
 
   const keyExtractor = useCallback((n: number) => String(n), []);
@@ -835,6 +926,7 @@ export default function QuranReaderScreen() {
 
       <ProgressHeader
         mode={params.mode ?? 'pages'}
+        showProgress={hasGoal}
         pagesRead={pagesRead}
         liveSeconds={liveSeconds}
         targetMin={targetMinNum}
@@ -844,16 +936,34 @@ export default function QuranReaderScreen() {
         onBack={handleBack}
         onTogglePaper={() => updatePrefs({ paperMode: paperMode === 'light' ? 'dark' : 'light' })}
         onToggleTranslation={() => updatePrefs({ showTranslation: !showTranslation })}
+        onChangeTextSize={() =>
+          updatePrefs({ textScale: TEXT_SCALES[(TEXT_SCALES.indexOf(textScale) + 1) % TEXT_SCALES.length] })
+        }
       />
-      <ThemedText style={styles.position} numberOfLines={1}>
-        {[
-          chapterOfPage(chapters, currentPage)?.name_simple,
-          t('quranReader.juz', { juz: juzOfPage(currentPage) }),
-          t('quranReader.pageIndicator', { page: currentPage }),
-        ]
-          .filter(Boolean)
-          .join(' · ')}
-      </ThemedText>
+      <View style={styles.positionRow}>
+        <ThemedText style={styles.position} numberOfLines={1}>
+          {[
+            chapterOfPage(chapters, currentPage)?.name_simple,
+            t('quranReader.juz', { juz: juzOfPage(currentPage) }),
+            t('quranReader.pageIndicator', { page: currentPage }),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </ThemedText>
+        <Pressable
+          onPress={() => setBookmarks(toggleBookmark(bookmarks, currentPage))}
+          hitSlop={10}
+          accessibilityRole="switch"
+          accessibilityState={{ checked: isBookmarked }}
+          accessibilityLabel={t('quranReader.bookmarkLabel')}
+        >
+          <Ionicons
+            name={isBookmarked ? 'bookmark' : 'bookmark-outline'}
+            size={16}
+            color={isBookmarked ? Palette.accent : Palette.base400}
+          />
+        </Pressable>
+      </View>
 
       <FlatList
         style={styles.flatList}
@@ -884,7 +994,7 @@ export default function QuranReaderScreen() {
         />
       )}
 
-      {!session && (
+      {hasGoal && !session && (
         <View style={styles.initOverlay} pointerEvents="none">
           <ActivityIndicator color={Palette.primary} />
         </View>
@@ -898,12 +1008,18 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Palette.background,
   },
+  positionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.sm,
+    paddingBottom: Spacing.xs,
+  },
   position: {
     fontFamily: Fonts.regular,
     fontSize: FontSizes.xs,
     color: Palette.base400,
-    textAlign: 'center',
-    paddingBottom: Spacing.xs,
+    flexShrink: 1,
   },
 
   // Header
