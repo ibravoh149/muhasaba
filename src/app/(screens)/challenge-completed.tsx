@@ -1,3 +1,4 @@
+import { type ComponentRef, useRef } from 'react';
 import { ActivityIndicator, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
@@ -20,6 +21,7 @@ import {
 import { useAuth } from '@/context/auth';
 import { useChallenge, useChallengeLeaderboard, useJoinedChallenges } from '@/hooks/use-challenges';
 import { formatLongDate } from '@/lib/challenge-display';
+import { shareViewAsImage } from '@/lib/share-view';
 
 const TROPHY_IMAGE = require('@/assets/images/golden-cup.png');
 
@@ -60,6 +62,7 @@ export default function ChallengeCompletedScreen() {
   const { data: challenge } = useChallenge(id);
   const { data: board } = useChallengeLeaderboard(id);
   const { data: completed = [] } = useJoinedChallenges('completed');
+  const certificateRef = useRef<ComponentRef<typeof View>>(null);
 
   if (!challenge) {
     return (
@@ -82,6 +85,8 @@ export default function ChallengeCompletedScreen() {
 
   async function handleShare() {
     if (!challenge) return;
+    // The certificate as a picture when there is one; the text otherwise.
+    if (await shareViewAsImage(certificateRef, t('challengeCompleted.shareBtn'))) return;
     await Share.share({
       message:
         rank == null
@@ -143,6 +148,7 @@ export default function ChallengeCompletedScreen() {
         </View>
 
         {progress?.is_completed ? (
+          <View ref={certificateRef} collapsable={false}>
           <ChallengeCertificate
             name={[user?.firstName, user?.lastName].filter(Boolean).join(' ')}
             title={challenge.title}
@@ -150,6 +156,7 @@ export default function ChallengeCompletedScreen() {
             daysScheduled={progress.days_scheduled}
             date={completedAt ? formatLongDate(completedAt, i18n.language) : null}
           />
+          </View>
         ) : null}
 
         {/* ── Challenge info ── */}
