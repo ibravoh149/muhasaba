@@ -15,6 +15,9 @@ export default {
     durationHrMin: '{{h}} hr {{m}} min',
   },
   auth: {
+    verifyFailedTitle: 'This link didn\'t work',
+    verifyFailedBody: 'The link may have expired or been used already. Sign in and we\'ll send you a new one.',
+    backToSignIn: 'Back to sign in',
     login: 'Log in',
     register: 'Create account',
     forgotPassword: 'Forgot password?',
