@@ -272,6 +272,8 @@ export default {
     changeMethod: 'Changer la méthode',
   },
   dashboard: {
+    readQuran: 'Lire le Coran',
+    readQuranSubtitle: 'Ouvre-le quand tu veux, avec ou sans objectif',
     setLocationForPrayers: 'Définis ta position pour voir les heures de prière',
     greeting: 'Assalamualaikum, {{name}}',
     journeySubtitle: 'Commence ton voyage de culte intentionnel.',

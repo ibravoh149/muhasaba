@@ -24,6 +24,7 @@ import {
   usePrayerTimes,
 } from "@/hooks/use-prayer-times";
 import { GREGORIAN_MONTHS, toHijri } from "@/lib/hijri";
+import { flipInRtl } from "@/lib/rtl";
 
 import { ThemedText } from "./themed-text";
 
@@ -120,6 +121,25 @@ export function NextPrayerCard() {
           color={Palette.white}
         />
       </View>
+    </Pressable>
+  );
+}
+
+export function ReadQuranCard() {
+  const { t } = useTranslation();
+  const router = useRouter();
+  return (
+    <Pressable
+      style={({ pressed }) => [styles.quranCard, pressed && styles.quranCardPressed]}
+      onPress={() => router.push("/(screens)/quran")}
+      accessibilityRole="button"
+    >
+      <Ionicons name="book-outline" size={22} color={Palette.accent} />
+      <View style={styles.quranCardText}>
+        <ThemedText style={styles.quranCardTitle}>{t("dashboard.readQuran")}</ThemedText>
+        <ThemedText style={styles.quranCardSubtitle}>{t("dashboard.readQuranSubtitle")}</ThemedText>
+      </View>
+      <Ionicons name="chevron-forward" size={16} color={Palette.base500} style={flipInRtl} />
     </Pressable>
   );
 }
@@ -265,6 +285,26 @@ const styles = StyleSheet.create({
   },
 
   // Prayer card
+  quranCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.md,
+    backgroundColor: Palette.primaryShade1,
+    borderRadius: BorderRadius.xl,
+    padding: Spacing.md,
+  },
+  quranCardPressed: { opacity: 0.7 },
+  quranCardText: { flex: 1, gap: 2 },
+  quranCardTitle: {
+    fontFamily: Fonts.semiBold,
+    fontSize: FontSizes.md,
+    color: Palette.white,
+  },
+  quranCardSubtitle: {
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.xs,
+    color: Palette.base400,
+  },
   prayerCard: {
     backgroundColor: Palette.primaryShade1,
     borderRadius: BorderRadius.xl,

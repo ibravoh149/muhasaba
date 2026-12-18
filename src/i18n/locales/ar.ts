@@ -272,6 +272,8 @@ export default {
     changeMethod: 'تغيير الطريقة',
   },
   dashboard: {
+    readQuran: 'اقرأ القرآن',
+    readQuranSubtitle: 'افتحه في أي وقت، بهدف أو بدونه',
     setLocationForPrayers: 'حدّد موقعك لرؤية أوقات الصلاة',
     greeting: 'السلام عليكم، {{name}}',
     journeySubtitle: 'ابدأ رحلتك في العبادة المقصودة.',
