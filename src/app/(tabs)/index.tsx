@@ -107,9 +107,7 @@ export default function HomeScreen() {
             onMonthChange={(y, m) => { setActivityYear(y); setActivityMonth(m); }}
             onCellPress={setSummaryDate}
             isLoading={activityLoading}
-            title={t("dashboard.activityTitle")}
             subtitle={t("dashboard.activitySubtitle")}
-            onSeeAllPress={() => router.push("/(screens)/stats")}
             showLegend={Platform.OS === "android"}
           />
         )}
@@ -144,7 +142,6 @@ export const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.sm,
     gap: Spacing.sm,
   },
   greeting: {
