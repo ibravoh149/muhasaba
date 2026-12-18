@@ -9,7 +9,7 @@ import { useQuranDownload } from '@/hooks/use-quran-download';
 
 export function QuranDownloadCard() {
   const { t } = useTranslation();
-  const { status, progress, download, remove } = useQuranDownload();
+  const { status, progress, noSpace, download, cancel, remove } = useQuranDownload();
 
   const confirmRemove = () =>
     Alert.alert(t('quranReader.removeTitle'), t('quranReader.removeBody'), [
@@ -22,7 +22,7 @@ export function QuranDownloadCard() {
 
   let body = t('quranReader.offlineBody');
   if (isDone) body = t('quranReader.downloadedBody');
-  else if (status === 'error') body = t('quranReader.downloadFailed');
+  else if (status === 'error') body = t(noSpace ? 'quranReader.downloadNoSpace' : 'quranReader.downloadFailed');
   else if (status === 'downloading') body = t('quranReader.downloading', { percent });
 
   return (
@@ -41,7 +41,14 @@ export function QuranDownloadCard() {
           </ThemedText>
           <ThemedText style={[styles.body, status === 'error' && styles.bodyError]}>{body}</ThemedText>
         </View>
-        {status === 'downloading' && <ActivityIndicator color={Palette.primary} />}
+        {status === 'downloading' && (
+          <>
+            <ActivityIndicator color={Palette.primary} />
+            <Pressable onPress={cancel} hitSlop={8} accessibilityRole="button">
+              <ThemedText style={styles.removeLabel}>{t('common.cancel')}</ThemedText>
+            </Pressable>
+          </>
+        )}
         {(status === 'idle' || status === 'error') && (
           <Pressable style={styles.button} onPress={download} hitSlop={6}>
             <ThemedText style={styles.buttonLabel}>

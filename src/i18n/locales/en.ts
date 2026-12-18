@@ -489,6 +489,7 @@ export default {
     downloadedBody: 'The Quran opens without internet.',
     removeDownload: 'Remove',
     downloadFailed: "The download didn't finish. Check your connection and try again.",
+    downloadNoSpace: 'Not enough free space on this phone. Free up about 150 MB and try again.',
     removeTitle: 'Remove the downloaded Quran?',
     removeBody: 'Pages will load from the internet again.',
   },

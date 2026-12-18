@@ -1,5 +1,7 @@
 import { useCallback, useSyncExternalStore } from 'react';
 
+import { Paths } from 'expo-file-system';
+
 import { useLanguage } from '@/context/language';
 import { TRANSLATION_IDS } from '@/lib/quran-api';
 import { downloadQuran, isQuranDownloaded, removeDownloadedQuran } from '@/lib/quran-offline';
@@ -8,7 +10,7 @@ export type QuranDownloadState =
   | { status: 'idle' }
   | { status: 'downloading'; progress: number }
   | { status: 'done' }
-  | { status: 'error' };
+  | { status: 'error'; noSpace?: boolean };
 
 type Status = QuranDownloadState['status'];
 
@@ -27,8 +29,23 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
+// Text plus the page fonts come to about 100 MB.
+const NEEDED_BYTES = 150 * 1024 * 1024;
+
+function hasRoom(): boolean {
+  try {
+    return Paths.availableDiskSpace >= NEEDED_BYTES;
+  } catch {
+    return true;
+  }
+}
+
 async function start(translationId: number | undefined) {
   if (state.status === 'downloading') return;
+  if (!hasRoom()) {
+    setState({ status: 'error', noSpace: true });
+    return;
+  }
   signal = { cancelled: false };
   const mine = signal;
   setState({ status: 'downloading', progress: 0 });
@@ -38,8 +55,14 @@ async function start(translationId: number | undefined) {
     }, mine);
     if (!mine.cancelled) setState({ status: 'done' });
   } catch {
-    if (!mine.cancelled) setState({ status: 'error' });
+    if (!mine.cancelled) setState({ status: 'error', noSpace: !hasRoom() });
   }
+}
+
+// What is already saved stays, so starting again picks up from there.
+function cancel() {
+  signal.cancelled = true;
+  setState({ status: 'idle' });
 }
 
 function remove() {
@@ -63,5 +86,7 @@ export function useQuranDownload() {
 
   const download = useCallback(() => start(translationId), [translationId]);
 
-  return { status, progress, download, remove };
+  const noSpace = status === 'error' && current.status === 'error' && !!current.noSpace;
+
+  return { status, progress, noSpace, download, cancel, remove };
 }

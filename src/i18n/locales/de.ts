@@ -489,6 +489,7 @@ export default {
     downloadedBody: 'Der Koran öffnet sich ohne Internet.',
     removeDownload: 'Entfernen',
     downloadFailed: 'Der Download wurde nicht fertig. Prüf deine Verbindung und versuch es nochmal.',
+    downloadNoSpace: 'Auf diesem Handy ist nicht genug Platz. Mach etwa 150 MB frei und versuch es nochmal.',
     removeTitle: 'Heruntergeladenen Koran entfernen?',
     removeBody: 'Die Seiten werden dann wieder aus dem Internet geladen.',
   },

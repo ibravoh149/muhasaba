@@ -489,6 +489,7 @@ export default {
     downloadedBody: 'Le Coran s’ouvre sans internet.',
     removeDownload: 'Supprimer',
     downloadFailed: 'Le téléchargement n’a pas abouti. Vérifie ta connexion et réessaie.',
+    downloadNoSpace: 'Il n’y a pas assez d’espace sur ce téléphone. Libère environ 150 Mo et réessaie.',
     removeTitle: 'Supprimer le Coran téléchargé ?',
     removeBody: 'Les pages se chargeront à nouveau depuis internet.',
   },
