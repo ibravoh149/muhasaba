@@ -3,7 +3,7 @@ import { ActivityIndicator, FlatList, ListRenderItem, Pressable, StyleSheet, Tex
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 
 import { Ionicons } from '@expo/vector-icons';
 
@@ -11,7 +11,8 @@ import { QuranDownloadCard } from '@/components/quran-download-card';
 import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
 import { useQuranChapters } from '@/hooks/use-quran-chapters';
-import type { QuranChapter } from '@/lib/quran-api';
+import { type QuranChapter, TOTAL_QURAN_PAGES } from '@/lib/quran-api';
+import { chapterOfPage, foldArabic, readLastPage } from '@/lib/quran-reader-prefs';
 import { flipInRtl } from '@/lib/rtl';
 
 type Params = {
@@ -55,17 +56,27 @@ export default function QuranSurahScreen() {
   const filtered = useMemo(() => {
     if (!chapters) return [];
     if (!query.trim()) return chapters;
-    const q = query.toLowerCase();
+    const q = query.trim().toLowerCase();
+    const arabic = foldArabic(query);
     return chapters.filter(
       (ch) =>
         ch.name_simple.toLowerCase().includes(q) ||
-        ch.name_arabic.includes(query) ||
+        (arabic.length > 0 && foldArabic(ch.name_arabic).includes(arabic)) ||
         String(ch.id).startsWith(q),
     );
   }, [chapters, query]);
 
-  const handleSelect = useCallback(
-    (chapter: QuranChapter) => {
+  const [lastPage, setLastPage] = useState<number | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      readLastPage().then(setLastPage).catch(() => {});
+    }, []),
+  );
+  const typedPage = /^\d+$/.test(query.trim()) ? Number(query.trim()) : null;
+  const goToPage = typedPage !== null && typedPage >= 1 && typedPage <= TOTAL_QURAN_PAGES ? typedPage : null;
+
+  const openPage = useCallback(
+    (page: number) => {
       router.push({
         pathname: '/(screens)/quran-reader',
         params: {
@@ -74,11 +85,39 @@ export default function QuranSurahScreen() {
           mode: params.mode,
           target: params.target,
           targetMin: params.targetMin,
-          startPage: String(chapter.pages[0]),
+          startPage: String(page),
         },
       });
     },
     [router, params],
+  );
+  const handleSelect = useCallback((chapter: QuranChapter) => openPage(chapter.pages[0]), [openPage]);
+
+  const pageRow = (page: number, title: string) => (
+    <Pressable
+      style={({ pressed }) => [styles.pageRow, pressed && styles.rowPressed]}
+      onPress={() => openPage(page)}
+      accessibilityRole="button"
+    >
+      <Ionicons name="bookmark-outline" size={20} color={Palette.primaryShade3} />
+      <View style={styles.chapterInfo}>
+        <ThemedText style={styles.chapterName}>{title}</ThemedText>
+        <ThemedText style={styles.chapterMeta}>
+          {[chapterOfPage(chapters, page)?.name_simple, t('quranReader.pageIndicator', { page })]
+            .filter(Boolean)
+            .join(' · ')}
+        </ThemedText>
+      </View>
+      <Ionicons name="chevron-forward" size={18} color={Palette.base500} style={flipInRtl} />
+    </Pressable>
+  );
+  const listHeader = query.trim() ? (
+    goToPage ? pageRow(goToPage, t('quranReader.goToPage', { page: goToPage })) : undefined
+  ) : (
+    <>
+      {lastPage ? pageRow(lastPage, t('quranReader.continueFromLast')) : null}
+      <QuranDownloadCard />
+    </>
   );
 
   const renderItem: ListRenderItem<QuranChapter> = useCallback(
@@ -141,7 +180,7 @@ export default function QuranSurahScreen() {
           renderItem={renderItem}
           keyExtractor={keyExtractor}
           ItemSeparatorComponent={separator}
-          ListHeaderComponent={query.trim() ? undefined : <QuranDownloadCard />}
+          ListHeaderComponent={listHeader}
           contentContainerStyle={styles.list}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
@@ -203,6 +242,15 @@ const styles = StyleSheet.create({
   },
   rowPressed: {
     opacity: 0.7,
+  },
+  pageRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    backgroundColor: Palette.primaryShade1,
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.md,
+    marginBottom: Spacing.md,
   },
   chapterBadge: {
     width: 36,

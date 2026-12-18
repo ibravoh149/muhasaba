@@ -14,6 +14,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useKeepAwake } from 'expo-keep-awake';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 
 import { Ionicons } from '@expo/vector-icons';
@@ -41,6 +42,15 @@ import {
   TOTAL_QURAN_PAGES,
   TRANSLATION_IDS,
 } from '@/lib/quran-api';
+import {
+  chapterOfPage,
+  DEFAULT_READER_PREFS,
+  juzOfPage,
+  type ReaderPrefs,
+  readReaderPrefs,
+  saveLastPage,
+  saveReaderPrefs,
+} from '@/lib/quran-reader-prefs';
 import { flipInRtl } from '@/lib/rtl';
 
 type Params = {
@@ -164,7 +174,13 @@ function ProgressHeader({
 
   return (
     <View style={styles.header}>
-      <Pressable style={styles.headerBtn} onPress={onBack} hitSlop={8}>
+      <Pressable
+        style={styles.headerBtn}
+        onPress={onBack}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel={t('quranReader.backLabel')}
+      >
         <Ionicons name="chevron-back" size={22} color={Palette.white} style={flipInRtl} />
       </Pressable>
       <View style={styles.progressArea}>
@@ -172,7 +188,14 @@ function ProgressHeader({
         <ProgressBar progress={progress} />
       </View>
       {hasTranslationSupport ? (
-        <Pressable style={styles.headerBtn} onPress={onToggleTranslation} hitSlop={8}>
+        <Pressable
+          style={styles.headerBtn}
+          onPress={onToggleTranslation}
+          hitSlop={8}
+          accessibilityRole="switch"
+          accessibilityState={{ checked: showTranslation }}
+          accessibilityLabel={t('quranReader.translationLabel')}
+        >
           <Ionicons
             name="globe-outline"
             size={20}
@@ -180,7 +203,13 @@ function ProgressHeader({
           />
         </Pressable>
       ) : null}
-      <Pressable style={styles.headerBtn} onPress={onTogglePaper} hitSlop={8}>
+      <Pressable
+        style={styles.headerBtn}
+        onPress={onTogglePaper}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel={t(paperMode === 'light' ? 'quranReader.darkPageLabel' : 'quranReader.lightPageLabel')}
+      >
         <Ionicons
           name={paperMode === 'light' ? 'moon-outline' : 'sunny-outline'}
           size={20}
@@ -510,8 +539,8 @@ function QuranPageView({
   if (isError || !verses) {
     return (
       <View style={[styles.pageCenter, { backgroundColor: theme.pageBg }]}>
-        <ThemedText style={styles.errorText}>{t('common.error')}</ThemedText>
-        <Pressable style={styles.retryBtn} onPress={() => refetch()}>
+        <ThemedText style={styles.errorText}>{t('quranReader.pageError')}</ThemedText>
+        <Pressable style={styles.retryBtn} onPress={() => refetch()} accessibilityRole="button">
           <ThemedText style={styles.retryLabel}>{t('quranReader.retryPage')}</ThemedText>
         </Pressable>
       </View>
@@ -583,6 +612,7 @@ function TargetMetPrompt({
 // ─── Reader screen ────────────────────────────────────────────────────────────
 
 export default function QuranReaderScreen() {
+  const { t } = useTranslation();
   const router = useRouter();
   const { width } = useWindowDimensions();
   const params = useLocalSearchParams<Params>();
@@ -591,8 +621,17 @@ export default function QuranReaderScreen() {
 
   const { language, languageLoaded } = useLanguage();
   const hasTranslationSupport = languageLoaded && TRANSLATION_IDS[language] !== undefined;
-  const [showTranslation, setShowTranslation] = useState(true);
-  const [paperMode, setPaperMode] = useState<PaperMode>('light');
+  const [prefs, setPrefs] = useState<ReaderPrefs>(DEFAULT_READER_PREFS);
+  const { showTranslation, paperMode } = prefs;
+  useEffect(() => {
+    readReaderPrefs().then(setPrefs).catch(() => {});
+  }, []);
+  function updatePrefs(change: Partial<ReaderPrefs>) {
+    const next = { ...prefs, ...change };
+    setPrefs(next);
+    saveReaderPrefs(next);
+  }
+  const [currentPage, setCurrentPage] = useState(startPageNum);
 
   const theme = paperMode === 'light' ? LIGHT_THEME : DARK_THEME;
   const effectiveTranslationId =
@@ -662,6 +701,11 @@ export default function QuranReaderScreen() {
     logSession(s);
   }
   const currentPageRef = useRef(startPageNum);
+  useKeepAwake();
+
+  useEffect(() => {
+    saveLastPage(startPageNum);
+  }, [startPageNum]);
 
   const pauseRef = useRef(pauseAndSave);
   const resumeRef = useRef(resumeReading);
@@ -734,6 +778,8 @@ export default function QuranReaderScreen() {
     if (newPage !== prev) {
       onPageChangeRef.current(prev, newPage);
       currentPageRef.current = newPage;
+      setCurrentPage(newPage);
+      saveLastPage(newPage);
       prefetchAheadRef.current(newPage);
     }
   }, []);
@@ -796,9 +842,18 @@ export default function QuranReaderScreen() {
         showTranslation={showTranslation}
         hasTranslationSupport={hasTranslationSupport}
         onBack={handleBack}
-        onTogglePaper={() => setPaperMode((m) => (m === 'light' ? 'dark' : 'light'))}
-        onToggleTranslation={() => setShowTranslation((v) => !v)}
+        onTogglePaper={() => updatePrefs({ paperMode: paperMode === 'light' ? 'dark' : 'light' })}
+        onToggleTranslation={() => updatePrefs({ showTranslation: !showTranslation })}
       />
+      <ThemedText style={styles.position} numberOfLines={1}>
+        {[
+          chapterOfPage(chapters, currentPage)?.name_simple,
+          t('quranReader.juz', { juz: juzOfPage(currentPage) }),
+          t('quranReader.pageIndicator', { page: currentPage }),
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+      </ThemedText>
 
       <FlatList
         style={styles.flatList}
@@ -842,6 +897,13 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: Palette.background,
+  },
+  position: {
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.xs,
+    color: Palette.base400,
+    textAlign: 'center',
+    paddingBottom: Spacing.xs,
   },
 
   // Header
