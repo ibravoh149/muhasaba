@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
@@ -11,7 +10,7 @@ import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/th
 import { useDailySummary } from '@/hooks/use-daily-summary';
 import { formatMinutes } from '@/lib/format-duration';
 import { flipInRtl } from '@/lib/rtl';
-import type { DailySummaryCategory, DeedStatus } from '@/types/deed';
+import type { DailySummaryCategory } from '@/types/deed';
 
 type DayMeta = { color: string; dayKey: string; msgKey: string };
 
@@ -29,30 +28,6 @@ function getDayMeta(pct: number | null): DayMeta {
     return { color: Palette.primaryShade3, dayKey: 'dashboard.dayStrong', msgKey: 'dashboard.msgModerate' };
   }
   return { color: Palette.primaryShade3, dayKey: 'dashboard.dayStrong', msgKey: 'dashboard.msgStrong' };
-}
-
-function statusColor(status: DeedStatus | null, wasExpected: boolean): string {
-  if (status === 'completed') return Palette.primary;
-  if (status === 'exempt') return Palette.accent;
-  if (wasExpected) return Palette.base600;
-  return Palette.base700;
-}
-
-function StatusBadge({ status, wasExpected }: Readonly<{ status: DeedStatus | null; wasExpected: boolean }>) {
-  const { t } = useTranslation();
-  let label: string;
-  if (status === 'completed') label = t('dashboard.statusCompleted');
-  else if (status === 'exempt') label = t('dashboard.statusExempt');
-  else if (wasExpected) label = t('dashboard.statusMissed');
-  else label = t('dashboard.statusNotExpected');
-
-  return (
-    <View style={[styles.badge, { backgroundColor: statusColor(status, wasExpected) + '33' }]}>
-      <ThemedText style={[styles.badgeText, { color: statusColor(status, wasExpected) }]}>
-        {label}
-      </ThemedText>
-    </View>
-  );
 }
 
 function formatDetailValue(v: unknown): string {
@@ -135,58 +110,33 @@ function LoggedDetail({ value }: Readonly<{ value: Record<string, unknown> }>) {
   );
 }
 
-function CategoryRow({
-  item,
-  onGoalPress,
-}: Readonly<{
-  item: DailySummaryCategory;
-  onGoalPress?: (categoryId: string, categoryKey: string) => void;
-}>) {
-  const [expanded, setExpanded] = useState(false);
-  const pct = item.score !== null ? Math.round(item.score * 100) : null;
+/** The sheet for one goal on one day: how it went, then what was logged. */
+function SingleGoal({ item, isToday }: Readonly<{ item: DailySummaryCategory | undefined; isToday: boolean }>) {
+  const { t } = useTranslation();
+  if (!item?.was_expected && !item?.status) {
+    return <ThemedText style={styles.scoreCount}>{t('dashboard.statusNotExpected')}</ThemedText>;
+  }
+
+  const pct = item.score === null ? 0 : Math.round(item.score * 100);
+  let status = t(isToday ? 'dashboard.groupNotYet' : 'dashboard.statusMissed');
+  if (item.status === 'exempt') status = t('dashboard.statusExempt');
+  else if (item.status !== null) status = t('dashboard.groupLogged');
   const hasDetail = item.value !== null && Object.keys(item.value).length > 0;
 
   return (
-    <View style={styles.categoryRow}>
-      <View style={styles.categoryRowTop}>
-        <Pressable
-          style={styles.categoryRowMain}
-          onPress={() => setExpanded((e) => !e)}
-          disabled={!hasDetail}
-        >
-          <ThemedText style={styles.categoryName} numberOfLines={1}>
-            {item.category.name}
-          </ThemedText>
-          <StatusBadge status={item.status} wasExpected={item.was_expected} />
-          {hasDetail && (
-            <Ionicons
-              name={expanded ? 'chevron-up' : 'chevron-down'}
-              size={14}
-              color={Palette.base500}
-            />
-          )}
-        </Pressable>
-        {onGoalPress && (
-          <Pressable
-            onPress={() => onGoalPress(item.category.id, item.category.key)}
-            hitSlop={8}
-          >
-            <Ionicons name="arrow-forward-circle-outline" size={22} color={Palette.base400} />
-          </Pressable>
-        )}
-      </View>
-
-      {pct !== null && item.was_expected && (
-        <View style={styles.categoryRowBottom}>
-          <View style={styles.barWrap}>
-            <ProgressBar progress={pct} height={3} />
+    <>
+      {item.status === 'exempt' ? null : (
+        <>
+          <View style={styles.scoreRow}>
+            <ThemedText style={styles.bigPct}>{pct}%</ThemedText>
+            <ThemedText style={styles.scoreCount}>{status}</ThemedText>
           </View>
-          <ThemedText style={styles.pctText}>{pct}%</ThemedText>
-        </View>
+          <ProgressBar progress={pct} height={6} />
+        </>
       )}
-
-      {expanded && hasDetail && <LoggedDetail value={item.value!} />}
-    </View>
+      {item.status === 'exempt' ? <ThemedText style={styles.scoreCount}>{status}</ThemedText> : null}
+      {hasDetail ? <LoggedDetail value={item.value!} /> : null}
+    </>
   );
 }
 
@@ -306,19 +256,22 @@ export function DailySummarySheet({
     : (data?.categories ?? []).filter(c => c.was_expected);
 
   return (
-    <BottomSheet visible={visible} onClose={onClose} maxHeight="88%">
+    <BottomSheet visible={visible} onClose={onClose} maxHeight={filterCategoryId ? undefined : '88%'}>
       <ScrollView showsVerticalScrollIndicator={false} bounces={false}>
         <View style={styles.content}>
 
           {filterCategoryId ? (
-            <>
-              <ThemedText style={styles.dateText}>{formattedDate}</ThemedText>
+            <View style={styles.scoreSection}>
+              <View>
+                <ThemedText style={styles.dateTitle}>{formattedDate}</ThemedText>
+                {isToday ? <ThemedText style={styles.subtitle}>{t('dashboard.today')}</ThemedText> : null}
+              </View>
               {isLoading ? (
                 <ThemedText style={styles.loadingText}>{t('dashboard.loading')}</ThemedText>
               ) : (
-                rows.map(item => <CategoryRow key={item.category.id} item={item} />)
+                <SingleGoal item={rows[0]} isToday={isToday} />
               )}
-            </>
+            </View>
           ) : (
             <>
               <View style={styles.scoreSection}>
@@ -361,11 +314,6 @@ export function DailySummarySheet({
             </>
           )}
 
-          {filterCategoryId ? (
-            <Pressable style={styles.gotItButton} onPress={onClose}>
-              <ThemedText style={styles.gotItText}>{t('dashboard.gotIt')}</ThemedText>
-            </Pressable>
-          ) : null}
         </View>
       </ScrollView>
     </BottomSheet>
@@ -377,12 +325,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     paddingBottom: Spacing.md,
     gap: Spacing.lg,
-  },
-  dateText: {
-    fontFamily: Fonts.semiBold,
-    fontSize: FontSizes.md,
-    color: Palette.white,
-    textAlign: 'center',
   },
   dateTitle: {
     fontFamily: Fonts.semiBold,
@@ -475,57 +417,11 @@ const styles = StyleSheet.create({
     fontSize: FontSizes.sm,
     color: Palette.base300,
   },
-  gotItButton: {
-    backgroundColor: Palette.primary,
-    borderRadius: BorderRadius.lg,
-    paddingVertical: Spacing.md,
-    alignItems: 'center',
-  },
-  gotItText: {
-    fontFamily: Fonts.semiBold,
-    fontSize: FontSizes.md,
-    color: Palette.white,
-  },
-  categoryRow: {
-    gap: 6,
-  },
-  categoryRowTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-  },
-  categoryRowMain: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-  },
-  categoryName: {
-    flex: 1,
-    fontFamily: Fonts.medium,
-    fontSize: FontSizes.sm,
-    color: Palette.white,
-  },
-  categoryRowBottom: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-  },
-  barWrap: {
-    flex: 1,
-  },
-  pctText: {
-    fontFamily: Fonts.medium,
-    fontSize: FontSizes.xs,
-    color: Palette.base400,
-    width: 32,
-    textAlign: 'right',
-  },
   detailSection: {
     backgroundColor: Palette.background,
     borderRadius: BorderRadius.md,
     padding: Spacing.sm,
-    marginTop: 2,
+    marginTop: Spacing.xs,
   },
   prayerChips: {
     flexDirection: 'row',
@@ -558,15 +454,6 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.medium,
     fontSize: FontSizes.xs,
     color: Palette.white,
-  },
-  badge: {
-    borderRadius: BorderRadius.full,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 2,
-  },
-  badgeText: {
-    fontFamily: Fonts.medium,
-    fontSize: FontSizes.xxs,
   },
   loadingText: {
     fontFamily: Fonts.regular,
