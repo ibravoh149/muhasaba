@@ -13,6 +13,7 @@ import {
   hijriMonthStart,
   toHijri,
 } from '@/lib/hijri';
+import { flipInRtl } from '@/lib/rtl';
 
 function startOfDay(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
@@ -183,7 +184,7 @@ export function DatePickerSheet({
       <View style={styles.content}>
         <View style={styles.monthNav}>
           <Pressable onPress={prevMonth} hitSlop={12} disabled={!canGoPrev}>
-            <Ionicons name="chevron-back" size={20} color={canGoPrev ? Palette.white : Palette.base600} />
+            <Ionicons name="chevron-back" size={20} color={canGoPrev ? Palette.white : Palette.base600} style={flipInRtl} />
           </Pressable>
           <ThemedText style={styles.monthLabel}>{monthLabel}</ThemedText>
           <Pressable onPress={nextMonth} hitSlop={12} disabled={!canGoNext}>
@@ -191,6 +192,7 @@ export function DatePickerSheet({
               name="chevron-forward"
               size={20}
               color={canGoNext ? Palette.white : Palette.base600}
+              style={flipInRtl}
             />
           </Pressable>
         </View>

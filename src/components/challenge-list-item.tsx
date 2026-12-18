@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { ProgressBar } from '@/components/progress-bar';
 import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
+import { flipInRtl } from '@/lib/rtl';
 
 export type CreatedChallengeStatus = 'active' | 'not_started' | 'draft';
 
@@ -114,7 +115,7 @@ export function ChallengeListItem({
         ) : (
           <View style={styles.rightInfo}>
             <ThemedText style={styles.pctText}>{item.progressPct}%</ThemedText>
-            <Ionicons name="chevron-forward" size={16} color={Palette.base500} />
+            <Ionicons name="chevron-forward" size={16} color={Palette.base500} style={flipInRtl} />
           </View>
         )}
       </View>

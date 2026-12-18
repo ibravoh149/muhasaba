@@ -24,6 +24,7 @@ import {
   Spacing,
 } from "@/constants/theme";
 import { useAuth } from "@/context/auth";
+import { flipInRtl } from "@/lib/rtl";
 import type { UserDeedConfig } from "@/types/deed";
 
 const CARD_WIDTH = 272;
@@ -99,6 +100,7 @@ export function GoalCard({
                   name="chevron-forward"
                   size={11}
                   color={Palette.primary}
+                  style={flipInRtl}
                 />
               </View>
             </View>
@@ -177,6 +179,7 @@ export function GoalsList({
                 name="chevron-forward"
                 size={12}
                 color={Palette.base400}
+                style={flipInRtl}
               />
             </Pressable>
           )}
@@ -220,6 +223,7 @@ export function GoalsList({
                 name="chevron-forward"
                 size={12}
                 color={Palette.base400}
+                style={flipInRtl}
               />
             </Pressable>
           )}

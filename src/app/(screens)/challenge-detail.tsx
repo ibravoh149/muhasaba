@@ -54,6 +54,7 @@ import {
   scheduleText,
 } from '@/lib/challenge-display';
 import { hasTarget, isChallengeGoal } from '@/lib/challenge-goals';
+import { flipInRtl } from '@/lib/rtl';
 import { challengeShareUrl } from '@/lib/share-link';
 
 // ─── Medal icon ───────────────────────────────────────────────────────────────
@@ -116,7 +117,7 @@ function SheetMenuItem({
         <ThemedText style={[styles.sheetMenuTitle, danger && styles.dangerText]}>{title}</ThemedText>
         <ThemedText style={styles.sheetMenuDesc}>{description}</ThemedText>
       </View>
-      <Ionicons name="chevron-forward" size={18} color={Palette.base500} />
+      <Ionicons name="chevron-forward" size={18} color={Palette.base500} style={flipInRtl} />
     </Pressable>
   );
 }

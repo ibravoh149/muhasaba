@@ -10,6 +10,7 @@ import { ChallengeMiniHeader } from '@/components/challenge-mini-header';
 import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
 import { useChallenge } from '@/hooks/use-challenges';
+import { flipInRtl } from '@/lib/rtl';
 import { challengeShareUrl } from '@/lib/share-link';
 
 
@@ -81,7 +82,7 @@ export default function ChallengeInviteScreen() {
               <ThemedText style={styles.optionTitle}>{opt.title}</ThemedText>
               <ThemedText style={styles.optionDesc}>{opt.desc}</ThemedText>
             </View>
-            <Ionicons name="chevron-forward" size={18} color={Palette.base500} />
+            <Ionicons name="chevron-forward" size={18} color={Palette.base500} style={flipInRtl} />
           </Pressable>
         ))}
       </ScrollView>

@@ -17,6 +17,7 @@ import { ThemedText } from "@/components/themed-text";
 import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from "@/constants/theme";
 import { useTahajjudTimer } from "@/context/tahajjud-timer-context";
 import { useElapsedSeconds } from "@/hooks/use-elapsed-seconds";
+import { flipInRtl } from "@/lib/rtl";
 
 function formatElapsed(seconds: number): string {
   const h = Math.floor(seconds / 3600);
@@ -223,7 +224,7 @@ export function FloatingTimerBar() {
         }}
         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
       >
-        <Ionicons name="chevron-forward" size={16} color={Palette.base400} />
+        <Ionicons name="chevron-forward" size={16} color={Palette.base400} style={flipInRtl} />
       </Pressable>
     </Animated.View>
   );

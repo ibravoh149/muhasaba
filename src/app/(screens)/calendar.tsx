@@ -303,7 +303,7 @@ export default function CalendarScreen() {
         <View style={styles.calendarCard}>
           <View style={styles.monthNav}>
             <Pressable style={styles.chevronRing} onPress={() => navigateHijri(-1)} hitSlop={8}>
-              <Ionicons name="chevron-back" size={16} color={Palette.white} />
+              <Ionicons name="chevron-back" size={16} color={Palette.white} style={flipInRtl} />
             </Pressable>
 
             <Pressable style={styles.monthTitleRow} onPress={() => setHijriPicker(true)}>
@@ -314,7 +314,7 @@ export default function CalendarScreen() {
             </Pressable>
 
             <Pressable style={styles.chevronRing} onPress={() => navigateHijri(1)} hitSlop={8}>
-              <Ionicons name="chevron-forward" size={16} color={Palette.white} />
+              <Ionicons name="chevron-forward" size={16} color={Palette.white} style={flipInRtl} />
             </Pressable>
           </View>
 
@@ -335,7 +335,7 @@ export default function CalendarScreen() {
         <View style={styles.calendarCard}>
           <View style={styles.monthNav}>
             <Pressable style={styles.chevronRing} onPress={() => navigateGreg(-1)} hitSlop={8}>
-              <Ionicons name="chevron-back" size={16} color={Palette.white} />
+              <Ionicons name="chevron-back" size={16} color={Palette.white} style={flipInRtl} />
             </Pressable>
 
             <Pressable style={styles.monthTitleRow} onPress={() => setGregPicker(true)}>
@@ -346,7 +346,7 @@ export default function CalendarScreen() {
             </Pressable>
 
             <Pressable style={styles.chevronRing} onPress={() => navigateGreg(1)} hitSlop={8}>
-              <Ionicons name="chevron-forward" size={16} color={Palette.white} />
+              <Ionicons name="chevron-forward" size={16} color={Palette.white} style={flipInRtl} />
             </Pressable>
           </View>
 

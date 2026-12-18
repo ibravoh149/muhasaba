@@ -38,6 +38,7 @@ import {
   requestNotificationPermission,
   scheduleDailyReminder,
 } from "@/lib/notifications";
+import { flipInRtl } from "@/lib/rtl";
 
 function defaultTime() {
   const d = new Date();
@@ -243,6 +244,7 @@ function DailyReminderSection() {
                   name="chevron-forward-outline"
                   size={16}
                   color={Palette.base500}
+                  style={flipInRtl}
                 />
               </View>
             </Pressable>

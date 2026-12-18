@@ -120,6 +120,7 @@ export function NextPrayerCard() {
           name="chevron-forward"
           size={14}
           color={Palette.white}
+          style={flipInRtl}
         />
       </View>
     </Pressable>
@@ -178,6 +179,14 @@ export function DashboardHeader({ onInfoPress }: Readonly<{ onInfoPress?: () => 
           onPress={() => router.push("/(screens)/calendar")}
         >
           <Ionicons name="calendar-outline" size={24} color={Palette.white} />
+        </Pressable>
+        <Pressable
+          hitSlop={8}
+          onPress={() => router.push("/(screens)/stats")}
+          accessibilityRole="button"
+          accessibilityLabel={t("stats.title")}
+        >
+          <Ionicons name="stats-chart-outline" size={22} color={Palette.white} />
         </Pressable>
         <Pressable
           hitSlop={8}

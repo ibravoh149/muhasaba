@@ -21,6 +21,7 @@ import {
 } from '@/hooks/use-calculation-method';
 import { formatCountdown, type PrayerKey, usePrayerTimes } from '@/hooks/use-prayer-times';
 import { toHijri } from '@/lib/hijri';
+import { flipInRtl } from '@/lib/rtl';
 
 
 function CountdownBadge({ targetMs, nowMs }: Readonly<{ targetMs: number; nowMs: number }>) {
@@ -281,7 +282,7 @@ export default function PrayerTimesScreen() {
           hitSlop={8}
         >
           <ThemedText style={styles.viewCalendarText}>{t('prayerTimes.viewCalendar')}</ThemedText>
-          <Ionicons name="chevron-forward" size={14} color={Palette.primaryShade3} />
+          <Ionicons name="chevron-forward" size={14} color={Palette.primaryShade3} style={flipInRtl} />
         </Pressable>
       </View>
 

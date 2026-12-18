@@ -33,6 +33,7 @@ import {
 } from "@/context/language";
 import { useProfile, useUpdateProfile } from "@/hooks/use-profile";
 import { api } from "@/lib/api";
+import { flipInRtl } from "@/lib/rtl";
 
 function ProfileCard() {
   const { user } = useAuth();
@@ -120,7 +121,7 @@ function SettingsRow({ icon, label, onPress, destructive, value }: SettingsRowPr
       {value ? (
         <View style={styles.rowValueGroup}>
           <ThemedText style={styles.rowValue}>{value}</ThemedText>
-          <Ionicons name="chevron-forward" size={16} color={Palette.base500} />
+          <Ionicons name="chevron-forward" size={16} color={Palette.base500} style={flipInRtl} />
         </View>
       ) : null}
     </Pressable>

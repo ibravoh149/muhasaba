@@ -19,6 +19,7 @@ import { useQuranSession } from "@/context/quran-session-context";
 import { useLogActivity } from "@/hooks/use-activity-log";
 import { useLoggedEntry } from "@/hooks/use-logged-entry";
 import { alertLogNotSaved } from "@/lib/log-error";
+import { flipInRtl } from "@/lib/rtl";
 import type { UserDeedConfig } from "@/types/deed";
 
 const PAGE_PRESETS = ["0-2", "2-4", "4-6", "6-8"] as const;
@@ -144,7 +145,7 @@ function ReadQuranButton({
       <ThemedText style={styles.readBtnLabel}>
         {hasActiveSession ? t("quranReader.continueReading") : t("quranReader.readNow")}
       </ThemedText>
-      <Ionicons name="chevron-forward" size={16} color={Palette.base500} />
+      <Ionicons name="chevron-forward" size={16} color={Palette.base500} style={flipInRtl} />
     </Pressable>
   );
 }

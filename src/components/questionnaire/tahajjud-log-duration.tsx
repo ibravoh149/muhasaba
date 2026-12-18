@@ -29,6 +29,7 @@ import { useLoggedEntry } from "@/hooks/use-logged-entry";
 import { usePrayerTimes } from "@/hooks/use-prayer-times";
 import { formatMinutes } from "@/lib/format-duration";
 import { alertLogNotSaved } from "@/lib/log-error";
+import { flipInRtl } from "@/lib/rtl";
 import type { UserDeedConfig } from "@/types/deed";
 
 function formatTime(date: Date): string {
@@ -205,7 +206,7 @@ export function TahajjudLogDuration({
             </ThemedText>
             <View style={styles.timeRight}>
               <ThemedText style={styles.timeValue}>{formatTime(startTime)}</ThemedText>
-              <Ionicons name="chevron-forward" size={16} color={Palette.base500} />
+              <Ionicons name="chevron-forward" size={16} color={Palette.base500} style={flipInRtl} />
             </View>
           </Pressable>
 
@@ -217,7 +218,7 @@ export function TahajjudLogDuration({
             </ThemedText>
             <View style={styles.timeRight}>
               <ThemedText style={styles.timeValue}>{formatTime(endTime)}</ThemedText>
-              <Ionicons name="chevron-forward" size={16} color={Palette.base500} />
+              <Ionicons name="chevron-forward" size={16} color={Palette.base500} style={flipInRtl} />
             </View>
           </Pressable>
 
