@@ -32,6 +32,7 @@ import {
   useUserDeedConfigs,
 } from "@/hooks/use-deed-configs";
 import { toHijri } from "@/lib/hijri";
+import { alertChangeNotSaved } from "@/lib/log-error";
 import type { UserDeedConfig } from "@/types/deed";
 
 const hijri = toHijri(new Date());
@@ -91,15 +92,23 @@ export default function GoalsScreen() {
 
   async function handleRemove() {
     if (!managing) return;
-    await removeMutation.mutateAsync(managing.category_id.id);
-    closeAll();
+    try {
+      await removeMutation.mutateAsync(managing.category_id.id);
+      closeAll();
+    } catch (error) {
+      alertChangeNotSaved(error);
+    }
   }
 
   async function handleAddGoals() {
     if (selectedIds.size === 0) return;
-    await addMutation.mutateAsync([...selectedIds]);
-    setAddingGoal(false);
-    setSelectedIds(new Set());
+    try {
+      await addMutation.mutateAsync([...selectedIds]);
+      setAddingGoal(false);
+      setSelectedIds(new Set());
+    } catch (error) {
+      alertChangeNotSaved(error);
+    }
   }
 
   return (

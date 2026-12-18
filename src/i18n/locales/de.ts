@@ -172,6 +172,8 @@ export default {
     logNotSavedOffline: 'Du bist offline, darum wurde dein Eintrag nicht gespeichert. Versuch es nochmal, sobald du verbunden bist.',
     deedNotConfigured: 'Lege zuerst ein Ziel für diese Handlung fest.',
     challengeGoalNotSupported: 'Für dieses Ziel gibt es noch keine Herausforderungen.',
+    changeNotSavedBody: 'Deine Änderung wurde nicht gespeichert. Versuch es bitte nochmal.',
+    changeNotSavedOffline: 'Du bist offline, darum wurde deine Änderung nicht gespeichert. Versuch es nochmal, sobald du verbunden bist.',
     wrongAuthMethod: 'Dieses Konto wurde mit einer anderen Anmeldemethode erstellt.',
     invalidVerificationToken: 'Ungültiger oder abgelaufener Bestätigungslink.',
     invalidRefreshToken: 'Sitzung ist ungültig. Bitte melde dich erneut an.',

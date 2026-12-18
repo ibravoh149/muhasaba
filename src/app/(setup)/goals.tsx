@@ -27,6 +27,7 @@ import {
 } from "@/constants/theme";
 import { useDeedCategories } from "@/hooks/use-deed-categories";
 import { useAddDeedCategories } from "@/hooks/use-deed-configs";
+import { alertChangeNotSaved } from "@/lib/log-error";
 import type { DeedCategory } from "@/types/deed";
 
 function CategoryRow({
@@ -134,6 +135,7 @@ export default function SetupGoalsScreen() {
           onPress={() =>
             addCategories(Array.from(selected), {
               onSuccess: () => router.push("/(setup)/notifications"),
+              onError: alertChangeNotSaved,
             })
           }
           loading={isPending}

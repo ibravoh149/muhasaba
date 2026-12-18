@@ -172,6 +172,8 @@ export default {
     logNotSavedOffline: 'Tu es hors ligne, ton entrée n’a donc pas été enregistrée. Réessaie une fois connecté.',
     deedNotConfigured: 'Définis d’abord une cible pour cet objectif.',
     challengeGoalNotSupported: 'Les défis ne sont pas encore disponibles pour cet objectif.',
+    changeNotSavedBody: 'Ta modification n’a pas été enregistrée. Réessaie.',
+    changeNotSavedOffline: 'Tu es hors ligne, ta modification n’a donc pas été enregistrée. Réessaie une fois connecté.',
     wrongAuthMethod: 'Ce compte a été créé avec une méthode de connexion différente.',
     invalidVerificationToken: 'Lien de vérification invalide ou expiré.',
     invalidRefreshToken: 'La session est invalide. Reconnecte-toi.',

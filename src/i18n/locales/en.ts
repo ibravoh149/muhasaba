@@ -172,6 +172,8 @@ export default {
     logNotSavedOffline: "You're offline, so your entry wasn't saved. Try again when you're connected.",
     deedNotConfigured: 'Set a target for this goal first.',
     challengeGoalNotSupported: 'Challenges aren’t available for this goal yet.',
+    changeNotSavedBody: 'Your change wasn\'t saved. Please try again.',
+    changeNotSavedOffline: 'You\'re offline, so your change wasn\'t saved. Try again when you\'re connected.',
     wrongAuthMethod: 'This account was created using a different sign-in method.',
     invalidVerificationToken: 'Invalid or expired verification link.',
     invalidRefreshToken: 'Session is invalid. Please log in again.',

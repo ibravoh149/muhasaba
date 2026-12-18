@@ -9,6 +9,7 @@ import { ThemedButton } from '@/components/themed-button';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
 import { useUpdateDeedCategory } from '@/hooks/use-deed-configs';
+import { alertChangeNotSaved } from '@/lib/log-error';
 
 import { type AnyPrayer, FARD_PRAYERS, NAWAFIL_PRAYERS } from './category-images';
 import { GoalConfigShell } from './goal-config-shell';
@@ -44,12 +45,16 @@ export function PrayerPickerConfig({
 
   async function handleSubmit() {
     const prayersList = Array.from(selectedPrayers);
-    await updateMutation.mutateAsync(
-      categoryKey === 'nawafil'
-        ? { user_deed_config_id: configId, key: 'nawafil', nawafil: { prayers: prayersList } }
-        : { user_deed_config_id: configId, key: 'fard', fard: { prayers: prayersList } },
-    );
-    setShowSuccess(true);
+    try {
+      await updateMutation.mutateAsync(
+        categoryKey === 'nawafil'
+          ? { user_deed_config_id: configId, key: 'nawafil', nawafil: { prayers: prayersList } }
+          : { user_deed_config_id: configId, key: 'fard', fard: { prayers: prayersList } },
+      );
+      setShowSuccess(true);
+    } catch (error) {
+      alertChangeNotSaved(error);
+    }
   }
 
   return (

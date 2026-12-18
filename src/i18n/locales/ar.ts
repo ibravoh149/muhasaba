@@ -172,6 +172,8 @@ export default {
     logNotSavedOffline: 'أنت غير متصل بالإنترنت، لذلك لم يُحفظ إدخالك. حاول مرة أخرى عند الاتصال.',
     deedNotConfigured: 'حدّد مقدارًا لهذا الهدف أولًا.',
     challengeGoalNotSupported: 'التحديات غير متاحة لهذا الهدف بعد.',
+    changeNotSavedBody: 'لم يُحفظ التغيير. حاول مرة أخرى.',
+    changeNotSavedOffline: 'أنت غير متصل بالإنترنت، لذلك لم يُحفظ التغيير. حاول مرة أخرى عند الاتصال.',
     wrongAuthMethod: 'تم إنشاء هذا الحساب باستخدام طريقة تسجيل دخول مختلفة.',
     invalidVerificationToken: 'رابط التحقق غير صالح أو منتهي الصلاحية.',
     invalidRefreshToken: 'الجلسة غير صالحة. يرجى تسجيل الدخول مجدداً.',
