@@ -250,14 +250,17 @@ function ProgressHeader({
 function SurahBanner({
   chapter,
   theme,
+  compact,
 }: Readonly<{
   chapter: QuranChapter;
   theme: PaperTheme;
+  /** On the mushaf page every point of height counts towards fitting the screen. */
+  compact?: boolean;
 }>) {
   const showBismillah = chapter.id !== 1 && chapter.id !== 9;
   const namesFont = useSurahNamesFont();
   return (
-    <View style={styles.surahBanner}>
+    <View style={[styles.surahBanner, compact && styles.surahBannerCompact]}>
       <SurahFrame
         title={namesFont ? surahNameGlyphs(chapter.id) : `سورة ${chapter.name_arabic}`}
         calligraphyFont={namesFont}
@@ -269,7 +272,7 @@ function SurahBanner({
         }}
       />
       {showBismillah ? (
-        <ThemedText style={[styles.bismillah, { color: theme.bismillahText }]}>
+        <ThemedText style={[styles.bismillah, compact && styles.bismillahCompact, { color: theme.bismillahText }]}>
           {'\uFDFD'}
         </ThemedText>
       ) : null}
@@ -354,8 +357,9 @@ const MUSHAF_LINE_EMS = 14.6;
 const MUSHAF_LINE_HEIGHT = 1.95;
 // To fit a page on screen the lines move closer first, down to this; tighter and the marks collide.
 const MIN_MUSHAF_LINE_HEIGHT = 1.6;
-// Then the text shrinks, but only a little: below this it is hard to read, so the page scrolls instead.
-const MIN_MUSHAF_SCALE = 0.9;
+// The text itself never shrinks: a line narrower than the page reads as a different, smaller book.
+// A page that still doesn't fit scrolls.
+const MIN_MUSHAF_SCALE = 1;
 
 const mushafFontSize = (width: number, scale: number) => (width / MUSHAF_LINE_EMS) * scale;
 
@@ -496,7 +500,7 @@ function BlobPageContent({
   return (
     <ScrollView
       style={[styles.pageScroll, { backgroundColor: theme.pageBg }]}
-      contentContainerStyle={styles.pageContent}
+      contentContainerStyle={[styles.pageContent, styles.pageContentMushaf]}
       showsVerticalScrollIndicator={false}
       onLayout={(e) => setViewportHeight(e.nativeEvent.layout.height)}
       onContentSizeChange={(_, contentHeight) => {
@@ -507,7 +511,7 @@ function BlobPageContent({
     >
       {blobItems.map((item) => {
         if (item.type === 'surah') {
-          return <SurahBanner key={`surah-${item.chapter.id}`} chapter={item.chapter} theme={theme} />;
+          return <SurahBanner key={`surah-${item.chapter.id}`} chapter={item.chapter} theme={theme} compact />;
         }
         if (family) {
           return (
@@ -538,7 +542,7 @@ function BlobPageContent({
           </ThemedText>
         );
       })}
-      <ThemedText style={[styles.pageNumber, { color: theme.pageNumColor }]}>
+      <ThemedText style={[styles.pageNumber, styles.pageNumberMushaf, { color: theme.pageNumColor }]}>
         {t('quranReader.pageIndicator', { page: pageNumber })}
       </ThemedText>
     </ScrollView>
@@ -1109,6 +1113,10 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.lg,
     gap: Spacing.sm,
   },
+  pageContentMushaf: {
+    paddingVertical: Spacing.sm,
+    gap: 0,
+  },
   pageCenter: {
     flex: 1,
     alignItems: 'center',
@@ -1123,11 +1131,23 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.sm,
   },
 
+  pageNumberMushaf: {
+    marginTop: Spacing.xs,
+    marginBottom: 0,
+  },
+
   // Surah banner
   surahBanner: {
     alignItems: 'center',
     gap: Spacing.sm,
     paddingVertical: Spacing.md,
+  },
+  surahBannerCompact: {
+    gap: 0,
+    paddingVertical: Spacing.xs,
+  },
+  bismillahCompact: {
+    lineHeight: 48,
   },
   bismillah: {
     fontFamily: 'AmiriQuran',
