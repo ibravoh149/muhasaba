@@ -17,6 +17,7 @@ import {
 } from "@/constants/theme";
 import { useAuth } from "@/context/auth";
 import { useCalendarPreference } from "@/hooks/use-calendar-preference";
+import { useUnreadCount } from "@/hooks/use-inbox";
 import {
   formatCountdown,
   type PrayerKey,
@@ -126,6 +127,15 @@ export function NextPrayerCard() {
 export function DashboardHeader({ onInfoPress }: Readonly<{ onInfoPress?: () => void }> = {}) {
   const { user } = useAuth();
   const router = useRouter();
+  const { t } = useTranslation();
+  const unreadQuery = useUnreadCount();
+  const unread = unreadQuery.data ?? 0;
+  const { refetch: refetchUnread } = unreadQuery;
+  useFocusEffect(
+    useCallback(() => {
+      refetchUnread();
+    }, [refetchUnread]),
+  );
   const initials =
     `${user?.firstName?.[0] ?? ""}${user?.lastName?.[0] ?? ""}`.toUpperCase();
   const [avatarError, setAvatarError] = useState(false);
@@ -148,12 +158,28 @@ export function DashboardHeader({ onInfoPress }: Readonly<{ onInfoPress?: () => 
         >
           <Ionicons name="calendar-outline" size={24} color={Palette.white} />
         </Pressable>
-        <Pressable hitSlop={8}>
+        <Pressable
+          hitSlop={8}
+          onPress={() => router.push("/(screens)/inbox")}
+          accessibilityRole="button"
+          accessibilityLabel={
+            unread
+              ? t("inbox.bellLabelUnread", { count: unread })
+              : t("inbox.bellLabel")
+          }
+        >
           <Ionicons
             name="notifications-outline"
             size={24}
             color={Palette.white}
           />
+          {unread > 0 && (
+            <View style={styles.bellBadge}>
+              <ThemedText style={styles.bellBadgeText}>
+                {unread > 9 ? "9+" : unread}
+              </ThemedText>
+            </View>
+          )}
         </Pressable>
       </View>
       <View style={styles.avatar}>
@@ -173,6 +199,26 @@ export function DashboardHeader({ onInfoPress }: Readonly<{ onInfoPress?: () => 
 }
 
 const styles = StyleSheet.create({
+  bellBadge: {
+    position: "absolute",
+    top: -7,
+    right: -9,
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 4,
+    borderRadius: 9,
+    borderWidth: 2,
+    borderColor: Palette.background,
+    backgroundColor: Palette.danger,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  bellBadgeText: {
+    fontFamily: Fonts.semiBold,
+    fontSize: 10,
+    lineHeight: 12,
+    color: Palette.white,
+  },
   root: {
     flex: 1,
     backgroundColor: Palette.background,
