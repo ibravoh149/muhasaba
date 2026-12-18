@@ -158,7 +158,11 @@ export type GroupSummary = {
 
 export type Leaderboard =
   | { mode: 'group'; summary: GroupSummary }
-  | ({ mode: 'ranked' | 'unranked' } & OffsetPage<LeaderboardEntry>);
+  | ({
+      mode: 'ranked' | 'unranked';
+      /** Ranked mode only: the viewer's own row, even when it is below the loaded page. */
+      me?: LeaderboardEntry | null;
+    } & OffsetPage<LeaderboardEntry>);
 
 export type CalendarDayStatus = 'completed' | 'exempt' | 'missed' | 'pending';
 

@@ -175,6 +175,12 @@ export default function ChallengeLeaderboardScreen() {
             {board.docs.map((entry) => (
               <LeaderboardRow key={entry.id} entry={entry} isMe={entry.user_id === user?.id} />
             ))}
+            {board.me && !board.docs.some((entry) => entry.user_id === board.me?.user_id) ? (
+              <>
+                <ThemedText style={styles.sectionHint}>{t('challengeLeaderboard.yourPosition')}</ThemedText>
+                <LeaderboardRow entry={board.me} isMe />
+              </>
+            ) : null}
           </View>
         ) : null}
 
