@@ -115,10 +115,13 @@ The token registration code lives in `src/lib/notifications.ts`.
 
 ## Client account migration
 
-When the client sets up their own Apple Developer account:
+The full handover checklist (Apple account, bundle ID, Sign in with Apple, Expo, Firebase) is in
+[`account-handover.md`](account-handover.md). For push notifications specifically, once the app
+is on the client's Apple Developer account:
 
-1. Register bundle ID `com.muhasaba.ibadah` under their account
-2. Generate a new APNs key from their account (Steps 3 above)
-3. Update Firebase iOS app with the new APNs key
-4. Update EAS credentials with the new key (`eas credentials`)
-5. Rebuild the app — no code changes required
+1. Generate a new APNs key from their account (Step 3 above)
+2. Update the Firebase iOS app with the new APNs key
+3. Update EAS credentials with the new key (`eas credentials`)
+4. Rebuild the app — no code changes required
+
+The bundle ID is not registered a second time: an app transfer moves it to the client's account.
