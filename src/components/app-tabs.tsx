@@ -5,7 +5,7 @@ import { Tabs } from "expo-router";
 
 import { Ionicons } from "@expo/vector-icons";
 
-import { Fonts, FontSizes, Palette } from "@/constants/theme";
+import { Fonts, Palette } from "@/constants/theme";
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -33,8 +33,9 @@ export default function AppTabs() {
         tabBarInactiveTintColor: Palette.base500,
         tabBarLabelStyle: {
           fontFamily: Fonts.medium,
-          fontSize: FontSizes.xs,
+          fontSize: 11,
         },
+        tabBarItemStyle: { paddingHorizontal: 0 },
       }}
     >
       {TABS.map((tab) => (
