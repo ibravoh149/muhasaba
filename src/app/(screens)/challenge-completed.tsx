@@ -7,6 +7,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
 import { CodeBadge } from '@/components/challenge-card';
+import { ChallengeCertificate } from '@/components/challenge-certificate';
 import { ThemedButton } from '@/components/themed-button';
 import { ThemedText } from '@/components/themed-text';
 import {
@@ -141,6 +142,16 @@ export default function ChallengeCompletedScreen() {
           </View>
         </View>
 
+        {progress?.is_completed ? (
+          <ChallengeCertificate
+            name={[user?.firstName, user?.lastName].filter(Boolean).join(' ')}
+            title={challenge.title}
+            daysHit={daysHit}
+            daysScheduled={progress.days_scheduled}
+            date={completedAt ? formatLongDate(completedAt, i18n.language) : null}
+          />
+        ) : null}
+
         {/* ── Challenge info ── */}
         <View style={styles.codeRow}>
           <CodeBadge code={challenge.code} />
@@ -159,6 +170,12 @@ export default function ChallengeCompletedScreen() {
             onPress={handleShare}
             variant="secondary"
             icon={<Ionicons name="share-outline" size={16} color={Palette.primaryShade3} />}
+          />
+          <ThemedButton
+            label={t('challengeCompleted.repeatBtn')}
+            onPress={() => router.push({ pathname: '/(screens)/challenge-create', params: { repeatId: challenge.id } })}
+            variant="secondary"
+            icon={<Ionicons name="repeat-outline" size={16} color={Palette.primaryShade3} />}
           />
           <ThemedButton
             label={t('challengeCompleted.backToDiscoverBtn')}

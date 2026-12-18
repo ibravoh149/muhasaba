@@ -161,9 +161,11 @@ export default function ChallengeCreateScreen() {
   const createChallenge = useCreateChallenge();
   const updateChallenge = useUpdateChallenge();
   // Opened with editId from the challenge's menu: same form, prefilled, saved in one step.
-  const { editId } = useLocalSearchParams<{ editId?: string }>();
+  // Opened with repeatId from a finished challenge: a new one, prefilled from the old.
+  const { editId, repeatId } = useLocalSearchParams<{ editId?: string; repeatId?: string }>();
   const isEdit = !!editId;
-  const { data: editing } = useChallenge(editId);
+  const { data: source } = useChallenge(editId ?? repeatId);
+  const editing = isEdit ? source : undefined;
   // Dates and schedule are fixed once the challenge has started (the server agrees).
   const datesLocked = isEdit && !!editing?.started;
 
@@ -185,18 +187,24 @@ export default function ChallengeCreateScreen() {
 
   const prefilled = useRef(false);
   useEffect(() => {
-    if (!editing || prefilled.current) return;
+    if (!source || prefilled.current) return;
     prefilled.current = true;
-    setName(editing.title);
-    setDescription(editing.description ?? '');
-    setCategoryId(editing.deed_category_id?.id ?? null);
-    setStartDate(dateOnly(editing.start_date));
-    setEndDate(dateOnly(editing.end_date));
-    setVisibility(editing.isPrivate ? 'private' : 'public');
-    setFrequency(editing.schedule?.frequency ?? 'daily');
-    setDays((editing.schedule?.target_days ?? []) as DayKey[]);
-    setLeaderboardMode(editing.leaderboard_mode ?? 'unranked');
-  }, [editing]);
+    setName(source.title);
+    setDescription(source.description ?? '');
+    setCategoryId(source.deed_category_id?.id ?? null);
+    const start = dateOnly(source.start_date);
+    const end = dateOnly(source.end_date);
+    // A repeat keeps the length but starts today.
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const lengthDays = Math.round((end.getTime() - start.getTime()) / 86_400_000);
+    setStartDate(isEdit ? start : today);
+    setEndDate(isEdit ? end : addDays(today, lengthDays));
+    setVisibility(source.isPrivate ? 'private' : 'public');
+    setFrequency(source.schedule?.frequency ?? 'daily');
+    setDays((source.schedule?.target_days ?? []) as DayKey[]);
+    setLeaderboardMode(source.leaderboard_mode ?? 'unranked');
+  }, [source, isEdit]);
 
   // You can only challenge others on a goal you track, have a target for, and can log.
   const categories = useMemo(
