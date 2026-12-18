@@ -15,7 +15,9 @@ export default function TahajjudLogScreen() {
   const { data: configs } = useUserDeedConfigs();
   const config = configs?.find((c) => c.id === configId);
 
-  const initialDate = date ? new Date(date) : new Date();
+  // A bare YYYY-MM-DD parses as UTC, which is the day before in the Americas.
+  const [y, m, d] = (date ?? "").split("-").map(Number);
+  const initialDate = y && m && d ? new Date(y, m - 1, d) : new Date();
 
   return (
     <>

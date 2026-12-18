@@ -25,6 +25,7 @@ import { useAuth } from "@/context/auth";
 import { useTahajjudTimer } from "@/context/tahajjud-timer-context";
 import { useLogActivity } from "@/hooks/use-activity-log";
 import { useCalculationMethod } from "@/hooks/use-calculation-method";
+import { useLoggedEntry } from "@/hooks/use-logged-entry";
 import { usePrayerTimes } from "@/hooks/use-prayer-times";
 import { formatMinutes } from "@/lib/format-duration";
 import { alertLogNotSaved } from "@/lib/log-error";
@@ -38,8 +39,15 @@ function formatTime(date: Date): string {
   }).format(date);
 }
 
+const DAY_MINUTES = 24 * 60;
+// Longer than any night: a "duration" above this means the times were entered the wrong way round.
+const MAX_NIGHT_MINUTES = 12 * 60;
+
+const minutesOfDay = (d: Date) => d.getHours() * 60 + d.getMinutes();
+
+// Only the clock times matter. An end at or before the start is after midnight: 11 pm to 1 am is 2 hours.
 function calcDuration(start: Date, end: Date): number {
-  return Math.max(0, Math.round((end.getTime() - start.getTime()) / 60_000));
+  return (minutesOfDay(end) - minutesOfDay(start) + DAY_MINUTES) % DAY_MINUTES;
 }
 
 type Phase = "form" | "success" | "reflection";
@@ -80,16 +88,22 @@ export function TahajjudLogDuration({
     return d;
   });
 
+  // Tahajjud ends at Fajr: a morning time past Fajr is pulled back to it. Evening times are before midnight.
+  function capAtFajr(time: Date): Date {
+    if (!fajrDate) return time;
+    const isMorning = time.getHours() < 12;
+    if (!isMorning || minutesOfDay(time) <= minutesOfDay(fajrDate)) return time;
+    const capped = new Date(time);
+    capped.setHours(fajrDate.getHours(), fajrDate.getMinutes(), 0, 0);
+    return capped;
+  }
+
   function handleStartChange(newStart: Date) {
-    const capped = fajrDate && newStart > fajrDate ? new Date(fajrDate) : newStart;
-    setStartTime(capped);
-    if (capped >= endTime) setEndTime(new Date(capped));
+    setStartTime(capAtFajr(newStart));
   }
 
   function handleEndChange(newEnd: Date) {
-    const capped = fajrDate && newEnd > fajrDate ? new Date(fajrDate) : newEnd;
-    setEndTime(capped);
-    if (capped <= startTime) setStartTime(new Date(capped));
+    setEndTime(capAtFajr(newEnd));
   }
 
   const [startPickerVisible, setStartPickerVisible] = useState(false);
@@ -106,7 +120,16 @@ export function TahajjudLogDuration({
   // Block manual log when a timer is actively running for the same date
   const isTimerActiveForDate =
     timerStatus.status === "running" && timerStatus.dateKey === dateKey;
-  const canSubmit = durationMinutes > 0 && !isTimerActiveForDate;
+  const canSubmit =
+    durationMinutes > 0 && durationMinutes <= MAX_NIGHT_MINUTES && !isTimerActiveForDate;
+
+  useLoggedEntry(dateKey, config?.category_id.id, (entry) => {
+    const saved = Number((entry?.value as { duration?: unknown } | null | undefined)?.duration);
+    if (!Number.isFinite(saved) || saved <= 0 || saved > MAX_NIGHT_MINUTES) return;
+    const end = new Date(startTime);
+    end.setMinutes(end.getMinutes() + saved);
+    setEndTime(end);
+  });
 
   function reloadAuthSession() {
     if (user?.has_activity) return;
@@ -220,14 +243,12 @@ export function TahajjudLogDuration({
         onClose={() => setStartPickerVisible(false)}
         value={startTime}
         onChange={handleStartChange}
-        maximumDate={fajrDate ?? undefined}
       />
       <TimePickerSheet
         visible={endPickerVisible}
         onClose={() => setEndPickerVisible(false)}
         value={endTime}
         onChange={handleEndChange}
-        maximumDate={fajrDate ?? undefined}
       />
     </>
   );
