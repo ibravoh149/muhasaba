@@ -109,6 +109,8 @@ export type ChallengeDetail = ChallengeBase & {
   invited?: boolean;
   // The creator invited the viewer, so they can join a private challenge directly.
   invitedByCreator?: boolean;
+  // The creator took the viewer out; joining again goes through a request.
+  removed?: boolean;
   // Only present for the creator.
   request_counts?: number;
   // In the viewer's timezone. Dates and schedule can only be edited before `started`.

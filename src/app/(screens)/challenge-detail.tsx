@@ -19,6 +19,7 @@ import {
 } from '@/components/challenge-card';
 import { ChallengeNotFound } from '@/components/challenge-not-found';
 import { ProgressBar } from '@/components/progress-bar';
+import { ReportSheet } from '@/components/report-sheet';
 import { ThemedButton } from '@/components/themed-button';
 import { ThemedText } from '@/components/themed-text';
 import {
@@ -172,6 +173,7 @@ export default function ChallengeDetailScreen() {
   const [moreOptionsVisible, setMoreOptionsVisible] = useState(false);
   const [confirm, setConfirm] = useState<'leave' | 'delete' | null>(null);
   const [hasLeft, setHasLeft] = useState(false);
+  const [reportVisible, setReportVisible] = useState(false);
 
   const { data: challenge, isPending: loading, error: loadError } = useChallenge(id);
   const join = useJoinChallenge();
@@ -206,7 +208,7 @@ export default function ChallengeDetailScreen() {
     useCallback(() => {
       if (!joinAfterSetup || !challenge || needsGoalSetup) return;
       setJoinAfterSetup(false);
-      const direct = !challenge.isPrivate || isCreator || !!challenge.invitedByCreator;
+      const direct = (!challenge.isPrivate && !challenge.removed) || isCreator || !!challenge.invitedByCreator;
       join.mutate(challenge.id, {
         onSuccess: () => {
           if (direct) router.push({ pathname: '/(screens)/challenge-joined', params: { id: challenge.id } });
@@ -250,7 +252,7 @@ export default function ChallengeDetailScreen() {
   const phase = isEnded ? 'ended' : isOngoing ? 'ongoing' : 'upcoming';
   const isPending = !isJoined && challenge.hasPendingRequest;
   // Public, the creator, or invited by the creator: joining needs no approval.
-  const canJoinDirectly = !isPrivate || isCreator || !!challenge.invitedByCreator;
+  const canJoinDirectly = (!isPrivate && !challenge.removed) || isCreator || !!challenge.invitedByCreator;
   const hasEnded =
     isEnded ||
     myProgress?.state === 'completed' ||
@@ -461,6 +463,17 @@ export default function ChallengeDetailScreen() {
                 description={t('challengeDetail.shareChallengeDesc')}
                 onPress={handleShare}
               />
+              {!isCreator && (
+                <>
+                  <View style={styles.sheetDivider} />
+                  <SheetMenuItem
+                    icon="flag-outline"
+                    title={t('challengeDetail.reportChallenge')}
+                    description={t('challengeDetail.reportChallengeDesc')}
+                    onPress={() => setReportVisible(true)}
+                  />
+                </>
+              )}
               {isCreator && !challenge.ended && (
                 <>
                   <View style={styles.sheetDivider} />
@@ -489,7 +502,7 @@ export default function ChallengeDetailScreen() {
               )}
             </View>
 
-            {isJoined && (
+            {isJoined && !isCreator && !challenge.ended && (
               <Pressable style={styles.leaveBtn} onPress={() => setConfirm('leave')}>
                 <ThemedText style={styles.leaveBtnText}>{t('challengeDetail.leaveChallengeBtn')}</ThemedText>
               </Pressable>
@@ -497,6 +510,15 @@ export default function ChallengeDetailScreen() {
           </Pressable>
         </Pressable>
       </Modal>
+
+      <ReportSheet
+        visible={reportVisible}
+        challengeId={challenge.id}
+        onClose={() => {
+          setReportVisible(false);
+          setMoreOptionsVisible(false);
+        }}
+      />
 
       <ConfirmModal
         visible={confirm !== null}

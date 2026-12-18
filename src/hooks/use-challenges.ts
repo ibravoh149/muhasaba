@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 
 import {
+  keepPreviousData,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -41,6 +42,7 @@ function useCursorList<T>(key: readonly unknown[], path: string, params?: object
   return useInfiniteQuery({
     staleTime: SOCIAL_STALE_TIME,
     queryKey: key,
+    placeholderData: keepPreviousData,
     initialPageParam: null as string | null,
     queryFn: ({ pageParam }) =>
       api
@@ -53,8 +55,9 @@ function useCursorList<T>(key: readonly unknown[], path: string, params?: object
   });
 }
 
-export function useDiscoverChallenges() {
-  return useCursorList<DiscoverChallenge>([...CHALLENGE_LISTS_KEY, 'discover'], '/challenges');
+export function useDiscoverChallenges(search = '', categoryId: string | null = null) {
+  const params = { ...(search && { search }), ...(categoryId && { category_id: categoryId }) };
+  return useCursorList<DiscoverChallenge>([...CHALLENGE_LISTS_KEY, 'discover', params], '/challenges', params);
 }
 
 export function useJoinedChallenges(status?: JoinedStatusFilter) {
@@ -213,6 +216,22 @@ export function useLeaveChallenge() {
   return useMutation({
     mutationFn: (id: string) => api.delete(`/challenges/${id}/leave-challenge`),
     onSuccess: invalidate,
+  });
+}
+
+export function useRemoveParticipant() {
+  const invalidate = useInvalidateChallenges();
+  return useMutation({
+    mutationFn: ({ id, userId }: { id: string; userId: string }) =>
+      api.delete(`/challenges/${id}/participants/${userId}`),
+    onSuccess: invalidate,
+  });
+}
+
+export function useReportChallenge() {
+  return useMutation({
+    mutationFn: ({ id, reason, userId }: { id: string; reason: string; userId?: string }) =>
+      api.post(`/challenges/${id}/report`, { reason, ...(userId && { user_id: userId }) }),
   });
 }
 

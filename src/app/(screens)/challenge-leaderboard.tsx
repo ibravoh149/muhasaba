@@ -1,4 +1,5 @@
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { Image } from 'expo-image';
@@ -9,6 +10,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { CodeBadge } from '@/components/challenge-card';
 import { PersonAvatar } from '@/components/person-avatar';
 import { ProgressBar } from '@/components/progress-bar';
+import { ReportSheet } from '@/components/report-sheet';
 import { ThemedText } from '@/components/themed-text';
 import {
   BorderRadius,
@@ -18,7 +20,7 @@ import {
   Spacing,
 } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
-import { useChallenge, useChallengeLeaderboard } from '@/hooks/use-challenges';
+import { useChallenge, useChallengeLeaderboard, useRemoveParticipant } from '@/hooks/use-challenges';
 import { getApiError } from '@/lib/api-error';
 import { challengeImage, personName } from '@/lib/challenge-display';
 import type { GroupSummary, LeaderboardEntry } from '@/types/challenge';
@@ -53,7 +55,11 @@ function MedalIcon({ rank }: Readonly<{ rank: number }>) {
 
 // ─── Row ──────────────────────────────────────────────────────────────────────
 
-function LeaderboardRow({ entry, isMe }: Readonly<{ entry: LeaderboardEntry; isMe: boolean }>) {
+function LeaderboardRow({
+  entry,
+  isMe,
+  onMore,
+}: Readonly<{ entry: LeaderboardEntry; isMe: boolean; onMore?: () => void }>) {
   const { t } = useTranslation();
   const name = personName(entry.user);
   const pct = entry.days_scheduled ? Math.round((entry.days_hit / entry.days_scheduled) * 100) : 0;
@@ -90,6 +96,12 @@ function LeaderboardRow({ entry, isMe }: Readonly<{ entry: LeaderboardEntry; isM
           <ThemedText style={styles.scorePct}>{pct}%</ThemedText>
         )}
       </View>
+
+      {onMore ? (
+        <Pressable hitSlop={10} onPress={onMore} accessibilityRole="button" accessibilityLabel={t('challengeLeaderboard.moreFor', { name })}>
+          <Ionicons name="ellipsis-vertical" size={18} color={Palette.base400} />
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -127,6 +139,43 @@ export default function ChallengeLeaderboardScreen() {
   const { user } = useAuth();
   const { data: challenge } = useChallenge(id);
   const { data: board, isPending, error } = useChallengeLeaderboard(id);
+  const removeParticipant = useRemoveParticipant();
+  const [reporting, setReporting] = useState<LeaderboardEntry | null>(null);
+
+  // The server only sends request_counts to the challenge's creator.
+  const canRemove = challenge?.request_counts !== undefined && !challenge.ended;
+
+  function confirmRemove(entry: LeaderboardEntry) {
+    const name = personName(entry.user);
+    Alert.alert(t('challengeLeaderboard.removeConfirmTitle', { name }), t('challengeLeaderboard.removeConfirmBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('challengeLeaderboard.removeConfirmBtn'),
+        style: 'destructive',
+        onPress: () =>
+          removeParticipant.mutate(
+            { id, userId: entry.user_id },
+            { onError: (e) => Alert.alert(t('common.error'), t(getApiError(e) as never)) },
+          ),
+      },
+    ]);
+  }
+
+  function openMore(entry: LeaderboardEntry) {
+    Alert.alert(personName(entry.user), undefined, [
+      { text: t('challengeLeaderboard.reportParticipant'), onPress: () => setReporting(entry) },
+      ...(canRemove
+        ? [
+            {
+              text: t('challengeLeaderboard.removeParticipant'),
+              style: 'destructive' as const,
+              onPress: () => confirmRemove(entry),
+            },
+          ]
+        : []),
+      { text: t('common.cancel'), style: 'cancel' as const },
+    ]);
+  }
 
   const mode = board?.mode ?? challenge?.leaderboard_mode ?? 'unranked';
   const hintKey =
@@ -173,7 +222,12 @@ export default function ChallengeLeaderboardScreen() {
         {board && board.mode !== 'group' ? (
           <View style={styles.list}>
             {board.docs.map((entry) => (
-              <LeaderboardRow key={entry.id} entry={entry} isMe={entry.user_id === user?.id} />
+              <LeaderboardRow
+                key={entry.id}
+                entry={entry}
+                isMe={entry.user_id === user?.id}
+                onMore={entry.user_id === user?.id ? undefined : () => openMore(entry)}
+              />
             ))}
             {board.me && !board.docs.some((entry) => entry.user_id === board.me?.user_id) ? (
               <>
@@ -186,6 +240,14 @@ export default function ChallengeLeaderboardScreen() {
 
         <View style={styles.bottomSpacer} />
       </ScrollView>
+
+      <ReportSheet
+        visible={reporting !== null}
+        challengeId={id}
+        userId={reporting?.user_id}
+        personName={reporting ? personName(reporting.user) : undefined}
+        onClose={() => setReporting(null)}
+      />
     </>
   );
 }
