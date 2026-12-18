@@ -335,7 +335,7 @@ export default {
     groupLogged: 'مسجّلة',
     groupNotYet: 'لم تُسجّل بعد',
     statusNotExpected: 'غير مطلوب',
-    detailLabels: { duration: 'المدة', pages: 'الصفحات' },
+    detailLabels: { duration: 'المدة', pages: 'الصفحات', kind: "النوع", note: "ملاحظة" },
     detailPages_zero: '{{count}} صفحة',
     detailPages_one: 'صفحة واحدة',
     detailPages_two: 'صفحتان',
@@ -536,6 +536,22 @@ export default {
     editConfig: 'تعديل الإعداد',
   },
   questionnaire: {
+    learning: {
+      howLong: "كم من الوقت درست؟",
+      howMany: "كم صفحة قرأت؟",
+      targetMinutes: "هدفك {{count}} دقيقة.",
+      targetPages: "هدفك {{count}} صفحة.",
+      kindLabel: "ماذا درست؟ (اختياري)",
+      kinds: {
+        book: "كتاب",
+        class: "درس أو حلقة",
+        lecture: "محاضرة أو بودكاست",
+        course: "دورة",
+        memorising: "حفظ",
+      },
+      noteLabel: "ملاحظة (اختياري)",
+      notePlaceholder: "مثلًا: اسم الكتاب أو الموضوع",
+    },
     fasting: {
       question: "هل صمت؟",
       yes: "نعم، صمت",
@@ -548,6 +564,7 @@ export default {
     },
     reflectOnPrayers: 'تأمل في صلواتك اليوم.',
     goalSubtitles: {
+      islamicLearning: "سجّل ما درسته اليوم.",
       fasting: "سجّل صيامك لهذا اليوم.",
       fard: 'تأمل في صلواتك اليوم.',
       nawafil: 'صلوات طوعية تقربك من الله.',

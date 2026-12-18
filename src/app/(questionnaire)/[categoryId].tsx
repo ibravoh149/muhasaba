@@ -4,6 +4,7 @@ import { Stack, useLocalSearchParams } from "expo-router";
 
 import { FastingQuestionnaire } from "@/components/questionnaire/fasting-questionnaire";
 import { JumaatQuestionnaire } from "@/components/questionnaire/jumaat-questionnaire";
+import { LearningQuestionnaire } from "@/components/questionnaire/learning-questionnaire";
 import { PrayerQuestionnaire } from "@/components/questionnaire/prayer-questionnaire";
 import { QuranQuestionnaire } from "@/components/questionnaire/quran-questionnaire";
 import { TahajjudQuestionnaire } from "@/components/questionnaire/tahajjud-questionnaire";
@@ -41,6 +42,9 @@ export default function QuestionnaireScreen() {
         break;
       case "fasting":
         content = <FastingQuestionnaire configId={categoryId} config={config} />;
+        break;
+      case "islamicLearning":
+        content = <LearningQuestionnaire configId={categoryId} config={config} />;
         break;
     }
   }

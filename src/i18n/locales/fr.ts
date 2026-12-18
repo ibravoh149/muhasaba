@@ -335,7 +335,7 @@ export default {
     groupLogged: 'Enregistrés',
     groupNotYet: 'Pas encore enregistrés',
     statusNotExpected: 'Non attendu',
-    detailLabels: { duration: 'Durée', pages: 'Pages' },
+    detailLabels: { duration: 'Durée', pages: 'Pages', kind: "Type", note: "Note" },
     detailPages_one: '{{count}} page',
     detailPages_other: '{{count}} pages',
     detailPagesRange: '{{range}} pages',
@@ -532,6 +532,22 @@ export default {
     editConfig: 'Modifier la config',
   },
   questionnaire: {
+    learning: {
+      howLong: "Combien de temps as-tu étudié ?",
+      howMany: "Combien de pages as-tu lues ?",
+      targetMinutes: "Ton objectif est de {{count}} minutes.",
+      targetPages: "Ton objectif est de {{count}} pages.",
+      kindLabel: "Qu'as-tu étudié ? (facultatif)",
+      kinds: {
+        book: "Livre",
+        class: "Cours ou halaqa",
+        lecture: "Conférence ou podcast",
+        course: "Formation",
+        memorising: "Mémorisation",
+      },
+      noteLabel: "Note (facultatif)",
+      notePlaceholder: "p. ex. le livre ou le sujet",
+    },
     fasting: {
       question: "As-tu jeûné ?",
       yes: "Oui, j'ai jeûné",
@@ -544,6 +560,7 @@ export default {
     },
     reflectOnPrayers: 'Réfléchis à tes prières d\'aujourd\'hui.',
     goalSubtitles: {
+      islamicLearning: "Note ce que tu as étudié aujourd'hui.",
       fasting: "Note ton jeûne du jour.",
       fard: 'Réfléchis à tes prières d\'aujourd\'hui.',
       nawafil: 'Prières volontaires qui te rapprochent d\'Allah.',

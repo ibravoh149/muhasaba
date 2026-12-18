@@ -49,6 +49,9 @@ function LoggedDetail({ value }: Readonly<{ value: Record<string, unknown> }>) {
     if (key === 'pages' && typeof v === 'string' && /^\d+-\d+$/.test(v)) {
       return t('dashboard.detailPagesRange', { range: v.replace('-', '–') });
     }
+    if (key === 'kind' && typeof v === 'string') {
+      return t(`questionnaire.learning.kinds.${v}`, { defaultValue: v });
+    }
     return formatDetailValue(v);
   }
 

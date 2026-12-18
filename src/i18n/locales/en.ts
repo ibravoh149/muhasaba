@@ -335,7 +335,7 @@ export default {
     groupLogged: 'Logged',
     groupNotYet: 'Not logged yet',
     statusNotExpected: 'Not expected',
-    detailLabels: { duration: 'Duration', pages: 'Pages' },
+    detailLabels: { duration: 'Duration', pages: 'Pages', kind: "Kind", note: "Note" },
     detailPages_one: '{{count}} page',
     detailPages_other: '{{count}} pages',
     detailPagesRange: '{{range}} pages',
@@ -532,6 +532,22 @@ export default {
     editConfig: 'Edit Config',
   },
   questionnaire: {
+    learning: {
+      howLong: "How long did you study?",
+      howMany: "How many pages did you read?",
+      targetMinutes: "Your target is {{count}} minutes.",
+      targetPages: "Your target is {{count}} pages.",
+      kindLabel: "What did you study? (optional)",
+      kinds: {
+        book: "Book",
+        class: "Class or halaqa",
+        lecture: "Lecture or podcast",
+        course: "Course",
+        memorising: "Memorising",
+      },
+      noteLabel: "Note (optional)",
+      notePlaceholder: "e.g. the book or the topic",
+    },
     fasting: {
       question: "Did you fast?",
       yes: "Yes, I fasted",
@@ -544,6 +560,7 @@ export default {
     },
     reflectOnPrayers: 'Reflect on your prayers for today.',
     goalSubtitles: {
+      islamicLearning: "Log what you studied today.",
       fasting: "Log your fast for the day.",
       fard: 'Reflect on your prayers for today.',
       nawafil: 'Voluntary prayers that bring you closer to Allah.',

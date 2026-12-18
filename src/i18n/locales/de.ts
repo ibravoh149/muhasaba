@@ -335,7 +335,7 @@ export default {
     groupLogged: 'Eingetragen',
     groupNotYet: 'Noch nicht eingetragen',
     statusNotExpected: 'Nicht erwartet',
-    detailLabels: { duration: 'Dauer', pages: 'Seiten' },
+    detailLabels: { duration: 'Dauer', pages: 'Seiten', kind: "Art", note: "Notiz" },
     detailPages_one: '{{count}} Seite',
     detailPages_other: '{{count}} Seiten',
     detailPagesRange: '{{range}} Seiten',
@@ -532,6 +532,22 @@ export default {
     editConfig: 'Konfiguration bearbeiten',
   },
   questionnaire: {
+    learning: {
+      howLong: "Wie lange hast du gelernt?",
+      howMany: "Wie viele Seiten hast du gelesen?",
+      targetMinutes: "Dein Ziel sind {{count}} Minuten.",
+      targetPages: "Dein Ziel sind {{count}} Seiten.",
+      kindLabel: "Was hast du gelernt? (optional)",
+      kinds: {
+        book: "Buch",
+        class: "Unterricht oder Halaqa",
+        lecture: "Vortrag oder Podcast",
+        course: "Kurs",
+        memorising: "Auswendiglernen",
+      },
+      noteLabel: "Notiz (optional)",
+      notePlaceholder: "z. B. das Buch oder das Thema",
+    },
     fasting: {
       question: "Hast du gefastet?",
       yes: "Ja, ich habe gefastet",
@@ -544,6 +560,7 @@ export default {
     },
     reflectOnPrayers: 'Reflektiere über deine Gebete von heute.',
     goalSubtitles: {
+      islamicLearning: "Trage ein, was du heute gelernt hast.",
       fasting: "Trage dein Fasten für den Tag ein.",
       fard: 'Reflektiere über deine Gebete von heute.',
       nawafil: 'Freiwillige Gebete, die dich Allah näherbringen.',
