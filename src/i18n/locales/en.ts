@@ -162,6 +162,7 @@ export default {
   },
   errors: {
     crashTitle: 'Something went wrong',
+    banner: 'No connection. Tap to retry.',
     crashBody: 'This screen ran into a problem. Try again, or close and reopen the app.',
     invalidAppleToken: "Sign in with Apple couldn't be verified. Please try again.",
     challengeEndedCannotDelete: "A challenge that has ended can't be deleted, because others took part in it.",

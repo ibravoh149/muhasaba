@@ -24,6 +24,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { AdhanNotificationManager } from '@/components/adhan-notification-manager';
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { FloatingTimerBar } from '@/components/floating-timer-bar';
+import { OfflineBanner } from '@/components/offline-banner';
 import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, LineHeights, Palette, Spacing } from '@/constants/theme';
 import { AuthProvider, useAuth } from '@/context/auth';
@@ -154,6 +155,7 @@ export default function RootLayout() {
                     </OfflineGate>
                     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
                       <FloatingTimerBar />
+                      <OfflineBanner />
                     </View>
                   </QuranSessionProvider>
                 </TahajjudTimerProvider>

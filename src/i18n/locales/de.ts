@@ -162,6 +162,7 @@ export default {
   },
   errors: {
     crashTitle: 'Etwas ist schiefgelaufen',
+    banner: 'Keine Verbindung. Tippe zum Wiederholen.',
     crashBody: 'Auf diesem Bildschirm gab es ein Problem. Versuch es nochmal oder starte die App neu.',
     invalidAppleToken: 'Die Anmeldung mit Apple konnte nicht bestätigt werden. Bitte versuch es noch einmal.',
     challengeEndedCannotDelete: 'Eine beendete Herausforderung kann nicht gelöscht werden, weil andere daran teilgenommen haben.',

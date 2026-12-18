@@ -162,6 +162,7 @@ export default {
   },
   errors: {
     crashTitle: 'Un problème est survenu',
+    banner: 'Pas de connexion. Touche pour réessayer.',
     crashBody: 'Cet écran a rencontré un problème. Réessaie, ou ferme et rouvre l’application.',
     invalidAppleToken: 'La connexion avec Apple n’a pas pu être vérifiée. Réessaie.',
     challengeEndedCannotDelete: 'Un défi terminé ne peut pas être supprimé, car d’autres y ont participé.',

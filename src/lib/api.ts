@@ -5,6 +5,7 @@ import axios from "axios";
 import i18n from "@/i18n";
 
 import { API_URL } from "./api-url";
+import { setReachable } from "./connection";
 
 const BASE_URL = API_URL;
 export const REFRESH_TOKEN_KEY = "refresh_token";
@@ -80,9 +81,15 @@ class SessionExpiredError extends Error {}
 const isAuthRoute = (url?: string) => !!url && url.startsWith("/auth/");
 
 api.interceptors.response.use(
-  (res) => res,
+  (res) => {
+    setReachable(true);
+    return res;
+  },
   async (error) => {
     const original = error.config;
+    // Any answer, even an error, means the server is there; none at all means we are cut off.
+    if (error.response) setReachable(true);
+    else if (error.code === "ERR_NETWORK") setReachable(false);
 
     if (error.response?.status === 401 && original && !original._retry && !isAuthRoute(original.url)) {
       original._retry = true;
