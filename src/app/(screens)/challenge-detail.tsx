@@ -1019,7 +1019,7 @@ const styles = StyleSheet.create({
     color: Palette.white,
   },
   sheetMenu: {
-    backgroundColor: Palette.base800,
+    backgroundColor: Palette.background,
     borderRadius: BorderRadius.lg,
     overflow: 'hidden',
   },
@@ -1033,7 +1033,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: BorderRadius.md,
-    backgroundColor: Palette.base700,
+    backgroundColor: Palette.primaryShade1,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1052,7 +1052,7 @@ const styles = StyleSheet.create({
     color: Palette.base400,
   },
   sheetDivider: {
-    height: 1,
+    height: StyleSheet.hairlineWidth,
     backgroundColor: Palette.base700,
     marginHorizontal: Spacing.md,
   },
