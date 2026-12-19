@@ -13,6 +13,7 @@ import { ChangePasswordSheet, EditNameSheet, FeedbackSheet } from "@/components/
 import { BottomSheet } from "@/components/bottom-sheet";
 import { DeleteAccountSheet } from "@/components/delete-account-sheet";
 import { LocationSheet } from "@/components/location-sheet";
+import { Appear, PressableScale } from "@/components/motion";
 import { PersonAvatar } from "@/components/person-avatar";
 import { ThemedText } from "@/components/themed-text";
 import {
@@ -42,7 +43,7 @@ function ProfileCard({ onEdit }: Readonly<{ onEdit: () => void }>) {
   const location = [profile?.location?.city, profile?.location?.country].filter(Boolean).join(", ");
 
   return (
-    <Pressable
+    <PressableScale
       style={({ pressed }) => [styles.profileCard, pressed && styles.rowPressed]}
       onPress={onEdit}
       accessibilityRole="button"
@@ -55,21 +56,21 @@ function ProfileCard({ onEdit }: Readonly<{ onEdit: () => void }>) {
       </View>
       <ThemedText style={styles.muted}>{t("settings.edit")}</ThemedText>
       <Ionicons name="chevron-forward" size={16} color={Palette.base500} style={flipInRtl} />
-    </Pressable>
+    </PressableScale>
   );
 }
 
 function Section({ label, children }: Readonly<{ label: string; children: React.ReactNode }>) {
   const rows = Children.toArray(children);
   return (
-    <View>
+    <Appear>
       <ThemedText style={styles.sectionHeader}>{label}</ThemedText>
       {rows.map((row, index) => (
         <View key={(row as { key?: string }).key ?? index} style={index > 0 && styles.rowBorder}>
           {row}
         </View>
       ))}
-    </View>
+    </Appear>
   );
 }
 
@@ -84,7 +85,8 @@ type SettingsRowProps = Readonly<{
 
 function SettingsRow({ icon, label, onPress, destructive, value, noArrow }: SettingsRowProps) {
   return (
-    <Pressable
+    <PressableScale
+      scaleTo={0.985}
       style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
       onPress={onPress}
       accessibilityRole="button"
@@ -95,7 +97,7 @@ function SettingsRow({ icon, label, onPress, destructive, value, noArrow }: Sett
       {destructive || noArrow ? null : (
         <Ionicons name="chevron-forward" size={16} color={Palette.base500} style={flipInRtl} />
       )}
-    </Pressable>
+    </PressableScale>
   );
 }
 

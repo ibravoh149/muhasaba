@@ -1,7 +1,10 @@
 import { useState } from "react";
 import { Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 
 import { useRouter } from "expo-router";
 
@@ -16,6 +19,7 @@ import {
   QuickLinks,
 } from "@/components/dashboard-components";
 import { GoalsList } from "@/components/goal-card";
+import { Appear } from "@/components/motion";
 import { ThemedText } from "@/components/themed-text";
 import {
   Fonts,
@@ -33,9 +37,10 @@ export default function HomeScreen() {
   const { t } = useTranslation();
   const { user } = useAuth();
   const insets = useSafeAreaInsets();
-  const scrollPaddingBottom = Platform.OS === "android"
-    ? 56 + insets.bottom + Spacing.xl
-    : 49 + insets.bottom + Spacing.xl;
+  const scrollPaddingBottom =
+    Platform.OS === "android"
+      ? 56 + insets.bottom + Spacing.xl
+      : 49 + insets.bottom + Spacing.xl;
   const router = useRouter();
   const [heatmapInfoVisible, setHeatmapInfoVisible] = useState(false);
   const [summaryDate, setSummaryDate] = useState<string | null>(null);
@@ -43,7 +48,10 @@ export default function HomeScreen() {
   const now = new Date();
   const [activityYear, setActivityYear] = useState(now.getFullYear());
   const [activityMonth, setActivityMonth] = useState(now.getMonth());
-  const { data: activityData, isLoading: activityLoading } = useMonthlyActivity(activityYear, activityMonth);
+  const { data: activityData, isLoading: activityLoading } = useMonthlyActivity(
+    activityYear,
+    activityMonth,
+  );
 
   const allUnconfigured = configs.every((c) => !c.isConfigured);
   const hasActivity = user?.has_activity;
@@ -88,29 +96,44 @@ export default function HomeScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        <NextPrayerCard />
-        <QuickLinks />
+        <Appear>
+          <NextPrayerCard />
+        </Appear>
+        <Appear index={1}>
+          <QuickLinks />
+        </Appear>
 
-        <GoalsList
-          configs={configs}
-          isLoading={isLoading}
-          horizontal={!!hasActivity}
-          onNavigate={navigateToConfig}
-          onLog={(config) => router.push(`/(questionnaire)/${config.id}?categoryKey=${config.category_id.key}`)}
-          onViewAll={() => router.push("/(tabs)/goals")}
-        />
+        <Appear index={2}>
+          <GoalsList
+            configs={configs}
+            isLoading={isLoading}
+            horizontal={!!hasActivity}
+            onNavigate={navigateToConfig}
+            onLog={(config) =>
+              router.push(
+                `/(questionnaire)/${config.id}?categoryKey=${config.category_id.key}`,
+              )
+            }
+            onViewAll={() => router.push("/(tabs)/goals")}
+          />
+        </Appear>
 
         {hasActivity && (
-          <ActivityHeatmap
-            data={activityData}
-            month={activityMonth}
-            year={activityYear}
-            onMonthChange={(y, m) => { setActivityYear(y); setActivityMonth(m); }}
-            onCellPress={setSummaryDate}
-            isLoading={activityLoading}
-            label={t("dashboard.thisMonth")}
-            showLegend={Platform.OS === "android"}
-          />
+          <Appear index={3}>
+            <ActivityHeatmap
+              data={activityData}
+              month={activityMonth}
+              year={activityYear}
+              onMonthChange={(y, m) => {
+                setActivityYear(y);
+                setActivityMonth(m);
+              }}
+              onCellPress={setSummaryDate}
+              isLoading={activityLoading}
+              label={t("dashboard.thisMonth")}
+              showLegend={Platform.OS === "android"}
+            />
+          </Appear>
         )}
       </ScrollView>
 

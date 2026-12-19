@@ -1,8 +1,9 @@
-import { Image, type ImageRequireSource, Pressable, StyleSheet, View } from 'react-native';
+import { Image, type ImageRequireSource, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { Ionicons } from '@expo/vector-icons';
 
+import { PressableScale } from '@/components/motion';
 import { ProgressBar } from '@/components/progress-bar';
 import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
@@ -34,7 +35,7 @@ export function CreatedChallengeListItem({
   const { t } = useTranslation();
 
   return (
-    <Pressable style={styles.container} onPress={onPress}>
+    <PressableScale style={styles.container} onPress={onPress}>
       <Image source={item.image} style={styles.image} />
 
       <View style={styles.content}>
@@ -49,7 +50,7 @@ export function CreatedChallengeListItem({
           {t(STATUS_I18N_KEY[item.status])}
         </ThemedText>
       </View>
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -79,7 +80,7 @@ export function ChallengeListItem({
   const { t } = useTranslation();
 
   return (
-    <Pressable style={styles.container} onPress={onPress}>
+    <PressableScale style={styles.container} onPress={onPress}>
       {/* Thumbnail */}
       <View style={styles.imageWrap}>
         <Image source={item.image} style={styles.image} />
@@ -119,7 +120,7 @@ export function ChallengeListItem({
           </View>
         )}
       </View>
-    </Pressable>
+    </PressableScale>
   );
 }
 

@@ -1,6 +1,7 @@
 import { type ReactNode } from 'react';
-import { Pressable, type PressableProps, type StyleProp, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { type PressableProps, type StyleProp, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 
+import { PressableScale } from '@/components/motion';
 import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
 
 import { ThemedText } from './themed-text';
@@ -25,7 +26,7 @@ export function SelectOption({
   ...rest
 }: SelectOptionProps) {
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole={multiSelect ? 'checkbox' : 'radio'}
       accessibilityState={{ checked: selected }}
       style={({ pressed }) => [
@@ -47,7 +48,7 @@ export function SelectOption({
       </View>
 
       <Indicator selected={selected} multiSelect={multiSelect} />
-    </Pressable>
+    </PressableScale>
   );
 }
 

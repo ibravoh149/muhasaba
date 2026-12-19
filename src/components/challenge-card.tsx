@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { Ionicons } from "@expo/vector-icons";
 
+import { PressableScale } from "@/components/motion";
 import { ProgressBar } from "@/components/progress-bar";
 import { ThemedText } from "@/components/themed-text";
 import {
@@ -146,7 +147,7 @@ export function ChallengeCard({ challenge, onJoin, onRequestJoin, onViewChalleng
   }
 
   return (
-    <Pressable
+    <PressableScale
       style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
       onPress={onViewChallenge}
       accessibilityRole="button"
@@ -192,7 +193,7 @@ export function ChallengeCard({ challenge, onJoin, onRequestJoin, onViewChalleng
           </View>
         </View>
       ) : null}
-    </Pressable>
+    </PressableScale>
   );
 }
 

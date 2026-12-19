@@ -1,6 +1,5 @@
 import { useState } from "react";
 import {
-  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -18,6 +17,7 @@ import { CATEGORY_IMAGES } from "@/components/goal-config/category-images";
 import { AddGoalSheet } from "@/components/goals/add-goal-sheet";
 import { ManageGoalSheet } from "@/components/goals/manage-goal-sheet";
 import { RemoveGoalDialog } from "@/components/goals/remove-goal-dialog";
+import { Appear, PressableScale, Skeleton } from "@/components/motion";
 import { ProgressBar } from "@/components/progress-bar";
 import { ThemedButton } from "@/components/themed-button";
 import { ThemedText } from "@/components/themed-text";
@@ -155,7 +155,13 @@ export default function GoalsScreen() {
       </View>
 
       {isLoading ? (
-        <ActivityIndicator style={styles.loader} color={Palette.primary} />
+        <View style={[styles.scrollContent, styles.skeletons]}>
+          <Skeleton height={64} radius={BorderRadius.lg} />
+          <Skeleton height={16} width={110} />
+          <Skeleton height={56} />
+          <Skeleton height={56} />
+          <Skeleton height={56} />
+        </View>
       ) : (
         <ScrollView
           style={styles.scroll}
@@ -179,7 +185,7 @@ export default function GoalsScreen() {
           ) : null}
 
           {summary && dueToday.length > 0 ? (
-            <View style={styles.todayCard}>
+            <Appear style={styles.todayCard}>
               <View>
                 <ThemedText style={styles.todayCount}>
                   {t("goals.countOf", { done: loggedToday.length, total: dueToday.length })}
@@ -193,11 +199,11 @@ export default function GoalsScreen() {
                   fillColor={Palette.primaryShade3}
                 />
               </View>
-            </View>
+            </Appear>
           ) : null}
 
           {active.length > 0 ? (
-            <View>
+            <Appear index={1}>
               <ThemedText style={styles.sectionLabel}>{t("goals.yourGoals")}</ThemedText>
               {active.map((config, index) => {
                 const key = config.category_id.key;
@@ -207,8 +213,9 @@ export default function GoalsScreen() {
                 const pct = config.progress?.percentage ?? 0;
                 const target = describeTarget(key, config.config, t, i18n.language);
                 return (
-                  <Pressable
+                  <PressableScale
                     key={config.id}
+                    scaleTo={0.985}
                     style={({ pressed }) => [styles.row, index > 0 && styles.rowBorder, pressed && styles.pressed]}
                     onPress={() => router.push(`/(screens)/goal/${config.id}`)}
                     accessibilityRole="button"
@@ -245,21 +252,22 @@ export default function GoalsScreen() {
                     <Pressable hitSlop={10} onPress={() => openManage(config)} accessibilityRole="button" accessibilityLabel={t("goals.manageGoal")}>
                       <Ionicons name="ellipsis-vertical" size={16} color={Palette.base500} />
                     </Pressable>
-                  </Pressable>
+                  </PressableScale>
                 );
               })}
-            </View>
+            </Appear>
           ) : null}
 
           {pending.length > 0 ? (
-            <View>
+            <Appear index={2}>
               <ThemedText style={styles.sectionLabel}>{t("goals.notSetUp")}</ThemedText>
               {pending.map((config, index) => {
                 const key = config.category_id.key;
                 const canSetUp = CONFIGURABLE_GOALS.includes(key);
                 return (
-                  <Pressable
+                  <PressableScale
                     key={config.id}
+                    scaleTo={0.985}
                     style={({ pressed }) => [styles.row, index > 0 && styles.rowBorder, pressed && styles.pressed]}
                     onPress={() => openSetup(config)}
                     accessibilityRole="button"
@@ -272,10 +280,10 @@ export default function GoalsScreen() {
                     <Pressable hitSlop={10} onPress={() => openManage(config)} accessibilityRole="button" accessibilityLabel={t("goals.manageGoal")}>
                       <Ionicons name="ellipsis-vertical" size={16} color={Palette.base500} />
                     </Pressable>
-                  </Pressable>
+                  </PressableScale>
                 );
               })}
-            </View>
+            </Appear>
           ) : null}
         </ScrollView>
       )}
@@ -332,7 +340,7 @@ const styles = StyleSheet.create({
   },
   scroll: { flex: 1 },
   scrollContent: { paddingHorizontal: Spacing.lg, gap: Spacing.lg },
-  loader: { marginTop: Spacing.xl },
+  skeletons: { paddingTop: Spacing.sm },
   notice: { alignItems: "center", gap: Spacing.md, paddingVertical: Spacing.xl },
   noticeText: {
     fontFamily: Fonts.regular,

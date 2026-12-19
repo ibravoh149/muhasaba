@@ -24,6 +24,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { ChallengeCard, type ChallengeData } from '@/components/challenge-card';
 import { type ActiveChallengeItem, ChallengeListItem, type CreatedChallengeItem, CreatedChallengeListItem } from '@/components/challenge-list-item';
+import { PressableScale } from '@/components/motion';
 import { PersonAvatar } from '@/components/person-avatar';
 import { ThemedButton } from '@/components/themed-button';
 import { ThemedText } from '@/components/themed-text';
@@ -223,7 +224,7 @@ function InvitationRow({ invite, onPress }: Readonly<{ invite: ChallengeInvitati
   const decline = useDeclineInvite();
   const inviter = personName(invite.invited_by);
   return (
-    <Pressable style={styles.inviteRow} onPress={onPress}>
+    <PressableScale style={styles.inviteRow} onPress={onPress}>
       <PersonAvatar uri={invite.invited_by?.avatar} name={inviter} size={40} />
       <View style={styles.inviteText}>
         <ThemedText style={styles.inviteBy} numberOfLines={1}>
@@ -244,7 +245,7 @@ function InvitationRow({ invite, onPress }: Readonly<{ invite: ChallengeInvitati
       >
         <Ionicons name="close" size={18} color={Palette.base400} />
       </Pressable>
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -522,12 +523,12 @@ function CreatedPage({ width, bottomInset }: Readonly<{ width: number; bottomIns
       </ScrollView>
 
       {/* FAB */}
-      <Pressable
+      <PressableScale
         style={[styles.fab, { bottom: bottomInset + Spacing.lg }]}
         onPress={() => router.push('/(screens)/challenge-create')}
       >
         <Ionicons name="add" size={26} color={Palette.background} />
-      </Pressable>
+      </PressableScale>
     </View>
   );
 }

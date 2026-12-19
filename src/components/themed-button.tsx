@@ -1,7 +1,8 @@
-import { ActivityIndicator, Pressable, type PressableProps, StyleSheet, type TextStyle, View, type ViewStyle } from 'react-native';
+import { ActivityIndicator, type PressableProps, StyleSheet, type TextStyle, View, type ViewStyle } from 'react-native';
 
 import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
 
+import { PressableScale } from './motion';
 import { ThemedText } from './themed-text';
 
 export type ThemedButtonProps = PressableProps & {
@@ -29,7 +30,7 @@ export function ThemedButton({
   const isDisabled = disabled || loading;
 
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       disabled={isDisabled}
       style={({ pressed }) => [
@@ -53,7 +54,7 @@ export function ThemedButton({
           </ThemedText>
         </View>
       )}
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -103,7 +104,7 @@ const styles = StyleSheet.create({
 
   // states
   pressed: {
-    opacity: 0.8,
+    opacity: 0.9,
   },
   disabled: {
     opacity: 0.4,

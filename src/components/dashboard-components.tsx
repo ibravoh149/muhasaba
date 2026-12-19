@@ -7,6 +7,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 
 import { Ionicons } from "@expo/vector-icons";
 
+import { PressableScale } from "@/components/motion";
 import {
   BorderRadius,
   Fonts,
@@ -78,7 +79,7 @@ export function NextPrayerCard() {
   }
 
   return (
-    <Pressable
+    <PressableScale
       style={[styles.prayerCard, { height: cardHeight }]}
       onPress={() => router.push("/(screens)/prayer-times")}
     >
@@ -123,13 +124,13 @@ export function NextPrayerCard() {
           style={flipInRtl}
         />
       </View>
-    </Pressable>
+    </PressableScale>
   );
 }
 
 function QuickTile({ icon, label, onPress }: Readonly<{ icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void }>) {
   return (
-    <Pressable
+    <PressableScale
       style={({ pressed }) => [styles.quickTile, pressed && styles.quickTilePressed]}
       onPress={onPress}
       accessibilityRole="button"
@@ -138,7 +139,7 @@ function QuickTile({ icon, label, onPress }: Readonly<{ icon: keyof typeof Ionic
       <ThemedText style={styles.quickTileLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
         {label}
       </ThemedText>
-    </Pressable>
+    </PressableScale>
   );
 }
 

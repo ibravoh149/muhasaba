@@ -1,4 +1,6 @@
+import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { BorderRadius, Palette } from '@/constants/theme';
 
@@ -13,10 +15,18 @@ export function ProgressBar({
   trackColor?: string;
   fillColor?: string;
 }>) {
-  const pct = `${Math.min(100, Math.max(0, progress))}%`;
+  const target = Math.min(100, Math.max(0, progress));
+  const pct = useSharedValue(0);
+
+  useEffect(() => {
+    pct.set(withTiming(target, { duration: 600, easing: Easing.out(Easing.cubic) }));
+  }, [pct, target]);
+
+  const fillStyle = useAnimatedStyle(() => ({ width: `${pct.get()}%` }));
+
   return (
     <View style={[styles.track, { height, backgroundColor: trackColor }]}>
-      <View style={[styles.fill, { width: pct, backgroundColor: fillColor }]} />
+      <Animated.View style={[styles.fill, { backgroundColor: fillColor }, fillStyle]} />
     </View>
   );
 }

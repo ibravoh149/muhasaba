@@ -1,5 +1,4 @@
 import {
-  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,6 +11,7 @@ import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 
 import { CATEGORY_IMAGES } from "@/components/goal-config/category-images";
+import { PressableScale, Skeleton } from "@/components/motion";
 import { ProgressBar } from "@/components/progress-bar";
 import { ThemedButton } from "@/components/themed-button";
 import { ThemedText } from "@/components/themed-text";
@@ -43,7 +43,7 @@ export function GoalCard({
   const goalImage = CATEGORY_IMAGES[key];
 
   return (
-    <Pressable
+    <PressableScale
       style={({ pressed }) => [
         styles.goalCard,
         width ? { width } : undefined,
@@ -110,7 +110,7 @@ export function GoalCard({
           </ThemedText>
         )}
       </View>
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -180,7 +180,7 @@ function TodayGoals({
               const key = config.category_id.key;
               const done = isLogged(config);
               return (
-                <Pressable
+                <PressableScale
                   key={config.id}
                   style={({ pressed }) => [styles.chip, done && styles.chipDone, pressed && styles.pressed]}
                   onPress={() => (done ? onOpen(config) : onLog(config))}
@@ -192,7 +192,7 @@ function TodayGoals({
                   </ThemedText>
                   <ThemedText style={styles.chipPct}>{config.progress?.percentage ?? 0}%</ThemedText>
                   {done ? <Ionicons name="checkmark" size={14} color={Palette.primaryShade3} /> : null}
-                </Pressable>
+                </PressableScale>
               );
             })}
           </ScrollView>
@@ -236,7 +236,12 @@ export function GoalsList({
   const MAX_VISIBLE_CARDS = 3;
 
   if (isLoading) {
-    return <ActivityIndicator style={styles.loader} color={Palette.primary} />;
+    return (
+      <View style={styles.goalsList}>
+        <Skeleton height={20} width={96} />
+        <Skeleton height={132} radius={BorderRadius.lg} />
+      </View>
+    );
   }
 
   const allUnconfigured = configs.every((c) => !c.isConfigured);
@@ -435,8 +440,5 @@ const styles = StyleSheet.create({
     color: Palette.base400,
     textAlign: "center",
     lineHeight: LineHeights.sm * 1.4,
-  },
-  loader: {
-    marginTop: Spacing.xl,
   },
 });
