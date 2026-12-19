@@ -17,17 +17,17 @@ import { flipInRtl } from "@/lib/rtl";
 
 const HEAT_LEVELS = [
   { max: 0, color: "#1E2C2C" as const, label: "0%" },
-  { max: 0.05, color: Palette.secondaryTint, label: "1-5%" },
-  { max: 0.25, color: Palette.base300, label: "5-25%" },
-  { max: 0.5, color: Palette.primaryShade4, label: "25-50%" },
-  { max: 1.0, color: Palette.primary, label: "50-100%" },
+  { max: 0.25, color: "#1F4A4A" as const, label: "1-25%" },
+  { max: 0.5, color: "#27706F" as const, label: "25-50%" },
+  { max: 0.75, color: "#2A9C9C" as const, label: "50-75%" },
+  { max: 1.0, color: Palette.primaryShade3, label: "75-100%" },
 ] as const;
 
 export function scoreToColor(score: number): string {
   for (const level of HEAT_LEVELS) {
     if (score <= level.max) return level.color;
   }
-  return Palette.primary;
+  return Palette.primaryShade3;
 }
 
 export function ActivityInfoModal({
@@ -318,11 +318,16 @@ export function ActivityHeatmap({
                           isToday && styles.tileToday,
                         ]}
                       >
-                        {isToday && (
-                          <ThemedText style={styles.todayNumber}>
-                            {dayNum}
-                          </ThemedText>
-                        )}
+                        <ThemedText
+                          style={[
+                            styles.dayNumber,
+                            isFuture && styles.dayNumberFuture,
+                            (isToday || score > 0) && styles.dayNumberActive,
+                            !isFuture && score > 0.75 && styles.dayNumberOnBright,
+                          ]}
+                        >
+                          {dayNum}
+                        </ThemedText>
                       </View>
                     </Pressable>
                   );
@@ -334,16 +339,11 @@ export function ActivityHeatmap({
 
         {showLegend && (
           <View style={styles.legend}>
+            <ThemedText style={styles.legendLabel}>{t("dashboard.heatmapLess")}</ThemedText>
             {HEAT_LEVELS.map((level) => (
-              <View key={level.label} style={styles.legendItem}>
-                <View
-                  style={[styles.legendBox, { backgroundColor: level.color }]}
-                />
-                <ThemedText style={styles.legendLabel}>
-                  {level.label}
-                </ThemedText>
-              </View>
+              <View key={level.label} style={[styles.legendBox, { backgroundColor: level.color }]} />
             ))}
+            <ThemedText style={styles.legendLabel}>{t("dashboard.heatmapMore")}</ThemedText>
           </View>
         )}
       </View>
@@ -525,21 +525,21 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: Palette.accent,
   },
-  todayNumber: {
-    fontFamily: Fonts.bold,
-    fontSize: FontSizes.xs,
-    color: Palette.white,
+  dayNumber: {
+    fontFamily: Fonts.medium,
+    fontSize: 11,
+    lineHeight: 14,
+    color: Palette.base500,
   },
+  dayNumberFuture: { color: Palette.base700 },
+  dayNumberActive: { fontFamily: Fonts.bold, color: Palette.white },
+  dayNumberOnBright: { color: Palette.background },
   legend: {
     flexDirection: "row",
-    justifyContent: "center",
-    gap: Spacing.md,
-    paddingTop: Spacing.sm,
-  },
-  legendItem: {
-    flexDirection: "row",
+    justifyContent: "flex-end",
     alignItems: "center",
     gap: 4,
+    paddingTop: Spacing.sm,
   },
   legendBox: {
     width: 12,
