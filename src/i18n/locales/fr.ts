@@ -956,8 +956,11 @@ export default {
   challengeLeaderboard: {
     yourPosition: 'Ta position',
     title: 'Classement',
-    updatesHint: 'Les positions se mettent à jour quand chacun enregistre ses actions.',
     meBadge: 'Moi',
+    yourProgress: "Ta progression",
+    everyone: "Tout le monde",
+    daysDone: "{{completed}} jours sur {{total}}",
+    code: "Code {{code}}",
     moreFor: 'Plus d\'options pour {{name}}',
     reportParticipant: 'Signaler',
     removeParticipant: 'Retirer du défi',

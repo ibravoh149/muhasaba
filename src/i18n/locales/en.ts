@@ -956,8 +956,11 @@ export default {
   challengeLeaderboard: {
     yourPosition: 'Your position',
     title: 'Leaderboard',
-    updatesHint: 'Positions update as people log their deeds.',
     meBadge: 'Me',
+    yourProgress: "Your progress",
+    everyone: "Everyone",
+    daysDone: "{{completed}} of {{total}} days",
+    code: "Code {{code}}",
     moreFor: 'More options for {{name}}',
     reportParticipant: 'Report',
     removeParticipant: 'Remove from challenge',

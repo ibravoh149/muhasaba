@@ -2,12 +2,10 @@ import { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { Image } from 'expo-image';
 import { Stack, useLocalSearchParams } from 'expo-router';
 
 import { Ionicons } from '@expo/vector-icons';
 
-import { CodeBadge } from '@/components/challenge-card';
 import { PersonAvatar } from '@/components/person-avatar';
 import { ProgressBar } from '@/components/progress-bar';
 import { ReportSheet } from '@/components/report-sheet';
@@ -22,38 +20,45 @@ import {
 import { useAuth } from '@/context/auth';
 import { useChallenge, useChallengeLeaderboard, useRemoveParticipant } from '@/hooks/use-challenges';
 import { getApiError } from '@/lib/api-error';
-import { challengeImage, personName } from '@/lib/challenge-display';
+import { currentDay, durationDays, personName } from '@/lib/challenge-display';
 import type { GroupSummary, LeaderboardEntry } from '@/types/challenge';
 
-// ─── Medal ────────────────────────────────────────────────────────────────────
-
-const MEDAL_COLORS = {
-  1: '#F5CB10',
-  2: '#99A1AF',
-  3: '#DC8233',
-} as const;
-
-function MedalIcon({ rank }: Readonly<{ rank: number }>) {
-  const color = MEDAL_COLORS[rank as keyof typeof MEDAL_COLORS];
-  if (!color) {
-    return (
-      <View style={styles.rankNumberWrap}>
-        <ThemedText style={styles.rankNumber}>{rank}</ThemedText>
-      </View>
-    );
-  }
+function Fact({ label, onPress }: Readonly<{ label: string; onPress?: () => void }>) {
   return (
-    <View style={styles.medalWrap}>
-      <View style={[styles.medalRibbon, { backgroundColor: '#335DDC' }]} />
-      <View style={[styles.medal, { backgroundColor: color }]}>
-        <ThemedText style={styles.medalText}>{rank}</ThemedText>
+    <Pressable style={styles.fact} onPress={onPress} disabled={!onPress} hitSlop={6}>
+      <ThemedText style={styles.factText}>{label}</ThemedText>
+    </Pressable>
+  );
+}
+
+function percent(entry: LeaderboardEntry) {
+  return entry.days_scheduled ? Math.round((entry.days_hit / entry.days_scheduled) * 100) : 0;
+}
+
+function MyPlaceCard({ entry }: Readonly<{ entry: LeaderboardEntry }>) {
+  const { t } = useTranslation();
+  const pct = percent(entry);
+  const ranked = entry.rank != null;
+  return (
+    <View style={styles.myCard}>
+      <View>
+        <ThemedText style={styles.myBig}>{ranked ? `#${entry.rank}` : `${pct}%`}</ThemedText>
+        <ThemedText style={styles.muted}>
+          {t(ranked ? 'challengeLeaderboard.yourPosition' : 'challengeLeaderboard.yourProgress')}
+        </ThemedText>
+      </View>
+      <View style={styles.myRight}>
+        <View style={styles.myLine}>
+          <ThemedText style={styles.myDays}>
+            {t('challengeLeaderboard.daysDone', { completed: entry.days_hit, total: entry.days_scheduled })}
+          </ThemedText>
+          {ranked ? <ThemedText style={styles.pct}>{pct}%</ThemedText> : null}
+        </View>
+        <ProgressBar progress={pct} height={6} fillColor={Palette.primaryShade3} />
       </View>
     </View>
   );
 }
-
-
-// ─── Row ──────────────────────────────────────────────────────────────────────
 
 function LeaderboardRow({
   entry,
@@ -62,46 +67,38 @@ function LeaderboardRow({
 }: Readonly<{ entry: LeaderboardEntry; isMe: boolean; onMore?: () => void }>) {
   const { t } = useTranslation();
   const name = personName(entry.user);
-  const pct = entry.days_scheduled ? Math.round((entry.days_hit / entry.days_scheduled) * 100) : 0;
 
   return (
-    <View style={[styles.row, isMe && styles.rowMe]}>
+    <View style={styles.row}>
       {entry.rank != null && (
-        <View style={styles.rankCol}>
-          <MedalIcon rank={entry.rank} />
-        </View>
+        <ThemedText style={[styles.rank, entry.rank === 1 && styles.rankFirst]}>{entry.rank}</ThemedText>
       )}
 
-      <PersonAvatar uri={entry.user?.avatar} name={name} size={44} />
+      <PersonAvatar uri={entry.user?.avatar} name={name} size={40} />
 
       <View style={styles.rowContent}>
         <View style={styles.nameRow}>
           <ThemedText style={styles.name} numberOfLines={1}>{name}</ThemedText>
-          {isMe && (
-            <View style={styles.meBadge}>
-              <ThemedText style={styles.meBadgeText}>{t('challengeLeaderboard.meBadge')}</ThemedText>
-            </View>
-          )}
+          {isMe ? <ThemedText style={styles.meText}>{t('challengeLeaderboard.meBadge')}</ThemedText> : null}
         </View>
-        <ThemedText style={styles.dayOf}>
-          {t('challenges.daysCompletedLabel', { completed: entry.days_hit, total: entry.days_scheduled })}
+        <ThemedText style={styles.muted}>
+          {t('challengeLeaderboard.daysDone', { completed: entry.days_hit, total: entry.days_scheduled })}
         </ThemedText>
-        <ProgressBar progress={pct} height={4} fillColor={Palette.primaryShade3} />
       </View>
 
-      <View style={styles.scoreCol}>
-        {entry.is_completed ? (
-          <Ionicons name="checkmark-circle" size={22} color={Palette.primaryShade3} />
-        ) : (
-          <ThemedText style={styles.scorePct}>{pct}%</ThemedText>
-        )}
-      </View>
+      {entry.is_completed ? (
+        <Ionicons name="checkmark-circle" size={22} color={Palette.primaryShade3} />
+      ) : (
+        <ThemedText style={styles.pct}>{percent(entry)}%</ThemedText>
+      )}
 
-      {onMore ? (
-        <Pressable hitSlop={10} onPress={onMore} accessibilityRole="button" accessibilityLabel={t('challengeLeaderboard.moreFor', { name })}>
-          <Ionicons name="ellipsis-vertical" size={18} color={Palette.base400} />
-        </Pressable>
-      ) : null}
+      <View style={styles.moreSlot}>
+        {onMore ? (
+          <Pressable hitSlop={10} onPress={onMore} accessibilityRole="button" accessibilityLabel={t('challengeLeaderboard.moreFor', { name })}>
+            <Ionicons name="ellipsis-vertical" size={16} color={Palette.base400} />
+          </Pressable>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -178,12 +175,9 @@ export default function ChallengeLeaderboardScreen() {
   }
 
   const mode = board?.mode ?? challenge?.leaderboard_mode ?? 'unranked';
-  const hintKey =
-    mode === 'ranked'
-      ? 'challengeLeaderboard.updatesHint'
-      : mode === 'group'
-        ? 'challengeLeaderboard.groupHint'
-        : 'challengeLeaderboard.unrankedHint';
+  const hintKey = mode === 'group' ? 'challengeLeaderboard.groupHint' : 'challengeLeaderboard.unrankedHint';
+  const people = board?.mode === 'group' ? board.summary.participant_count : board?.totalDocs;
+  const me = board && board.mode !== 'group' ? (board.me ?? board.docs.find((e) => e.user_id === user?.id)) : undefined;
 
   return (
     <>
@@ -194,47 +188,53 @@ export default function ChallengeLeaderboardScreen() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        {/* ── Challenge header ── */}
         {challenge ? (
-          <View style={styles.challengeHeader}>
-            <Image source={challengeImage(challenge.deed_category_id?.key)} style={styles.challengeImage} contentFit="cover" />
-            <View style={styles.challengeInfo}>
-              {challenge.code ? <CodeBadge code={challenge.code} /> : null}
-              <ThemedText style={styles.challengeTitle} numberOfLines={2}>
-                {challenge.title}
-              </ThemedText>
-              <ThemedText style={styles.challengeDesc} numberOfLines={2}>
-                {challenge.description}
-              </ThemedText>
+          <View style={styles.header}>
+            <ThemedText style={styles.title} numberOfLines={2}>{challenge.title}</ThemedText>
+            {challenge.description ? (
+              <ThemedText style={styles.desc} numberOfLines={2}>{challenge.description}</ThemedText>
+            ) : null}
+            <View style={styles.facts}>
+              {challenge.code ? <Fact label={t('challengeLeaderboard.code', { code: challenge.code })} /> : null}
+              {people ? <Fact label={t('challenges.participantsCount', { count: people })} /> : null}
+              {challenge.started && !challenge.ended ? (
+                <Fact
+                  label={t('challenges.dayOfLabel', {
+                    day: currentDay(challenge.start_date, challenge.end_date),
+                    total: durationDays(challenge.start_date, challenge.end_date),
+                  })}
+                />
+              ) : null}
             </View>
           </View>
         ) : null}
 
-        {/* ── Leaderboard section ── */}
-        <ThemedText style={styles.sectionTitle}>{t('challengeLeaderboard.title')}</ThemedText>
-        <ThemedText style={styles.sectionHint}>{t(hintKey)}</ThemedText>
-
         {isPending ? <ActivityIndicator color={Palette.primary} /> : null}
         {error ? <ThemedText style={styles.errorText}>{t(getApiError(error))}</ThemedText> : null}
 
-        {board?.mode === 'group' ? <GroupSummaryCard summary={board.summary} /> : null}
+        {me ? <MyPlaceCard entry={me} /> : null}
+
+        {board?.mode === 'group' ? (
+          <>
+            <ThemedText style={styles.muted}>{t(hintKey)}</ThemedText>
+            <GroupSummaryCard summary={board.summary} />
+          </>
+        ) : null}
 
         {board && board.mode !== 'group' ? (
-          <View style={styles.list}>
-            {board.docs.map((entry) => (
-              <LeaderboardRow
-                key={entry.id}
-                entry={entry}
-                isMe={entry.user_id === user?.id}
-                onMore={entry.user_id === user?.id ? undefined : () => openMore(entry)}
-              />
+          <View>
+            <ThemedText style={styles.sectionLabel}>{t('challengeLeaderboard.everyone')}</ThemedText>
+            {mode === 'unranked' ? <ThemedText style={styles.muted}>{t(hintKey)}</ThemedText> : null}
+            {board.docs.map((entry, index) => (
+              <View key={entry.id}>
+                {index > 0 ? <View style={styles.divider} /> : null}
+                <LeaderboardRow
+                  entry={entry}
+                  isMe={entry.user_id === user?.id}
+                  onMore={entry.user_id === user?.id ? undefined : () => openMore(entry)}
+                />
+              </View>
             ))}
-            {board.me && !board.docs.some((entry) => entry.user_id === board.me?.user_id) ? (
-              <>
-                <ThemedText style={styles.sectionHint}>{t('challengeLeaderboard.yourPosition')}</ThemedText>
-                <LeaderboardRow entry={board.me} isMe />
-              </>
-            ) : null}
           </View>
         ) : null}
 
@@ -255,15 +255,6 @@ export default function ChallengeLeaderboardScreen() {
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
-  scoreCol: {
-    minWidth: 44,
-    alignItems: 'flex-end',
-  },
-  scorePct: {
-    fontFamily: Fonts.semiBold,
-    fontSize: FontSizes.sm,
-    color: Palette.white,
-  },
   errorText: {
     fontFamily: Fonts.regular,
     fontSize: FontSizes.sm,
@@ -299,173 +290,111 @@ const styles = StyleSheet.create({
   scroll: { flex: 1 },
   content: {
     paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.md,
-    gap: Spacing.sm,
+    paddingTop: Spacing.sm,
+    gap: Spacing.lg,
   },
 
-  // ── Challenge header ──
-  challengeHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: Spacing.md,
-    marginBottom: Spacing.md,
-  },
-  challengeImage: {
-    width: 64,
-    height: 64,
-    borderRadius: BorderRadius.full,
-  },
-  challengeInfo: {
-    flex: 1,
-    gap: Spacing.xs,
-  },
-  challengeTitle: {
+  header: { gap: Spacing.xs },
+  title: {
     fontFamily: Fonts.bold,
-    fontSize: FontSizes.lg,
+    fontSize: FontSizes.xl,
+    lineHeight: FontSizes.xl * 1.25,
     color: Palette.white,
   },
-  challengeDesc: {
+  desc: {
     fontFamily: Fonts.regular,
     fontSize: FontSizes.sm,
-    color: Palette.base400,
     lineHeight: 20,
+    color: Palette.base400,
   },
-
-  // ── Section header ──
-  sectionTitle: {
-    fontFamily: Fonts.bold,
-    fontSize: FontSizes.md,
-    color: Palette.white,
-    marginTop: Spacing.xs,
+  facts: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+    marginTop: Spacing.sm,
   },
-  sectionHint: {
+  fact: {
+    backgroundColor: Palette.primaryShade1,
+    borderRadius: BorderRadius.full,
+    paddingHorizontal: Spacing.sm + 2,
+    paddingVertical: Spacing.xs,
+  },
+  factText: {
     fontFamily: Fonts.regular,
     fontSize: FontSizes.xs,
+    color: Palette.base300,
+  },
+  myCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    backgroundColor: Palette.primaryShade1,
+    borderRadius: BorderRadius.xl,
+    padding: Spacing.md,
+  },
+  myBig: {
+    fontFamily: Fonts.bold,
+    fontSize: 32,
+    lineHeight: 38,
+    color: Palette.white,
+  },
+  myRight: { flex: 1, gap: Spacing.sm },
+  myLine: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  myDays: {
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.sm,
+    color: Palette.white,
+  },
+  muted: {
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.xs,
+    color: Palette.base400,
+  },
+  sectionLabel: {
+    fontFamily: Fonts.medium,
+    fontSize: FontSizes.xs,
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
     color: Palette.base400,
     marginBottom: Spacing.xs,
   },
-
-  // ── List ──
-  list: {
-    gap: Spacing.sm,
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: Palette.base700,
   },
-
-  // ── Row ──
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Palette.primaryShade1,
-    borderRadius: BorderRadius.lg,
-    paddingVertical: Spacing.sm + 2,
-    paddingHorizontal: Spacing.md,
-    gap: Spacing.sm,
+    gap: Spacing.md,
+    paddingVertical: Spacing.md,
   },
-  rowMe: {
-    borderWidth: 1,
-    borderColor: Palette.primaryShade3,
-  },
-
-  // ── Rank col ──
-  rankCol: {
-    width: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  // Medal (top 3)
-  medalWrap: {
-    alignItems: 'center',
-    gap: 0,
-  },
-  medalRibbon: {
-    width: 8,
-    height: 10,
-    borderRadius: 2,
-    marginBottom: -4,
-    zIndex: 1,
-  },
-  medal: {
-    width: 28,
-    height: 28,
-    borderRadius: BorderRadius.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  medalText: {
+  rank: {
+    width: 22,
+    textAlign: 'center',
     fontFamily: Fonts.bold,
-    fontSize: FontSizes.xs,
-    color: Palette.black,
-  },
-
-  // Plain rank number (4+)
-  rankNumberWrap: {
-    width: 28,
-    alignItems: 'center',
-  },
-  rankNumber: {
-    fontFamily: Fonts.semiBold,
     fontSize: FontSizes.sm,
     color: Palette.base400,
   },
-
-  // ── Avatar ──
-  avatar: {
-    width: 44,
-    height: 44,
-    borderRadius: BorderRadius.full,
-  },
-
-  // ── Row content ──
-  rowContent: {
-    flex: 1,
-    gap: 2,
-  },
-  nameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-  },
+  rankFirst: { color: Palette.accent },
+  rowContent: { flex: 1, gap: 2 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   name: {
+    flexShrink: 1,
     fontFamily: Fonts.semiBold,
     fontSize: FontSizes.sm,
     color: Palette.white,
   },
-  meBadge: {
-    backgroundColor: Palette.base700,
-    borderRadius: BorderRadius.full,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 2,
-  },
-  meBadgeText: {
-    fontFamily: Fonts.medium,
-    fontSize: FontSizes.xxs,
-    color: Palette.base300,
-  },
-  dayOf: {
-    fontFamily: Fonts.regular,
+  meText: {
+    fontFamily: Fonts.semiBold,
     fontSize: FontSizes.xs,
-    color: Palette.warm,
+    color: Palette.primaryShade3,
   },
-
-  // ── Streak col ──
-  streakCol: {
-    alignItems: 'center',
-    gap: 0,
-  },
-  streakFire: {
-    fontSize: 16,
-  },
-  streakCount: {
+  pct: {
     fontFamily: Fonts.bold,
-    fontSize: FontSizes.md,
+    fontSize: FontSizes.sm,
     color: Palette.white,
-    lineHeight: 22,
   },
-  streakLabel: {
-    fontFamily: Fonts.regular,
-    fontSize: FontSizes.xxs,
-    color: Palette.base400,
-  },
+  moreSlot: { width: 16, alignItems: 'center' },
 
   bottomSpacer: { height: Spacing.lg },
 });

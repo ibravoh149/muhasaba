@@ -1012,8 +1012,11 @@ export default {
   challengeLeaderboard: {
     yourPosition: 'ترتيبك',
     title: 'المتصدرون',
-    updatesHint: 'تتحدث المراكز كلما سجّل المشاركون أعمالهم.',
     meBadge: 'أنا',
+    yourProgress: "تقدّمك",
+    everyone: "الجميع",
+    daysDone: "{{completed}} من {{total}} يومًا",
+    code: "الرمز {{code}}",
     moreFor: 'خيارات أخرى لـ {{name}}',
     reportParticipant: 'إبلاغ',
     removeParticipant: 'إزالة من التحدي',
