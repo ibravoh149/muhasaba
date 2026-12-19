@@ -9,11 +9,10 @@ import { ThemedButton } from '@/components/themed-button';
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
-import { useAuth } from '@/context/auth';
+import { clearLocalData, useAuth } from '@/context/auth';
 import { useKeyboardInset } from '@/hooks/use-keyboard-inset';
 import { api } from '@/lib/api';
 import { getApiError } from '@/lib/api-error';
-import { queryClient } from '@/lib/query-client';
 
 const DANGER = '#EF4444';
 
@@ -40,7 +39,7 @@ export function DeleteAccountSheet({ visible, onClose }: Readonly<{ visible: boo
     setDeleting(true);
     try {
       await api.delete('/users/account', { data: needsPassword ? { password } : {} });
-      queryClient.clear();
+      await clearLocalData();
       await signOut().catch(() => {});
     } catch (e) {
       setDeleting(false);

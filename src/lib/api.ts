@@ -34,10 +34,19 @@ export type TokenResponse = {
 export async function refreshTokens(
   refreshToken: string,
 ): Promise<TokenResponse> {
-  const { data } = await axios.post<TokenResponse>(`${BASE_URL}/auth/refresh`, {
-    refresh_token: refreshToken,
-  });
+  const { data } = await axios.post<TokenResponse>(
+    `${BASE_URL}/auth/refresh`,
+    { refresh_token: refreshToken },
+    { timeout: 15_000 },
+  );
   return data;
+}
+
+/** True only when the server itself says the session is no longer valid. A busy or failing server says nothing about it. */
+export function isSessionRejected(error: unknown): boolean {
+  if (!axios.isAxiosError(error)) return false;
+  const status = error.response?.status;
+  return status === 401 || status === 403;
 }
 
 export const api = axios.create({
@@ -52,6 +61,11 @@ api.interceptors.request.use(async (config) => {
       await refreshAccessToken();
     } catch (error) {
       if (error instanceof SessionExpiredError) _onUnauthorized?.();
+    }
+    if (_accessToken === PENDING_ACCESS_TOKEN) {
+      // Still no real token: sending the request unsigned would only earn a 401. Failing it
+      // like a lost connection lets whoever asked keep the work and try again later.
+      throw new axios.AxiosError("No session yet", "ERR_NO_SESSION_YET", config);
     }
   }
   if (_accessToken && _accessToken !== PENDING_ACCESS_TOKEN) {
@@ -75,8 +89,8 @@ function refreshAccessToken(): Promise<string> {
       await SecureStore.setItemAsync(REFRESH_TOKEN_KEY, data.refresh_token);
       return data.access_token;
     } catch (error) {
-      // Only a rejection from the server ends the session; being offline does not.
-      if (axios.isAxiosError(error) && error.response) throw new SessionExpiredError();
+      // Only a rejection from the server ends the session; being offline or a server fault does not.
+      if (isSessionRejected(error)) throw new SessionExpiredError();
       throw error;
     }
   })().finally(() => {

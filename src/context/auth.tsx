@@ -8,12 +8,12 @@ import { isAxiosError } from 'axios';
 
 import { useLanguage } from '@/context/language';
 import { isSupportedLanguage, SupportedLanguage } from '@/i18n';
-import { api, PENDING_ACCESS_TOKEN, REFRESH_TOKEN_KEY, refreshTokens, setAccessToken, setOnUnauthorized } from '@/lib/api';
+import { api, isSessionRejected, PENDING_ACCESS_TOKEN, REFRESH_TOKEN_KEY, refreshTokens, setAccessToken, setOnUnauthorized } from '@/lib/api';
 import { setReachable } from '@/lib/connection';
 import { unregisterPushToken } from '@/lib/notifications';
 import { clearPendingCheckins } from '@/lib/pending-checkins';
 import { clearPendingLogs } from '@/lib/pending-logs';
-import { queryClient } from '@/lib/query-client';
+import { QUERY_CACHE_KEY, queryClient } from '@/lib/query-client';
 import type { ProfileResponse } from '@/types/user';
 
 export type User = {
@@ -106,9 +106,15 @@ async function loadSnapshot(): Promise<SessionSnapshot | null> {
   }
 }
 
-async function clearLocalData() {
+export async function clearLocalData() {
   queryClient.clear();
-  await Promise.all([AsyncStorage.removeItem(SESSION_KEY), clearPendingLogs(), clearPendingCheckins()]).catch(() => {});
+  await Promise.all([
+    AsyncStorage.removeItem(SESSION_KEY),
+    // Removed directly as well: the saver only writes the emptied cache a moment later.
+    AsyncStorage.removeItem(QUERY_CACHE_KEY),
+    clearPendingLogs(),
+    clearPendingCheckins(),
+  ]).catch(() => {});
 }
 
 const initialState: AuthState = {
@@ -243,8 +249,9 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
         locationSet: profile?.locationSet ?? false,
       });
     } catch (error) {
-      if (isAxiosError(error) && !error.response) {
-        setReachable(false);
+      if (!isSessionRejected(error)) {
+        // No answer, or the server is failing: neither says the session is bad.
+        if (isAxiosError(error) && !error.response) setReachable(false);
         const snapshot = await loadSnapshot();
         if (snapshot?.setupCompleted) {
           // Server unreachable, but this phone knows the account: open with saved data.
@@ -260,7 +267,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
           dispatch({ type: 'RESTORE_OFFLINE', hasOnboarded });
         }
       } else {
-        // 401 / bad token — clear it and require re-login
+        // The server refused the saved session: clear it and require re-login
         await clearLocalData();
         await deleteRefreshToken();
         dispatch({ type: 'RESTORE_FAILED', hasOnboarded });

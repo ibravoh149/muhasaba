@@ -5,6 +5,7 @@ import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persi
 import { focusManager, type Query, QueryClient } from '@tanstack/react-query';
 import type { PersistQueryClientOptions } from '@tanstack/react-query-persist-client';
 
+export const QUERY_CACHE_KEY = 'query-cache-v1';
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 export const queryClient = new QueryClient({
@@ -28,7 +29,7 @@ function shouldSave(query: Query): boolean {
 export const persistOptions: Omit<PersistQueryClientOptions, 'queryClient'> = {
   persister: createAsyncStoragePersister({
     storage: AsyncStorage,
-    key: 'query-cache-v1',
+    key: QUERY_CACHE_KEY,
     throttleTime: 2000,
   }),
   maxAge: WEEK_MS,
