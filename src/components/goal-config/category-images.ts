@@ -32,10 +32,3 @@ export const NAWAFIL_PRAYERS = [
 export type NawafilPrayer = (typeof NAWAFIL_PRAYERS)[number];
 
 export type AnyPrayer = FardPrayer | NawafilPrayer;
-
-export const DURATION_OPTIONS = [
-  { key: '15', labelKey: 'goalConfig.min15' },
-  { key: '30', labelKey: 'goalConfig.min30' },
-  { key: '45', labelKey: 'goalConfig.min45' },
-  { key: '60', labelKey: 'goalConfig.hour1' },
-] as const;
