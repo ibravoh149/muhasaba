@@ -13,8 +13,6 @@ import { useChallenge } from '@/hooks/use-challenges';
 import { flipInRtl } from '@/lib/rtl';
 import { challengeShareUrl } from '@/lib/share-link';
 
-
-
 export default function ChallengeInviteScreen() {
   const { t } = useTranslation();
   const router = useRouter();
@@ -73,24 +71,30 @@ export default function ChallengeInviteScreen() {
 
         <ThemedText style={styles.sectionLabel}>{t('challengeInvite.chooseSectionLabel')}</ThemedText>
 
-        {OPTIONS.map((opt) => (
-          <Pressable key={opt.key} style={styles.optionCard} onPress={opt.onPress}>
-            <View style={styles.optionIcon}>
-              <Ionicons name={opt.icon} size={22} color={Palette.primaryShade3} />
-            </View>
-            <View style={styles.optionText}>
-              <ThemedText style={styles.optionTitle}>{opt.title}</ThemedText>
-              <ThemedText style={styles.optionDesc}>{opt.desc}</ThemedText>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={Palette.base500} style={flipInRtl} />
-          </Pressable>
-        ))}
+        <View style={styles.group}>
+          {OPTIONS.map((opt, i) => (
+            <Pressable
+              key={opt.key}
+              style={({ pressed }) => [
+                styles.option,
+                i < OPTIONS.length - 1 && styles.optionBorder,
+                pressed && styles.optionPressed,
+              ]}
+              onPress={opt.onPress}
+            >
+              <Ionicons name={opt.icon} size={20} color={Palette.primaryShade3} />
+              <View style={styles.optionText}>
+                <ThemedText style={styles.optionTitle}>{opt.title}</ThemedText>
+                <ThemedText style={styles.optionDesc}>{opt.desc}</ThemedText>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={Palette.base500} style={flipInRtl} />
+            </Pressable>
+          ))}
+        </View>
       </ScrollView>
     </>
   );
 }
-
-// ─── Styles ───────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
   scroll: { flex: 1 },
@@ -100,62 +104,31 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
   },
 
-  // ── Mini challenge header ──
-  challengeHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-    backgroundColor: Palette.primaryShade1,
-    borderRadius: BorderRadius.xl,
-    padding: Spacing.md,
-  },
-  challengeThumb: {
-    width: 52,
-    height: 52,
-    borderRadius: BorderRadius.lg,
-  },
-  challengeInfo: { flex: 1, gap: 3 },
-  challengeCode: {
-    fontFamily: Fonts.medium,
-    fontSize: FontSizes.xs,
-    color: Palette.primaryShade3,
-    letterSpacing: 0.5,
-  },
-  challengeTitle: {
-    fontFamily: Fonts.semiBold,
-    fontSize: FontSizes.sm,
-    color: Palette.white,
-    lineHeight: 20,
-  },
-
-  // ── Section label ──
   sectionLabel: {
-    fontFamily: Fonts.semiBold,
-    fontSize: FontSizes.md,
-    color: Palette.white,
+    fontFamily: Fonts.medium,
+    fontSize: FontSizes.sm,
+    color: Palette.base400,
     marginTop: Spacing.sm,
   },
-
-  // ── Option cards ──
-  optionCard: {
+  group: {
+    borderRadius: BorderRadius.lg,
+    backgroundColor: Palette.primaryShade1,
+    paddingHorizontal: Spacing.md,
+  },
+  option: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.md,
-    backgroundColor: Palette.primaryShade1,
-    borderRadius: BorderRadius.xl,
-    padding: Spacing.md,
+    paddingVertical: Spacing.md,
   },
-  optionIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: BorderRadius.full,
-    backgroundColor: Palette.secondaryTint,
-    alignItems: 'center',
-    justifyContent: 'center',
+  optionBorder: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: Palette.base700,
   },
-  optionText: { flex: 1, gap: 3 },
+  optionPressed: { opacity: 0.7 },
+  optionText: { flex: 1, gap: 2 },
   optionTitle: {
-    fontFamily: Fonts.semiBold,
+    fontFamily: Fonts.medium,
     fontSize: FontSizes.sm,
     color: Palette.white,
   },
