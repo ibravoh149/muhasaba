@@ -1,11 +1,9 @@
-import { useState } from "react";
+import { Children, useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import Constants from "expo-constants";
-import { Image } from "expo-image";
-import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 
 import { Ionicons } from "@expo/vector-icons";
@@ -15,13 +13,13 @@ import { ChangePasswordSheet, EditNameSheet, FeedbackSheet } from "@/components/
 import { BottomSheet } from "@/components/bottom-sheet";
 import { DeleteAccountSheet } from "@/components/delete-account-sheet";
 import { LocationSheet } from "@/components/location-sheet";
+import { PersonAvatar } from "@/components/person-avatar";
 import { ThemedText } from "@/components/themed-text";
 import {
   BorderRadius,
   BottomTabInset,
   Fonts,
   FontSizes,
-  LineHeights,
   Palette,
   Spacing,
 } from "@/constants/theme";
@@ -35,95 +33,68 @@ import { useProfile, useUpdateProfile } from "@/hooks/use-profile";
 import { api } from "@/lib/api";
 import { flipInRtl } from "@/lib/rtl";
 
-function ProfileCard() {
+function ProfileCard({ onEdit }: Readonly<{ onEdit: () => void }>) {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const { data: profile } = useProfile();
 
-  const initials =
-    `${user?.firstName?.[0] ?? ""}${user?.lastName?.[0] ?? ""}`.toUpperCase();
   const fullName = `${user?.firstName ?? ""} ${user?.lastName ?? ""}`.trim();
-
-  const location = [profile?.location?.city, profile?.location?.country]
-    .filter(Boolean)
-    .join(", ");
+  const location = [profile?.location?.city, profile?.location?.country].filter(Boolean).join(", ");
 
   return (
-    <LinearGradient
-      colors={[Palette.primaryShade1, Palette.background]}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 0, y: 1 }}
-      style={styles.profileCard}
+    <Pressable
+      style={({ pressed }) => [styles.profileCard, pressed && styles.rowPressed]}
+      onPress={onEdit}
+      accessibilityRole="button"
+      accessibilityLabel={t("account.editName")}
     >
-      <Image
-        source={require("@/assets/images/cut-moon.png")}
-        style={styles.moonDecor}
-        contentFit="contain"
-      />
-      <View style={styles.avatarRing}>
-        {user?.avatar ? (
-          <Image
-            source={{ uri: user.avatar }}
-            style={styles.avatarImage}
-            contentFit="cover"
-          />
-        ) : (
-          <LinearGradient
-            colors={[Palette.primaryShade4, Palette.primary]}
-            style={styles.avatarGradient}
-          >
-            <ThemedText style={styles.avatarInitials}>{initials}</ThemedText>
-          </LinearGradient>
-        )}
+      <PersonAvatar uri={user?.avatar} name={fullName} size={52} />
+      <View style={styles.profileText}>
+        <ThemedText style={styles.profileName} numberOfLines={1}>{fullName}</ThemedText>
+        {location ? <ThemedText style={styles.muted} numberOfLines={1}>{location}</ThemedText> : null}
       </View>
-      <ThemedText style={styles.profileName}>{fullName}</ThemedText>
-      {location ? (
-        <View style={styles.locationRow}>
-          <Ionicons
-            name="location-outline"
-            size={12}
-            color={Palette.primaryShade4}
-          />
-          <ThemedText style={styles.locationText}>{location}</ThemedText>
-        </View>
-      ) : null}
-    </LinearGradient>
+      <ThemedText style={styles.muted}>{t("settings.edit")}</ThemedText>
+      <Ionicons name="chevron-forward" size={16} color={Palette.base500} style={flipInRtl} />
+    </Pressable>
   );
 }
 
-function SectionHeader({ label }: Readonly<{ label: string }>) {
-  return <ThemedText style={styles.sectionHeader}>{label}</ThemedText>;
+function Section({ label, children }: Readonly<{ label: string; children: React.ReactNode }>) {
+  const rows = Children.toArray(children);
+  return (
+    <View>
+      <ThemedText style={styles.sectionHeader}>{label}</ThemedText>
+      {rows.map((row, index) => (
+        <View key={(row as { key?: string }).key ?? index} style={index > 0 && styles.rowBorder}>
+          {row}
+        </View>
+      ))}
+    </View>
+  );
 }
 
 type SettingsRowProps = Readonly<{
-  icon: string;
+  icon: keyof typeof Ionicons.glyphMap;
   label: string;
   onPress?: () => void;
   destructive?: boolean;
   value?: string;
+  noArrow?: boolean;
 }>;
 
-function SettingsRow({ icon, label, onPress, destructive, value }: SettingsRowProps) {
+function SettingsRow({ icon, label, onPress, destructive, value, noArrow }: SettingsRowProps) {
   return (
     <Pressable
       style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
       onPress={onPress}
+      accessibilityRole="button"
     >
-      <View style={[styles.rowIcon, destructive && styles.rowIconDestructive]}>
-        <Ionicons
-          name={icon as never}
-          size={18}
-          color={destructive ? "#EF4444" : Palette.primaryShade4}
-        />
-      </View>
-      <ThemedText style={[styles.rowLabel, destructive && styles.rowLabelDestructive]}>
-        {label}
-      </ThemedText>
-      {value ? (
-        <View style={styles.rowValueGroup}>
-          <ThemedText style={styles.rowValue}>{value}</ThemedText>
-          <Ionicons name="chevron-forward" size={16} color={Palette.base500} style={flipInRtl} />
-        </View>
-      ) : null}
+      <Ionicons name={icon} size={20} color={destructive ? Palette.danger : Palette.base400} />
+      <ThemedText style={[styles.rowLabel, destructive && styles.rowLabelDestructive]}>{label}</ThemedText>
+      {value ? <ThemedText style={styles.muted}>{value}</ThemedText> : null}
+      {destructive || noArrow ? null : (
+        <Ionicons name="chevron-forward" size={16} color={Palette.base500} style={flipInRtl} />
+      )}
     </Pressable>
   );
 }
@@ -135,27 +106,23 @@ function ToggleRow({
   isOn,
   onToggle,
 }: Readonly<{
-  icon: string;
+  icon: keyof typeof Ionicons.glyphMap;
   label: string;
   subtitle?: string;
   isOn: boolean;
   onToggle: () => void;
 }>) {
   return (
-    <View style={styles.toggleRow}>
-      <View style={styles.toggleIcon}>
-        <Ionicons name={icon as never} size={18} color={Palette.primaryShade4} />
-      </View>
+    <View style={styles.row}>
+      <Ionicons name={icon} size={20} color={Palette.base400} />
       <View style={styles.toggleTextGroup}>
-        <ThemedText style={styles.toggleLabel}>{label}</ThemedText>
-        {subtitle ? (
-          <ThemedText style={styles.toggleSubtitle}>{subtitle}</ThemedText>
-        ) : null}
+        <ThemedText style={styles.rowLabelPlain}>{label}</ThemedText>
+        {subtitle ? <ThemedText style={styles.muted}>{subtitle}</ThemedText> : null}
       </View>
       <Switch
         value={isOn}
         onValueChange={onToggle}
-        trackColor={{ false: Palette.base700, true: Palette.primary }}
+        trackColor={{ false: Palette.base700, true: Palette.primaryShade3 }}
         thumbColor={Palette.white}
         ios_backgroundColor={Palette.base700}
       />
@@ -221,93 +188,70 @@ export default function SettingsScreen() {
     <SafeAreaView style={styles.root} edges={["top"]}>
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={{ paddingBottom: BottomTabInset + Spacing.xl }}
+        contentContainerStyle={[styles.content, { paddingBottom: BottomTabInset + Spacing.xl }]}
         showsVerticalScrollIndicator={false}
       >
-        <ProfileCard />
+        <ThemedText style={styles.title}>{t("settings.screenTitle")}</ThemedText>
+        <ProfileCard onEdit={() => setShowNameSheet(true)} />
 
-        <View style={styles.sections}>
-          <View style={styles.section}>
-            <SectionHeader label={t("settings.language")} />
-            <View style={styles.card}>
-              <SettingsRow
-                icon="language-outline"
-                label={t("settings.language")}
-                value={LANGUAGE_LABELS[language]}
-                onPress={() => setShowLangSheet(true)}
-              />
-            </View>
-          </View>
+        <Section label={t("settings.preferences")}>
+          <SettingsRow
+            icon="language-outline"
+            label={t("settings.language")}
+            value={LANGUAGE_LABELS[language]}
+            onPress={() => setShowLangSheet(true)}
+          />
+          <SettingsRow
+            icon="notifications-outline"
+            label={t("settings.notifications")}
+            onPress={() => router.push("/(screens)/notifications")}
+          />
+          <SettingsRow
+            icon="location-outline"
+            label={t("location.title")}
+            value={profile?.location?.city ?? t("location.notSet")}
+            onPress={() => setShowLocationSheet(true)}
+          />
+          <ToggleRow
+            icon="eye-outline"
+            label={t("settings.discoverability")}
+            subtitle={t("settings.discoverabilityDesc")}
+            isOn={discoverable}
+            onToggle={handleDiscoverableChange}
+          />
+        </Section>
 
-          <View style={styles.section}>
-            <SectionHeader label={t("settings.preferences")} />
-            <View style={styles.card}>
-              <SettingsRow
-                icon="notifications-outline"
-                label={t("settings.notifications")}
-                onPress={() => router.push("/(screens)/notifications")}
-              />
-              <SettingsRow
-                icon="location-outline"
-                label={t("location.title")}
-                value={profile?.location?.city ?? t("location.notSet")}
-                onPress={() => setShowLocationSheet(true)}
-              />
-            </View>
-          </View>
+        <Section label={t("settings.account")}>
+          {account?.has_password ? (
+            <SettingsRow
+              icon="key-outline"
+              label={t("account.changePassword")}
+              onPress={() => setShowPasswordSheet(true)}
+            />
+          ) : null}
+          <SettingsRow icon="log-out-outline" label={t("auth.signOut")} onPress={handleSignOut} noArrow />
+        </Section>
 
-          <View style={styles.section}>
-            <SectionHeader label={t("settings.privacy")} />
-            <View style={styles.card}>
-              <ToggleRow
-                icon="eye-outline"
-                label={t("settings.discoverability")}
-                subtitle={t("settings.discoverabilityDesc")}
-                isOn={discoverable}
-                onToggle={handleDiscoverableChange}
-              />
-            </View>
-          </View>
+        <Section label={t("settings.help")}>
+          <SettingsRow
+            icon="chatbubble-ellipses-outline"
+            label={t("account.feedback")}
+            onPress={() => setShowFeedbackSheet(true)}
+          />
+        </Section>
 
-          <View style={styles.section}>
-            <SectionHeader label={t("settings.account")} />
-            <View style={styles.card}>
-              <SettingsRow
-                icon="person-outline"
-                label={t("account.editName")}
-                onPress={() => setShowNameSheet(true)}
-              />
-              {account?.has_password ? (
-                <SettingsRow
-                  icon="key-outline"
-                  label={t("account.changePassword")}
-                  onPress={() => setShowPasswordSheet(true)}
-                />
-              ) : null}
-              <SettingsRow
-                icon="chatbubble-ellipses-outline"
-                label={t("account.feedback")}
-                onPress={() => setShowFeedbackSheet(true)}
-              />
-              <SettingsRow
-                icon="log-out-outline"
-                label={t("auth.signOut")}
-                destructive
-                onPress={handleSignOut}
-              />
-              <SettingsRow
-                icon="trash-outline"
-                label={t("deleteAccount.title")}
-                destructive
-                onPress={() => setShowDeleteSheet(true)}
-              />
-            </View>
-          </View>
+        <Section label={t("settings.dangerZone")}>
+          <SettingsRow
+            icon="trash-outline"
+            label={t("deleteAccount.title")}
+            destructive
+            onPress={() => setShowDeleteSheet(true)}
+          />
+        </Section>
 
-          <ThemedText style={styles.version}>
-            {t("settings.version", { version: Constants.expoConfig?.version ?? "" })}
-          </ThemedText>
-        </View>
+        <ThemedText style={styles.version}>
+          {t("settings.version", { version: Constants.expoConfig?.version ?? "" })}
+        </ThemedText>
       </ScrollView>
 
       <LocationSheet visible={showLocationSheet} onClose={() => setShowLocationSheet(false)} />
@@ -343,6 +287,40 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
+  content: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.xs, gap: Spacing.md + 2 },
+  title: { fontFamily: Fonts.bold, fontSize: FontSizes.xl, lineHeight: 30, color: Palette.white },
+  profileCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm + 4,
+    backgroundColor: Palette.primaryShade1,
+    borderRadius: BorderRadius.xl,
+    padding: Spacing.sm + 4,
+  },
+  profileText: { flex: 1, gap: 2 },
+  profileName: { fontFamily: Fonts.semiBold, fontSize: FontSizes.md, color: Palette.white },
+  muted: { fontFamily: Fonts.regular, fontSize: FontSizes.xs, lineHeight: 16, color: Palette.base400 },
+  sectionHeader: {
+    fontFamily: Fonts.medium,
+    fontSize: FontSizes.xs,
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+    color: Palette.base400,
+    marginBottom: Spacing.xs,
+  },
+  row: { flexDirection: "row", alignItems: "center", gap: Spacing.sm + 4, paddingVertical: Spacing.sm + 3 },
+  rowBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: Palette.base700 },
+  rowPressed: { opacity: 0.7 },
+  rowLabel: { flex: 1, fontFamily: Fonts.medium, fontSize: 15, lineHeight: 20, color: Palette.white },
+  rowLabelPlain: { fontFamily: Fonts.medium, fontSize: 15, lineHeight: 20, color: Palette.white },
+  rowLabelDestructive: { color: Palette.danger },
+  toggleTextGroup: { flex: 1, gap: 2 },
+  version: {
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.xs,
+    color: Palette.base500,
+    textAlign: "center",
+  },
   root: {
     flex: 1,
     backgroundColor: Palette.background,
@@ -352,166 +330,15 @@ const styles = StyleSheet.create({
   },
 
   // Profile card
-  profileCard: {
-    alignItems: "center",
-    paddingTop: Spacing.xl,
-    paddingBottom: Spacing.lg,
-    paddingHorizontal: Spacing.lg,
-    gap: Spacing.sm,
-    overflow: "hidden",
-  },
-  moonDecor: {
-    position: "absolute",
-    top: -20,
-    right: -20,
-    width: 140,
-    height: 140,
-    opacity: 0.08,
-  },
-  avatarRing: {
-    width: 88,
-    height: 88,
-    borderRadius: BorderRadius.full,
-    borderWidth: 2,
-    borderColor: Palette.primary,
-    padding: 3,
-    overflow: "hidden",
-  },
-  avatarImage: {
-    width: "100%",
-    height: "100%",
-    borderRadius: BorderRadius.full,
-  },
-  avatarGradient: {
-    width: "100%",
-    height: "100%",
-    borderRadius: BorderRadius.full,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarInitials: {
-    fontFamily: Fonts.bold,
-    fontSize: FontSizes.xl,
-    color: Palette.white,
-  },
-  profileName: {
-    fontFamily: Fonts.bold,
-    fontSize: FontSizes.lg,
-    color: Palette.white,
-    textAlign: "center",
-  },
-  locationRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
-  locationText: {
-    fontFamily: Fonts.regular,
-    fontSize: FontSizes.xs,
-    color: Palette.primaryShade4,
-    lineHeight: LineHeights.xs,
-  },
 
   // Sections
-  sections: {
-    padding: Spacing.lg,
-    gap: Spacing.lg,
-  },
   section: {
     gap: Spacing.sm,
   },
-  version: {
-    fontFamily: Fonts.regular,
-    fontSize: FontSizes.xs,
-    color: Palette.base500,
-    textAlign: "center",
-  },
-  sectionHeader: {
-    fontFamily: Fonts.semiBold,
-    fontSize: FontSizes.xs,
-    color: Palette.base500,
-    textTransform: "uppercase",
-    letterSpacing: 0.8,
-    paddingHorizontal: Spacing.xs,
-  },
 
   // Card
-  card: {
-    backgroundColor: Palette.primaryShade1,
-    borderRadius: BorderRadius.lg,
-    overflow: "hidden",
-  },
 
   // Row
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.md,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 14,
-  },
-  rowPressed: {
-    backgroundColor: Palette.secondaryTint,
-  },
-  rowIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: BorderRadius.md,
-    backgroundColor: Palette.secondaryTint,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  rowIconDestructive: {
-    backgroundColor: "rgba(239,68,68,0.12)",
-  },
-  rowLabel: {
-    flex: 1,
-    fontFamily: Fonts.medium,
-    fontSize: FontSizes.md,
-    color: Palette.white,
-  },
-  rowLabelDestructive: {
-    color: "#EF4444",
-  },
-  rowValueGroup: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.xs,
-  },
-  rowValue: {
-    fontFamily: Fonts.regular,
-    fontSize: FontSizes.sm,
-    color: Palette.base400,
-  },
-  toggleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.md,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 14,
-  },
-  toggleIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: BorderRadius.md,
-    backgroundColor: Palette.secondaryTint,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  toggleTextGroup: {
-    flex: 1,
-    gap: 2,
-  },
-  toggleLabel: {
-    fontFamily: Fonts.medium,
-    fontSize: FontSizes.md,
-    color: Palette.white,
-  },
-  toggleSubtitle: {
-    fontFamily: Fonts.regular,
-    fontSize: FontSizes.sm,
-    color: Palette.base400,
-  },
 
   // Language sheet
   langList: {
