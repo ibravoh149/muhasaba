@@ -8,16 +8,9 @@ import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-rou
 
 import { Ionicons } from '@expo/vector-icons';
 
-import {
-  ApprovalBadge,
-  CodeBadge,
-  Divider,
-  PrivateBadge,
-  StatColumn,
-  StatDivider,
-  StatusPill,
-} from '@/components/challenge-card';
+import { ApprovalBadge, PrivateBadge } from '@/components/challenge-card';
 import { ChallengeNotFound } from '@/components/challenge-not-found';
+import { PersonAvatar } from '@/components/person-avatar';
 import { ProgressBar } from '@/components/progress-bar';
 import { ReportSheet } from '@/components/report-sheet';
 import { ThemedButton } from '@/components/themed-button';
@@ -46,6 +39,7 @@ import { useAddDeedCategories, useUserDeedConfigs } from '@/hooks/use-deed-confi
 import { getApiError, isNotFoundError } from '@/lib/api-error';
 import {
   challengeImage,
+  currentDay,
   daysLeft,
   durationDays,
   formatShortDate,
@@ -56,18 +50,6 @@ import {
 import { hasTarget, isChallengeGoal } from '@/lib/challenge-goals';
 import { flipInRtl } from '@/lib/rtl';
 import { challengeShareUrl } from '@/lib/share-link';
-
-// ─── Medal icon ───────────────────────────────────────────────────────────────
-
-const MEDAL_COLORS = ['#F5CB10', '#99A1AF', '#DC8233'] as const;
-
-function MedalIcon({ rank }: Readonly<{ rank: number }>) {
-  return (
-    <View style={[styles.medal, { backgroundColor: MEDAL_COLORS[rank - 1] ?? Palette.base500 }]}>
-      <ThemedText style={styles.medalText}>{rank}</ThemedText>
-    </View>
-  );
-}
 
 // ─── Info boxes ───────────────────────────────────────────────────────────────
 
@@ -271,7 +253,7 @@ export default function ChallengeDetailScreen() {
 
   const screenTitle = isPending
     ? t('challengeDetail.requestPendingTitle')
-    : `${code} ${t('challengeDetail.challengeSuffix')}`;
+    : t('challengeDetail.challengeSuffix');
 
   const subLabel = isEnded
     ? t('challengeDetail.endedLabel', { label: formatShortDate(challenge.end_date, lang) })
@@ -279,20 +261,13 @@ export default function ChallengeDetailScreen() {
       ? t('challengeDetail.startedLabel', { label: startsLabel })
       : t('challengeDetail.startsInLabel', { label: startsLabel });
 
-  const stats = [
+  const about = [
+    { label: t('challengeDetail.goalLine'), value: goalLabel },
+    { label: t('challengeDetail.howOften'), value: schedule },
     {
-      icon: 'calendar-outline',
-      label: t('challenges.startsStat'),
-      value: startsLabel,
+      label: t('challengeDetail.dates'),
+      value: `${startsLabel} – ${formatShortDate(challenge.end_date, lang)}`,
     },
-    {
-      icon: 'time-outline',
-      label: t('challenges.durationStat'),
-      value: t('challenges.durationDays', { count: durationDays(challenge.start_date, challenge.end_date) }),
-    },
-    ...(isOngoing && !isEnded
-      ? [{ icon: 'hourglass-outline', label: t('challenges.daysLeftStat'), value: `${daysLeft(challenge.end_date)}` }]
-      : []),
   ];
 
   const progressPct = myProgress?.days_scheduled
@@ -393,25 +368,43 @@ export default function ChallengeDetailScreen() {
   }
 
   // ── Challenge header (shared between normal and left state) ──────────────────
+  const facts = [
+    showCodeBadge && code ? t('challengeLeaderboard.code', { code }) : null,
+    phase === 'ongoing'
+      ? t('challenges.dayOfLabel', {
+          day: currentDay(challenge.start_date, challenge.end_date),
+          total: durationDays(challenge.start_date, challenge.end_date),
+        })
+      : subLabel,
+    phase === 'ongoing' ? t('challenges.daysLeft', { count: daysLeft(challenge.end_date) }) : null,
+  ].filter((fact): fact is string => !!fact);
+
   const challengeHeader = (
-    <>
+    <View style={styles.headerBlock}>
       <View style={styles.header}>
         <Image source={image} style={styles.headerImage} />
         <View style={styles.headerInfo}>
-          <View style={styles.badgeRow}>
-            {showApprovalBadge && <ApprovalBadge />}
-            {showPrivateBadge && <PrivateBadge />}
-            {showCodeBadge && code && <CodeBadge code={code} />}
-          </View>
           <ThemedText style={styles.title} numberOfLines={2}>{challenge.title}</ThemedText>
-          <ThemedText style={styles.description} numberOfLines={3}>{challenge.description}</ThemedText>
+          {challenge.description ? (
+            <ThemedText style={styles.description} numberOfLines={3}>{challenge.description}</ThemedText>
+          ) : null}
         </View>
       </View>
-      <View style={styles.statusRow}>
-        <StatusPill phase={phase} />
-        <ThemedText style={styles.subLabel}>{subLabel}</ThemedText>
+      <View style={styles.chips}>
+        <View style={[styles.chip, phase !== 'ended' && styles.chipOn]}>
+          <ThemedText style={[styles.chipText, phase !== 'ended' && styles.chipTextOn]}>
+            {t(`challengeDetail.phase_${phase}`)}
+          </ThemedText>
+        </View>
+        {showApprovalBadge && <ApprovalBadge />}
+        {showPrivateBadge && <PrivateBadge />}
+        {facts.map((fact) => (
+          <View key={fact} style={styles.chip}>
+            <ThemedText style={styles.chipText}>{fact}</ThemedText>
+          </View>
+        ))}
       </View>
-    </>
+    </View>
   );
 
   return (
@@ -583,93 +576,78 @@ export default function ChallengeDetailScreen() {
         {/* ── Pending info box ── */}
         {isPending && <PendingInfoBox />}
 
-        {/* ── Stats ── */}
-        <View style={styles.statsRow}>
-          {stats.map((stat, i) => (
-            <View key={stat.label} style={styles.statEntry}>
-              {i > 0 && <StatDivider />}
-              <StatColumn icon={stat.icon} label={stat.label} value={stat.value} />
+        {isJoined && isOngoing && myProgress && (
+          <View style={styles.progressCard}>
+            <View style={styles.progressTop}>
+              <View>
+                <ThemedText style={styles.bigPct}>{progressPct}%</ThemedText>
+                <ThemedText style={styles.muted}>{t('challengeLeaderboard.yourProgress')}</ThemedText>
+              </View>
+              <ThemedText style={styles.muted}>
+                {t('challengeLeaderboard.daysDone', { completed: myProgress.days_hit, total: myProgress.days_scheduled })}
+              </ThemedText>
+            </View>
+            <ProgressBar progress={progressPct} height={6} fillColor={Palette.primaryShade3} />
+            <ThemedText style={styles.muted}>
+              {t('challengeDetail.neededToComplete', { count: myProgress.days_required })}
+            </ThemedText>
+          </View>
+        )}
+
+        <View>
+          <ThemedText style={styles.sectionLabel}>{t('challengeDetail.aboutLabel')}</ThemedText>
+          {about.map((line, i) => (
+            <View key={line.label} style={[styles.infoLine, i > 0 && styles.lineBorder]}>
+              <ThemedText style={styles.infoKey}>{line.label}</ThemedText>
+              <ThemedText style={styles.infoVal} numberOfLines={2}>{line.value}</ThemedText>
             </View>
           ))}
         </View>
 
-        {/* ── Progress (joined + ongoing) ── */}
-        {isJoined && isOngoing && myProgress && (
-          <>
-            <Divider />
-            <View style={styles.progressSection}>
-              <ThemedText style={styles.sectionTitle}>{t('challenges.yourProgressLabel')}</ThemedText>
-              <ThemedText style={styles.progressDays}>
-                {t('challenges.daysCompletedLabel', { completed: myProgress.days_hit, total: myProgress.days_scheduled })}
-              </ThemedText>
-              <ProgressBar progress={progressPct} height={6} fillColor={Palette.primaryShade3} />
-              <View style={styles.progressMeta}>
-                <ThemedText style={styles.progressPct}>{progressPct}%</ThemedText>
-                <ThemedText style={styles.streakText}>
-                  {t('challengeDetail.neededToComplete', { count: myProgress.days_required })}
-                </ThemedText>
-              </View>
-            </View>
-          </>
-        )}
-
-        <Divider />
-
-        {/* ── Challenge goal ── */}
-        <View style={styles.goalSection}>
-          <View style={styles.goalHeader}>
-            <View style={styles.goalIcon}>
-              <Ionicons name="flag-outline" size={16} color={Palette.primaryShade3} />
-            </View>
-            <View style={styles.goalText}>
-              <ThemedText style={styles.sectionTitle}>{t('challenges.challengeGoalLabel')}</ThemedText>
-              <ThemedText style={styles.goalDescription}>{`${goalLabel} · ${schedule}`}</ThemedText>
-            </View>
-          </View>
-
-          <View style={styles.howItWorks}>
-            <ThemedText style={styles.howItWorksLink}>{t('challengeDetail.howItWorksLink')}</ThemedText>
-            {howItWorks.map((item) => (
-              <View key={item} style={styles.checkItem}>
-                <Ionicons name="checkmark" size={14} color={Palette.primaryShade3} style={styles.checkIcon} />
-                <ThemedText style={styles.checkItemText}>{item}</ThemedText>
-              </View>
-            ))}
+        <View style={styles.creatorRow}>
+          <PersonAvatar uri={challenge.created_by.avatar} name={personName(challenge.created_by)} size={40} />
+          <View style={styles.creatorText}>
+            <ThemedText style={styles.muted}>{t('challenges.createdByLabel')}</ThemedText>
+            <ThemedText style={styles.personName}>{personName(challenge.created_by)}</ThemedText>
+            <ThemedText style={styles.muted}>
+              {[
+                t('challenges.completionRateLabel', { rate: Math.round((challenge.creatorCompletionRate ?? 0) * 100) }),
+                t('challenges.challengesCreatedLabel', { count: challenge.creatorChallengesCreated }),
+              ].join(' · ')}
+            </ThemedText>
           </View>
         </View>
 
-        {/* ── Private creator info box ── */}
-        {isPrivate && isCreator && (
-          <>
-            <Divider />
-            <View style={styles.creatorPrivateBox}>
-              <View style={styles.creatorPrivateIcon}>
-                <Ionicons name="lock-closed" size={16} color={Palette.white} />
-              </View>
-              <View style={styles.creatorPrivateText}>
-                <ThemedText style={styles.creatorPrivateTitle}>{t('challengeDetail.privateCreatorInfoTitle')}</ThemedText>
-                <ThemedText style={styles.creatorPrivateBody}>{t('challengeDetail.privateCreatorInfoBody')}</ThemedText>
-              </View>
+        <View>
+          <ThemedText style={styles.sectionLabel}>{t('challengeDetail.howItWorksLink')}</ThemedText>
+          {howItWorks.map((item) => (
+            <View key={item} style={styles.bulletRow}>
+              <View style={styles.bullet} />
+              <ThemedText style={styles.bulletText}>{item}</ThemedText>
             </View>
-          </>
+          ))}
+        </View>
+
+        {isPrivate && isCreator && (
+          <View style={styles.creatorPrivateBox}>
+            <View style={styles.creatorPrivateIcon}>
+              <Ionicons name="lock-closed" size={16} color={Palette.white} />
+            </View>
+            <View style={styles.creatorPrivateText}>
+              <ThemedText style={styles.creatorPrivateTitle}>{t('challengeDetail.privateCreatorInfoTitle')}</ThemedText>
+              <ThemedText style={styles.creatorPrivateBody}>{t('challengeDetail.privateCreatorInfoBody')}</ThemedText>
+            </View>
+          </View>
         )}
 
-        {/* ── Join requests (creator of a private challenge) ── */}
         {isCreator && isPrivate && (requests.data?.length ?? 0) > 0 && (
-          <>
-            <Divider />
-            <ThemedText style={styles.sectionTitle}>
+          <View style={styles.requests}>
+            <ThemedText style={styles.sectionLabel}>
               {t('challengeDetail.joinRequestsHeader', { count: requests.data!.length })}
             </ThemedText>
             {requests.data!.map((person) => (
               <View key={person.user_id} style={styles.requestRow}>
-                <View style={styles.requestAvatar}>
-                  {person.avatar ? (
-                    <Image source={{ uri: person.avatar }} style={styles.avatarImage} />
-                  ) : (
-                    <Ionicons name="person-outline" size={18} color={Palette.base400} />
-                  )}
-                </View>
+                <PersonAvatar uri={person.avatar} name={personName(person)} size={36} />
                 <ThemedText style={styles.requestName} numberOfLines={1}>{personName(person)}</ThemedText>
                 <Pressable
                   style={styles.requestDecline}
@@ -687,56 +665,15 @@ export default function ChallengeDetailScreen() {
                 </Pressable>
               </View>
             ))}
-          </>
+          </View>
         )}
 
-        {/* ── Approval required info box (private, not joined, not pending) ── */}
-        {!canJoinDirectly && !isJoined && !isPending && (
-          <>
-            <Divider />
-            <ApprovalInfoBox />
-          </>
-        )}
+        {!canJoinDirectly && !isJoined && !isPending && <ApprovalInfoBox />}
 
-        <Divider />
-
-        {/* ── Creator ── */}
-        <View style={styles.creatorSection}>
-          <View style={styles.creatorTop}>
-            <View style={styles.creatorAvatar}>
-              {challenge.created_by.avatar ? (
-                <Image source={{ uri: challenge.created_by.avatar }} style={styles.avatarImage} />
-              ) : (
-                <Ionicons name="person-outline" size={20} color={Palette.base400} />
-              )}
-            </View>
-            <View>
-              <ThemedText style={styles.createdByLabel}>{t('challenges.createdByLabel')}</ThemedText>
-              <ThemedText style={styles.creatorName}>{personName(challenge.created_by)}</ThemedText>
-            </View>
-          </View>
-          <View style={styles.creatorStats}>
-            <View style={styles.creatorStat}>
-              <Ionicons name="star" size={12} color={Palette.accent} />
-              <ThemedText style={styles.creatorStatText}>
-                {t('challenges.completionRateLabel', { rate: Math.round((challenge.creatorCompletionRate ?? 0) * 100) })}
-              </ThemedText>
-            </View>
-            <View style={styles.creatorStat}>
-              <Ionicons name="trophy" size={12} color={Palette.accent} />
-              <ThemedText style={styles.creatorStatText}>
-                {t('challenges.challengesCreatedLabel', { count: challenge.creatorChallengesCreated })}
-              </ThemedText>
-            </View>
-          </View>
-        </View>
-
-        {/* ── Participants (members and the creator only) ── */}
         {canSeeParticipants && participantCount != null && participantCount > 0 && (
-          <>
-            <Divider />
+          <View>
             <View style={styles.participantsHeader}>
-              <ThemedText style={styles.sectionTitle}>
+              <ThemedText style={[styles.sectionLabel, styles.noMargin]}>
                 {t('challenges.participantsCount', { count: participantCount })}
               </ThemedText>
               <Pressable
@@ -746,22 +683,19 @@ export default function ChallengeDetailScreen() {
                 <ThemedText style={styles.leaderboardLink}>{t('challengeDetail.viewLeaderboardLink')}</ThemedText>
               </Pressable>
             </View>
-            {topEntries.length > 0 && (
-              <View style={styles.participantsList}>
-                {topEntries.map((entry, i) => (
-                  <View key={entry.id} style={styles.participantItem}>
-                    <MedalIcon rank={entry.rank ?? i + 1} />
-                    <View style={styles.participantInfo}>
-                      <ThemedText style={styles.participantName}>{personName(entry.user)}</ThemedText>
-                      <ThemedText style={styles.participantTargets}>
-                        {t('challenges.daysCompletedLabel', { completed: entry.days_hit, total: entry.days_scheduled })}
-                      </ThemedText>
-                    </View>
-                  </View>
-                ))}
+            {topEntries.map((entry, i) => (
+              <View key={entry.id} style={[styles.personRow, i > 0 && styles.lineBorder]}>
+                {entry.rank != null && (
+                  <ThemedText style={[styles.rank, entry.rank === 1 && styles.rankFirst]}>{entry.rank}</ThemedText>
+                )}
+                <PersonAvatar uri={entry.user?.avatar} name={personName(entry.user)} size={34} />
+                <ThemedText style={[styles.personName, styles.flex]} numberOfLines={1}>{personName(entry.user)}</ThemedText>
+                <ThemedText style={styles.pct}>
+                  {entry.days_scheduled ? Math.round((entry.days_hit / entry.days_scheduled) * 100) : 0}%
+                </ThemedText>
               </View>
-            )}
-          </>
+            ))}
+          </View>
         )}
 
         <View style={styles.ctaSpacerBottom} />
@@ -830,6 +764,74 @@ export default function ChallengeDetailScreen() {
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
+  headerBlock: { gap: Spacing.md },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.sm },
+  chip: {
+    backgroundColor: Palette.primaryShade1,
+    borderRadius: BorderRadius.full,
+    paddingHorizontal: Spacing.sm + 2,
+    paddingVertical: Spacing.xs,
+  },
+  chipOn: { backgroundColor: Palette.secondaryTint },
+  chipText: { fontFamily: Fonts.regular, fontSize: FontSizes.xs, color: Palette.base300 },
+  chipTextOn: { fontFamily: Fonts.semiBold, color: Palette.primaryShade3 },
+  progressCard: {
+    backgroundColor: Palette.primaryShade1,
+    borderRadius: BorderRadius.xl,
+    padding: Spacing.md,
+    gap: Spacing.sm,
+  },
+  progressTop: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
+  bigPct: { fontFamily: Fonts.bold, fontSize: 32, lineHeight: 38, color: Palette.white },
+  muted: { fontFamily: Fonts.regular, fontSize: FontSizes.xs, color: Palette.base400 },
+  sectionLabel: {
+    fontFamily: Fonts.medium,
+    fontSize: FontSizes.xs,
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    color: Palette.base400,
+    marginBottom: Spacing.xs,
+  },
+  noMargin: { marginBottom: 0 },
+  infoLine: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: Spacing.md,
+    paddingVertical: Spacing.sm + 2,
+  },
+  lineBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: Palette.base700 },
+  infoKey: { fontFamily: Fonts.regular, fontSize: FontSizes.sm, color: Palette.base400 },
+  infoVal: {
+    flex: 1,
+    textAlign: 'right',
+    fontFamily: Fonts.medium,
+    fontSize: FontSizes.sm,
+    color: Palette.white,
+  },
+  creatorRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
+  creatorText: { flex: 1, gap: 2 },
+  personName: { fontFamily: Fonts.semiBold, fontSize: FontSizes.sm, color: Palette.white },
+  bulletRow: { flexDirection: 'row', gap: Spacing.sm, paddingVertical: 3 },
+  bullet: { width: 5, height: 5, borderRadius: 3, backgroundColor: Palette.base500, marginTop: 8 },
+  bulletText: {
+    flex: 1,
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.sm,
+    lineHeight: 20,
+    color: Palette.base300,
+  },
+  requests: { gap: Spacing.sm },
+  personRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingVertical: Spacing.sm + 2 },
+  rank: {
+    width: 18,
+    textAlign: 'center',
+    fontFamily: Fonts.bold,
+    fontSize: FontSizes.sm,
+    color: Palette.base400,
+  },
+  rankFirst: { color: Palette.accent },
+  flex: { flex: 1 },
+  pct: { fontFamily: Fonts.bold, fontSize: FontSizes.sm, color: Palette.white },
   centered: {
     flex: 1,
     alignItems: 'center',
@@ -855,15 +857,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
-  },
-  requestAvatar: {
-    width: 36,
-    height: 36,
-    borderRadius: BorderRadius.full,
-    backgroundColor: Palette.primaryShade1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
   },
   requestName: {
     flex: 1,
@@ -900,7 +893,7 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.md,
-    gap: Spacing.md,
+    gap: Spacing.lg,
   },
 
   // ── Header ──
@@ -918,9 +911,6 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: Spacing.xs,
   },
-  badgeRow: {
-    flexDirection: 'row',
-  },
   title: {
     fontFamily: Fonts.bold,
     fontSize: FontSizes.lg,
@@ -933,16 +923,6 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
 
-  statusRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-  },
-  subLabel: {
-    fontFamily: Fonts.regular,
-    fontSize: FontSizes.xs,
-    color: Palette.base400,
-  },
 
   // ── Info box ──
   infoBox: {
@@ -978,140 +958,12 @@ const styles = StyleSheet.create({
   },
 
   // ── Stats ──
-  statsRow: {
-    flexDirection: 'row',
-    alignItems: 'stretch',
-    backgroundColor: Palette.primaryShade1,
-    borderRadius: BorderRadius.lg,
-    paddingVertical: Spacing.md,
-  },
-  statEntry: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
 
   // ── Progress ──
-  progressSection: {
-    gap: Spacing.sm,
-  },
-  progressMeta: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  progressPct: {
-    fontFamily: Fonts.bold,
-    fontSize: FontSizes.lg,
-    color: Palette.white,
-  },
-  progressDays: {
-    fontFamily: Fonts.regular,
-    fontSize: FontSizes.xs,
-    color: Palette.base400,
-  },
-  streakText: {
-    fontFamily: Fonts.medium,
-    fontSize: FontSizes.sm,
-    color: Palette.base400,
-  },
 
   // ── Goal ──
-  goalSection: {
-    gap: Spacing.md,
-  },
-  goalHeader: {
-    flexDirection: 'row',
-    gap: Spacing.sm,
-    alignItems: 'flex-start',
-  },
-  goalIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: BorderRadius.full,
-    backgroundColor: Palette.secondaryTint,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  goalText: {
-    flex: 1,
-    gap: 2,
-  },
-  goalDescription: {
-    fontFamily: Fonts.regular,
-    fontSize: FontSizes.sm,
-    color: Palette.base400,
-  },
-  howItWorks: {
-    gap: Spacing.sm,
-  },
-  howItWorksLink: {
-    fontFamily: Fonts.medium,
-    fontSize: FontSizes.sm,
-    color: Palette.warm,
-  },
-  checkItem: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: Spacing.sm,
-  },
-  checkIcon: {
-    marginTop: 3,
-  },
-  checkItemText: {
-    flex: 1,
-    fontFamily: Fonts.regular,
-    fontSize: FontSizes.sm,
-    color: Palette.base400,
-  },
 
   // ── Creator ──
-  creatorSection: {
-    gap: Spacing.sm,
-  },
-  creatorTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-  },
-  creatorAvatar: {
-    width: 44,
-    height: 44,
-    borderRadius: BorderRadius.full,
-    backgroundColor: Palette.secondaryTint,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  avatarImage: {
-    width: 44,
-    height: 44,
-  },
-  createdByLabel: {
-    fontFamily: Fonts.regular,
-    fontSize: FontSizes.xxs,
-    color: Palette.base400,
-  },
-  creatorName: {
-    fontFamily: Fonts.semiBold,
-    fontSize: FontSizes.md,
-    color: Palette.white,
-  },
-  creatorStats: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.md,
-  },
-  creatorStat: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-  },
-  creatorStatText: {
-    fontFamily: Fonts.regular,
-    fontSize: FontSizes.xs,
-    color: Palette.base400,
-  },
 
   // ── Participants ──
   participantsHeader: {
@@ -1124,48 +976,8 @@ const styles = StyleSheet.create({
     fontSize: FontSizes.xs,
     color: Palette.primaryShade3,
   },
-  participantsList: {
-    flexDirection: 'row',
-    gap: Spacing.sm,
-  },
-  participantItem: {
-    flex: 1,
-    alignItems: 'center',
-    gap: Spacing.sm,
-  },
-  medal: {
-    width: 32,
-    height: 32,
-    borderRadius: BorderRadius.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  medalText: {
-    fontFamily: Fonts.bold,
-    fontSize: FontSizes.sm,
-    color: Palette.black,
-  },
-  participantInfo: {
-    alignItems: 'center',
-    gap: 2,
-  },
-  participantName: {
-    fontFamily: Fonts.semiBold,
-    fontSize: FontSizes.sm,
-    color: Palette.white,
-  },
-  participantTargets: {
-    fontFamily: Fonts.regular,
-    fontSize: FontSizes.xxs,
-    color: Palette.base400,
-  },
 
   // ── Misc ──
-  sectionTitle: {
-    fontFamily: Fonts.semiBold,
-    fontSize: FontSizes.sm,
-    color: Palette.white,
-  },
   ctaContainer: {
     paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.md,
