@@ -1,17 +1,17 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { Image } from 'expo-image';
 import { Stack, useRouter } from 'expo-router';
 
 import { Ionicons } from '@expo/vector-icons';
 
 import { BottomSheet } from '@/components/bottom-sheet';
 import { LocationSheet } from '@/components/location-sheet';
+import { Appear, Skeleton } from '@/components/motion';
 import { ProgressBar } from '@/components/progress-bar';
 import { ThemedText } from '@/components/themed-text';
-import { BorderRadius, Fonts, FontSizes, LineHeights, Palette, Spacing } from '@/constants/theme';
+import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
 import { useAdhanSettings } from '@/hooks/use-adhan-settings';
 import {
   CALCULATION_METHODS,
@@ -23,33 +23,18 @@ import { formatCountdown, type PrayerKey, usePrayerTimes } from '@/hooks/use-pra
 import { toHijri } from '@/lib/hijri';
 import { flipInRtl } from '@/lib/rtl';
 
-
-function CountdownBadge({ targetMs, nowMs }: Readonly<{ targetMs: number; nowMs: number }>) {
+function useCountdownLabel() {
   const { t } = useTranslation();
-  const result = formatCountdown(targetMs, nowMs);
-
-  let label: string;
-  if (result === 'passed') {
-    label = t('prayerTimes.passed');
-  } else if (result.unit === 'mins') {
-    label = t('prayerTimes.inMins', { count: result.count });
-  } else if (result.unit === 'hrs') {
-    label = result.mins > 0
-      ? t('prayerTimes.inHrsMins', { hrs: result.hrs, mins: result.mins })
-      : t('prayerTimes.inHrs', { count: result.hrs });
-  } else {
-    label = t('prayerTimes.inDays', { count: result.count });
-  }
-
-  const isPassed = result === 'passed';
-
-  return (
-    <View style={[styles.badge, isPassed && styles.badgePassed]}>
-      <ThemedText style={[styles.badgeText, isPassed && styles.badgeTextPassed]}>
-        {label}
-      </ThemedText>
-    </View>
-  );
+  return (targetMs: number, nowMs: number) => {
+    const result = formatCountdown(targetMs, nowMs);
+    if (result === 'passed') return t('prayerTimes.passed');
+    if (result.unit === 'mins') return t('prayerTimes.inMins', { count: result.count });
+    if (result.unit === 'hrs')
+      return result.mins > 0
+        ? t('prayerTimes.inHrsMins', { hrs: result.hrs, mins: result.mins })
+        : t('prayerTimes.inHrs', { count: result.hrs });
+    return t('prayerTimes.inDays', { count: result.count });
+  };
 }
 
 function MethodPickerSheet({
@@ -134,10 +119,8 @@ export default function PrayerTimesScreen() {
   const now = new Date(nowMs);
   const hijri = toHijri(now);
 
-  const gregorianDay = now.getDate();
-  const gregorianDayName = new Intl.DateTimeFormat(i18n.language, { weekday: 'long' }).format(now);
-  const gregorianMonth = new Intl.DateTimeFormat(i18n.language, { month: 'long' }).format(now);
-  const gregorianYear = now.getFullYear();
+  const countdownLabel = useCountdownLabel();
+  const gregorianDate = new Intl.DateTimeFormat(i18n.language, { weekday: 'long', day: 'numeric', month: 'long' }).format(now);
 
   const currentPrayer = currentIndex === null ? null : prayers[currentIndex];
 
@@ -152,8 +135,11 @@ export default function PrayerTimesScreen() {
   function renderPrayerContent() {
     if (isLoading) {
       return (
-        <View style={styles.centered}>
-          <ActivityIndicator color={Palette.accent} />
+        <View style={styles.skeletons}>
+          <Skeleton height={128} radius={BorderRadius.lg} />
+          <Skeleton height={48} />
+          <Skeleton height={48} />
+          <Skeleton height={48} />
         </View>
       );
     }
@@ -175,69 +161,80 @@ export default function PrayerTimesScreen() {
 
     return (
       <>
-        <ThemedText style={styles.sectionTitle}>{t('dashboard.nextPrayer')}</ThemedText>
-        <View style={styles.nextPrayerCard}>
-          <ThemedText style={styles.nextPrayerLabel}>{t('prayerTimes.yourNextPrayer')}</ThemedText>
-          <View style={styles.nextPrayerRow}>
-            <View style={styles.nextPrayerSide}>
-              <ThemedText style={styles.nextPrayerName}>
-                {currentPrayer ? PRAYER_NAMES[currentPrayer.key] : '—'}
-              </ThemedText>
-              <ThemedText style={styles.nextPrayerTime}>{currentPrayer?.displayTime ?? ''}</ThemedText>
-            </View>
-            <View style={styles.nextPrayerCenter}>
-              {nextPrayer && <CountdownBadge targetMs={nextPrayer.timeMs} nowMs={nowMs} />}
-            </View>
-            <View style={[styles.nextPrayerSide, styles.nextPrayerSideRight]}>
-              <ThemedText style={styles.nextPrayerName}>
-                {nextPrayer ? PRAYER_NAMES[nextPrayer.key] : '—'}
-              </ThemedText>
-              <ThemedText style={styles.nextPrayerTime}>{nextPrayer?.displayTime ?? ''}</ThemedText>
-            </View>
+        <Appear style={styles.nextCard}>
+          <ThemedText style={styles.muted}>{t('dashboard.nextPrayer')}</ThemedText>
+          <View style={styles.nextRow}>
+            <ThemedText style={styles.nextName}>{nextPrayer ? PRAYER_NAMES[nextPrayer.key] : '—'}</ThemedText>
+            <ThemedText style={styles.nextTime}>{nextPrayer?.displayTime ?? ''}</ThemedText>
           </View>
-          {progress !== null && (
-            <ProgressBar progress={Math.round(progress * 100)} height={3} />
-          )}
-        </View>
+          {nextPrayer ? (
+            <ThemedText style={styles.nextCountdown}>{countdownLabel(nextPrayer.timeMs, nowMs)}</ThemedText>
+          ) : null}
+          {progress !== null && currentPrayer && nextPrayer ? (
+            <View style={styles.nextProgress}>
+              <ProgressBar progress={Math.round(progress * 100)} height={5} fillColor={Palette.primaryShade3} />
+              <View style={styles.nextCaptions}>
+                <ThemedText style={styles.muted}>
+                  {PRAYER_NAMES[currentPrayer.key]} {currentPrayer.displayTime}
+                </ThemedText>
+                <ThemedText style={styles.muted}>
+                  {PRAYER_NAMES[nextPrayer.key]} {nextPrayer.displayTime}
+                </ThemedText>
+              </View>
+            </View>
+          ) : null}
+        </Appear>
 
-        <ThemedText style={styles.sectionTitle}>{t('prayerTimes.todaysPrayerTimes')}</ThemedText>
-        <View style={styles.prayerList}>
+        <Appear index={1} style={styles.list}>
+          <ThemedText style={styles.sectionLabel}>{t('calendar.today')}</ThemedText>
           {prayers.map((prayer, index) => {
-            const isCurrent = index === currentIndex;
+            const isNext = prayer.key === nextPrayer?.key && prayer.timeMs === nextPrayer?.timeMs;
+            const isPassed = prayer.timeMs <= nowMs;
+            const adhanOn = isEnabled(prayer.key);
             return (
-              <View
-                key={prayer.key}
-                style={[styles.prayerRow, isCurrent && styles.prayerRowCurrent]}
-              >
+              <View key={prayer.key} style={[styles.prayerRow, index > 0 && styles.prayerRowBorder]}>
                 <View style={styles.prayerNameCol}>
-                  <ThemedText style={[styles.prayerName, isCurrent && styles.prayerNameCurrent]}>
+                  <ThemedText style={[styles.prayerName, isPassed && styles.passed, isNext && styles.prayerNameNext]}>
                     {PRAYER_NAMES[prayer.key]}
                   </ThemedText>
-                  <ThemedText style={styles.prayerTime}>{prayer.displayTime}</ThemedText>
+                  {isNext ? (
+                    <View style={styles.nextBadge}>
+                      <ThemedText style={styles.nextBadgeText}>{t('prayerTimes.nextBadge')}</ThemedText>
+                    </View>
+                  ) : null}
                 </View>
-                <CountdownBadge targetMs={prayer.timeMs} nowMs={nowMs} />
-                <Pressable onPress={() => togglePrayer(prayer.key)} hitSlop={8}>
+                <ThemedText style={[styles.prayerTime, isPassed && styles.passed]}>{prayer.displayTime}</ThemedText>
+                <Pressable
+                  onPress={() => togglePrayer(prayer.key)}
+                  hitSlop={10}
+                  accessibilityRole="switch"
+                  accessibilityState={{ checked: adhanOn }}
+                  accessibilityLabel={t('prayerTimes.adhanFor', { prayer: PRAYER_NAMES[prayer.key] })}
+                >
                   <Ionicons
-                    name={isEnabled(prayer.key) ? 'volume-high' : 'volume-mute-outline'}
+                    name={adhanOn ? 'volume-high' : 'volume-mute-outline'}
                     size={20}
-                    color={isEnabled(prayer.key) ? Palette.accent : Palette.base500}
+                    color={adhanOn ? Palette.primaryShade3 : Palette.base500}
                   />
                 </Pressable>
               </View>
             );
           })}
-        </View>
+          <View style={styles.methodRow}>
+            <ThemedText style={[styles.muted, styles.flexText]} numberOfLines={1}>
+              {CALCULATION_METHODS[methodKey]} · {t(madhab === 'hanafi' ? 'prayerTimes.asrHanafiShort' : 'prayerTimes.asrStandardShort')}
+            </ThemedText>
+            <Pressable onPress={() => setMethodPickerVisible(true)} hitSlop={10} accessibilityRole="button">
+              <ThemedText style={styles.link}>{t('prayerTimes.change')}</ThemedText>
+            </Pressable>
+          </View>
+        </Appear>
       </>
     );
   }
 
   return (
     <View style={styles.flex}>
-    <ScrollView
-      style={styles.screen}
-      contentContainerStyle={styles.content}
-      showsVerticalScrollIndicator={false}
-    >
       <Stack.Screen
         options={{
           title: t('prayerTimes.title'),
@@ -248,56 +245,41 @@ export default function PrayerTimesScreen() {
           ),
         }}
       />
-
-      <Image
-        source={require('@/assets/images/goals/salat.png')}
-        style={styles.hero}
-        contentFit="contain"
-      />
-
-      <View style={styles.dateCard}>
+      <ScrollView style={styles.screen} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.dateRow}>
-          <View style={styles.dateColumn}>
-            <ThemedText style={styles.dayNumber}>
-              {'🌙 '}{hijri.day}
-            </ThemedText>
-            <ThemedText style={styles.dateLine} numberOfLines={2}>
-              {hijri.dayName},{'\n'}{hijri.monthName} {hijri.year} {t('prayerTimes.ah')}
+          <View style={styles.flexText}>
+            <ThemedText style={styles.dateMain}>{gregorianDate}</ThemedText>
+            <ThemedText style={styles.muted}>
+              {hijri.day} {hijri.monthName} {hijri.year} {t('prayerTimes.ah')}
             </ThemedText>
           </View>
-
-          <View style={styles.dateDivider} />
-
-          <View style={styles.dateColumn}>
-            <ThemedText style={styles.dayNumber}>{gregorianDay}</ThemedText>
-            <ThemedText style={styles.dateLine} numberOfLines={2}>
-              {gregorianDayName},{'\n'}{gregorianMonth} {gregorianYear} {t('prayerTimes.ce')}
-            </ThemedText>
-          </View>
+          <Pressable
+            style={styles.calendarLink}
+            onPress={() => router.navigate('/(screens)/calendar')}
+            hitSlop={8}
+            accessibilityRole="button"
+          >
+            <ThemedText style={styles.link}>{t('prayerTimes.calendarLink')}</ThemedText>
+            <Ionicons name="chevron-forward" size={14} color={Palette.primaryShade3} style={flipInRtl} />
+          </Pressable>
         </View>
 
-        <Pressable
-          style={styles.viewCalendarLink}
-          onPress={() => router.navigate('/(screens)/calendar')}
-          hitSlop={8}
-        >
-          <ThemedText style={styles.viewCalendarText}>{t('prayerTimes.viewCalendar')}</ThemedText>
-          <Ionicons name="chevron-forward" size={14} color={Palette.primaryShade3} style={flipInRtl} />
-        </Pressable>
-      </View>
+        {renderPrayerContent()}
+      </ScrollView>
 
-      {renderPrayerContent()}
-    </ScrollView>
-
-<LocationSheet visible={locationSheetVisible} onClose={() => setLocationSheetVisible(false)} />
-        <MethodPickerSheet
-      visible={methodPickerVisible}
-      current={methodKey}
-      onSelect={(key) => { setMethodKey(key).then(() => reschedule()); }}
-      madhab={madhab}
-      onSelectMadhab={(next) => { setMadhab(next).then(() => reschedule()); }}
-      onClose={() => setMethodPickerVisible(false)}
-    />
+      <LocationSheet visible={locationSheetVisible} onClose={() => setLocationSheetVisible(false)} />
+      <MethodPickerSheet
+        visible={methodPickerVisible}
+        current={methodKey}
+        onSelect={(key) => {
+          setMethodKey(key).then(() => reschedule());
+        }}
+        madhab={madhab}
+        onSelectMadhab={(next) => {
+          setMadhab(next).then(() => reschedule());
+        }}
+        onClose={() => setMethodPickerVisible(false)}
+      />
     </View>
   );
 }
@@ -312,60 +294,15 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.xl,
   },
 
-  hero: {
-    width: '100%',
-    height: 180,
-  },
+  muted: { fontFamily: Fonts.regular, fontSize: FontSizes.xs, lineHeight: 16, color: Palette.base400 },
+  link: { fontFamily: Fonts.semiBold, fontSize: FontSizes.xs + 1, color: Palette.primaryShade3 },
+  flexText: { flex: 1 },
+  dateRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingHorizontal: Spacing.lg },
+  dateMain: { fontFamily: Fonts.semiBold, fontSize: 15, lineHeight: 20, color: Palette.white },
+  calendarLink: { flexDirection: 'row', alignItems: 'center', gap: 2 },
 
-  dateCard: {
-    marginHorizontal: Spacing.lg,
-    backgroundColor: Palette.primaryShade1,
-    borderRadius: BorderRadius.lg,
-    padding: Spacing.md,
-    gap: Spacing.sm,
-  },
-  dateRow: {
-    flexDirection: 'row',
-    gap: Spacing.md,
-  },
-  dateColumn: {
-    flex: 1,
-    gap: 4,
-  },
-  dayNumber: {
-    fontFamily: Fonts.bold,
-    fontSize: FontSizes.xxl,
-    color: Palette.white,
-    lineHeight: LineHeights.xxl,
-  },
-  dateLine: {
-    fontFamily: Fonts.regular,
-    fontSize: FontSizes.xs,
-    color: Palette.base400,
-    lineHeight: LineHeights.xs * 1.6,
-  },
-  dateDivider: {
-    width: 1,
-    backgroundColor: Palette.base700,
-    marginVertical: 4,
-  },
-  viewCalendarLink: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: 4,
-  },
-  viewCalendarText: {
-    fontFamily: Fonts.medium,
-    fontSize: FontSizes.sm,
-    color: Palette.primaryShade3,
-  },
-
-  centered: {
-    paddingVertical: Spacing.xl,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  skeletons: { paddingHorizontal: Spacing.lg, gap: Spacing.sm },
+  centered: { paddingVertical: Spacing.xl, alignItems: 'center', justifyContent: 'center' },
   noLocationText: {
     fontFamily: Fonts.regular,
     fontSize: FontSizes.sm,
@@ -374,107 +311,48 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
   },
 
-  // Section title
-  sectionTitle: {
-    fontFamily: Fonts.semiBold,
-    fontSize: FontSizes.md,
-    color: Palette.white,
-    paddingHorizontal: Spacing.lg,
-  },
-
-  // Next prayer card
-  nextPrayerCard: {
+  nextCard: {
     marginHorizontal: Spacing.lg,
     backgroundColor: Palette.primaryShade1,
     borderRadius: BorderRadius.lg,
     padding: Spacing.md,
-    gap: Spacing.sm,
   },
-  nextPrayerLabel: {
-    fontFamily: Fonts.regular,
-    fontSize: FontSizes.xs,
-    color: Palette.base400,
-  },
-  nextPrayerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  nextPrayerSide: {
-    flex: 1,
-    gap: 2,
-  },
-  nextPrayerSideRight: {
-    alignItems: 'flex-end',
-  },
-  nextPrayerCenter: {
-    paddingHorizontal: Spacing.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  nextPrayerName: {
-    fontFamily: Fonts.bold,
-    fontSize: FontSizes.lg,
-    color: Palette.white,
-  },
-  nextPrayerTime: {
-    fontFamily: Fonts.regular,
-    fontSize: FontSizes.sm,
-    color: Palette.base400,
-  },
-  // Prayer list
-  prayerList: {
-    marginHorizontal: Spacing.lg,
-    backgroundColor: Palette.primaryShade1,
-    borderRadius: BorderRadius.lg,
-    overflow: 'hidden',
-  },
-  prayerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: Palette.background,
-  },
-  prayerRowCurrent: {
-    backgroundColor: Palette.secondaryTint,
-  },
-  prayerNameCol: {
-    flex: 1,
-    gap: 2,
-  },
-  prayerName: {
-    fontFamily: Fonts.bold,
-    fontSize: FontSizes.lg,
-    color: Palette.white,
-  },
-  prayerNameCurrent: {
-    color: Palette.primaryShade3,
-  },
-  prayerTime: {
-    fontFamily: Fonts.regular,
-    fontSize: FontSizes.xs,
-    color: Palette.base400,
-  },
+  nextRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 2 },
+  nextName: { fontFamily: Fonts.bold, fontSize: 28, lineHeight: 36, color: Palette.white },
+  nextTime: { fontFamily: Fonts.semiBold, fontSize: FontSizes.lg, color: Palette.white },
+  nextCountdown: { fontFamily: Fonts.semiBold, fontSize: FontSizes.xs + 1, color: Palette.primaryShade3 },
+  nextProgress: { marginTop: Spacing.sm + 4, gap: Spacing.xs + 2 },
+  nextCaptions: { flexDirection: 'row', justifyContent: 'space-between' },
 
-  // Badge
-  badge: {
-    backgroundColor: Palette.background,
-    borderRadius: BorderRadius.full,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  badgePassed: {
-    backgroundColor: 'transparent',
-  },
-  badgeText: {
+  list: { paddingHorizontal: Spacing.lg, marginTop: Spacing.xs },
+  sectionLabel: {
     fontFamily: Fonts.medium,
-    fontSize: 11,
-    color: Palette.primaryShade3,
+    fontSize: FontSizes.xs,
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    color: Palette.base400,
   },
-  badgeTextPassed: {
-    color: Palette.base500,
+  prayerRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingVertical: 14 },
+  prayerRowBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: Palette.base700 },
+  prayerNameCol: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  prayerName: { fontFamily: Fonts.semiBold, fontSize: FontSizes.md, color: Palette.white },
+  prayerNameNext: { color: Palette.primaryShade3 },
+  prayerTime: { fontFamily: Fonts.medium, fontSize: FontSizes.md, color: Palette.white, fontVariant: ['tabular-nums'] },
+  passed: { color: Palette.base500 },
+  nextBadge: {
+    backgroundColor: Palette.secondaryTint,
+    borderRadius: BorderRadius.full,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 1,
+  },
+  nextBadgeText: { fontFamily: Fonts.semiBold, fontSize: 11, lineHeight: 16, color: Palette.primaryShade3 },
+  methodRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    paddingTop: Spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: Palette.base700,
   },
 
   flex: { flex: 1, backgroundColor: Palette.background },
