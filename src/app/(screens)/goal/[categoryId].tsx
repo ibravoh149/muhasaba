@@ -30,6 +30,7 @@ import {
 } from "@/constants/theme";
 import { useCategoryMonthlyActivity } from "@/hooks/use-activity";
 import { useUserDeedConfigs } from "@/hooks/use-deed-configs";
+import { describeTarget } from "@/lib/goal-target";
 
 
 function GoalSwitcherSheet({
@@ -140,6 +141,7 @@ export default function GoalDetailScreen() {
     name: t(`goals.${c.category_id.key}`),
   }));
 
+  const target = describeTarget(categoryKey, config.config, t, i18n.language);
   const isThisMonth = year === now.getFullYear() && month === now.getMonth();
   const recentDays = isThisMonth && !activityLoading
     ? Array.from({ length: Math.min(3, now.getDate()) }, (_, back) => {
@@ -223,7 +225,10 @@ export default function GoalDetailScreen() {
         </Pressable>
 
         <Pressable style={styles.targetRow} onPress={handleEditConfig} accessibilityRole="button">
-          <ThemedText style={styles.rowKey}>{t("goalDetail.yourTarget")}</ThemedText>
+          <View style={styles.targetText}>
+            <ThemedText style={styles.muted}>{t("goalDetail.yourTarget")}</ThemedText>
+            {target ? <ThemedText style={styles.targetValue}>{target}</ThemedText> : null}
+          </View>
           <ThemedText style={styles.link}>{t("goalDetail.changeTarget")}</ThemedText>
         </Pressable>
 
@@ -330,7 +335,9 @@ const styles = StyleSheet.create({
     color: Palette.base400,
     marginBottom: Spacing.sm,
   },
-  targetRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  targetRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: Spacing.md },
+  targetText: { flex: 1, gap: 2 },
+  targetValue: { fontFamily: Fonts.semiBold, fontSize: FontSizes.sm, color: Palette.white },
   link: { fontFamily: Fonts.medium, fontSize: FontSizes.sm, color: Palette.primaryShade3 },
   dayRow: {
     flexDirection: "row",

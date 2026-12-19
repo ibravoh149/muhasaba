@@ -1036,4 +1036,10 @@ export default {
     loadingBook: "Opening the book…",
     logReading: "Log my reading",
   },
+  goalTarget: {
+    allFard: "All five prayers, every day",
+    prayers: "{{count}} prayers a day",
+    perNight: "{{amount}} a night",
+    everyFriday: "Every Friday",
+  },
 } as const;

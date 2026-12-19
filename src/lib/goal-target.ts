@@ -1,0 +1,63 @@
+import type { TFunction } from 'i18next';
+
+import { scheduleText } from '@/lib/challenge-display';
+import type { ChallengeSchedule, WeekDay } from '@/types/challenge';
+
+const WEEK_DAYS: readonly string[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+const FARD_COUNT = 5;
+const MAX_NAMED = 3;
+
+function schedule(config: Record<string, unknown>, t: TFunction, language: string) {
+  const days = Array.isArray(config.target_days)
+    ? (config.target_days.filter((d) => WEEK_DAYS.includes(d as string)) as WeekDay[])
+    : [];
+  const weekly: ChallengeSchedule | undefined =
+    config.frequency === 'weekly' && days.length > 0 && days.length < WEEK_DAYS.length
+      ? { frequency: 'weekly', target_days: days }
+      : undefined;
+  return scheduleText(weekly, t, language);
+}
+
+function amount(config: Record<string, unknown>, t: TFunction) {
+  const { target } = config;
+  const unitKey = config.unit === 'minutes' ? 'goalConfig.quran.mins' : 'goalConfig.quran.pages';
+  if (typeof target === 'number' && target > 0) return t(unitKey, { count: target });
+  if (typeof target === 'string' && /^\d+-\d+$/.test(target)) return t(unitKey, { count: target.replace('-', '–') as never });
+  return null;
+}
+
+// What the user set for a goal, in a few words; null when there is nothing to say yet.
+export function describeTarget(
+  key: string,
+  config: Record<string, unknown> | undefined,
+  t: TFunction,
+  language: string,
+): string | null {
+  if (!config) return null;
+  switch (key) {
+    case 'fard':
+    case 'nawafil': {
+      const prayers = Array.isArray(config.prayers) ? (config.prayers as string[]) : [];
+      if (prayers.length === 0) return null;
+      if (key === 'fard' && prayers.length === FARD_COUNT) return t('goalTarget.allFard');
+      if (prayers.length > MAX_NAMED) return t('goalTarget.prayers', { count: prayers.length });
+      const names = prayers.map((p) => t(`questionnaire.prayers.${p}`, { defaultValue: p.replaceAll('_', ' ') }));
+      return `${names.join(', ')} · ${t('challengeCreate.scheduleDaily')}`;
+    }
+    case 'tahajjud':
+      return typeof config.target === 'number' && config.target > 0
+        ? t('goalTarget.perNight', { amount: t('goalConfig.quran.mins', { count: config.target }) })
+        : null;
+    case 'jumaat':
+      return t('goalTarget.everyFriday');
+    case 'fasting':
+      return schedule(config, t, language);
+    case 'quran':
+    case 'islamicLearning': {
+      const text = amount(config, t);
+      return text ? `${text} · ${schedule(config, t, language)}` : null;
+    }
+    default:
+      return null;
+  }
+}

@@ -1092,4 +1092,10 @@ export default {
     loadingBook: "جارٍ فتح الكتاب…",
     logReading: "سجّل قراءتي",
   },
+  goalTarget: {
+    allFard: "الصلوات الخمس، كل يوم",
+    prayers: "{{count}} صلوات في اليوم",
+    perNight: "{{amount}} كل ليلة",
+    everyFriday: "كل جمعة",
+  },
 } as const;
