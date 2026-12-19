@@ -26,6 +26,7 @@ export function useLibraryBooks(lang: string, categoryId: number | null) {
         })
         .then((r) => r.data),
     getNextPageParam: (last) => (last.hasNextPage ? last.page + 1 : undefined),
-    select: (data) => data.pages.flatMap((p) => p.docs),
+    // Their list can shift by a book between pages; the same book must not appear twice.
+    select: (data) => [...new Map(data.pages.flatMap((p) => p.docs).map((b) => [b.id, b])).values()],
   });
 }

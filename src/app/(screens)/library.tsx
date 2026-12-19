@@ -68,7 +68,10 @@ export default function LibraryScreen() {
     (e: NativeSyntheticEvent<NativeScrollEvent>) => {
       const { layoutMeasurement, contentOffset, contentSize } = e.nativeEvent;
       const nearBottom = layoutMeasurement.height + contentOffset.y >= contentSize.height - 400;
-      if (nearBottom && books.hasNextPage && !books.isFetchingNextPage) books.fetchNextPage();
+      // After a failed page the user asks again with the button, not by scrolling.
+      if (nearBottom && books.hasNextPage && !books.isFetchingNextPage && !books.isFetchNextPageError) {
+        books.fetchNextPage();
+      }
     },
     [books],
   );
@@ -145,6 +148,13 @@ export default function LibraryScreen() {
         </View>
 
         {books.isFetchingNextPage ? <ActivityIndicator color={Palette.primary} /> : null}
+
+        {books.isFetchNextPageError && !books.isFetchingNextPage ? (
+          <View style={styles.message}>
+            <ThemedText style={styles.messageText}>{t(getApiError(books.error) as never)}</ThemedText>
+            <ThemedButton label={t('common.retry')} variant="secondary" onPress={() => books.fetchNextPage()} />
+          </View>
+        ) : null}
 
         <ThemedText style={styles.credit}>{t('library.credit')}</ThemedText>
       </ScrollView>
