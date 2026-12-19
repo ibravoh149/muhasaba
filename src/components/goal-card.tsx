@@ -1,17 +1,7 @@
-import {
-  Pressable,
-  StyleSheet,
-  View,
-} from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
-import { Image } from "expo-image";
-
-import { Ionicons } from "@expo/vector-icons";
-
-import { CATEGORY_IMAGES } from "@/components/goal-config/category-images";
-import { PressableScale, Skeleton } from "@/components/motion";
-import { ProgressBar } from "@/components/progress-bar";
+import { Skeleton } from "@/components/motion";
 import { ThemedButton } from "@/components/themed-button";
 import { ThemedText } from "@/components/themed-text";
 import { TodayCard } from "@/components/today-card";
@@ -23,95 +13,7 @@ import {
   Palette,
   Spacing,
 } from "@/constants/theme";
-import { flipInRtl } from "@/lib/rtl";
 import type { UserDeedConfig } from "@/types/deed";
-
-export function GoalCard({
-  config,
-  onPress,
-  onManage,
-  width,
-}: Readonly<{
-  config: UserDeedConfig;
-  onPress: () => void;
-  onManage?: () => void;
-  width?: number;
-}>) {
-  const { t } = useTranslation();
-  const key = config.category_id.key;
-  const goalImage = CATEGORY_IMAGES[key];
-
-  return (
-    <PressableScale
-      style={({ pressed }) => [
-        styles.goalCard,
-        width ? { width } : undefined,
-        pressed && styles.pressed,
-      ]}
-      onPress={onPress}
-    >
-      {goalImage ? (
-        <Image source={goalImage} style={styles.goalImage} />
-      ) : (
-        <View style={[styles.goalImage, styles.goalImagePlaceholder]} />
-      )}
-      <View style={styles.goalContent}>
-        <View style={styles.goalMain}>
-          <View style={styles.goalNameRow}>
-            <ThemedText style={styles.goalName} numberOfLines={2}>
-              {t(`goals.${key}`)}
-            </ThemedText>
-            {onManage && (
-              <Pressable
-                onPress={onManage}
-                hitSlop={8}
-                style={styles.menuButton}
-              >
-                <Ionicons
-                  name="ellipsis-vertical"
-                  size={18}
-                  color={Palette.base500}
-                />
-              </Pressable>
-            )}
-          </View>
-          {config.isConfigured ? (
-            <>
-              <ThemedText style={styles.progressText}>
-                {t("dashboard.progressThisMonth", {
-                  pct: config.progress?.percentage ?? 0,
-                })}
-              </ThemedText>
-              <ProgressBar progress={config.progress?.percentage ?? 0} />
-            </>
-          ) : (
-            <View style={styles.configureRow}>
-              <ThemedText style={styles.goalHint} numberOfLines={1}>
-                {t("dashboard.notConfigured")}
-              </ThemedText>
-              <View style={styles.configureBadge}>
-                <ThemedText style={styles.configureBadgeText}>
-                  {t("dashboard.configure")}
-                </ThemedText>
-                <Ionicons
-                  name="chevron-forward"
-                  size={11}
-                  color={Palette.primary}
-                  style={flipInRtl}
-                />
-              </View>
-            </View>
-          )}
-        </View>
-        {!!config.isConfigured && (
-          <ThemedText style={styles.goalHint} numberOfLines={1}>
-            {t("dashboard.tapToUpdate")}
-          </ThemedText>
-        )}
-      </View>
-    </PressableScale>
-  );
-}
 
 function EmptyState({ onSetGoals }: Readonly<{ onSetGoals: () => void }>) {
   const { t } = useTranslation();
@@ -131,21 +33,16 @@ function EmptyState({ onSetGoals }: Readonly<{ onSetGoals: () => void }>) {
 export function GoalsList({
   configs,
   isLoading,
-  horizontal,
   onNavigate,
   onLog,
   onViewAll,
 }: Readonly<{
   configs: UserDeedConfig[];
   isLoading: boolean;
-  horizontal?: boolean;
   onNavigate: (config: UserDeedConfig) => void;
   onLog: (config: UserDeedConfig) => void;
   onViewAll?: () => void;
 }>) {
-  const { t } = useTranslation();
-  const MAX_VISIBLE_CARDS = 3;
-
   if (isLoading) {
     return (
       <View style={styles.goalsList}>
@@ -155,134 +52,17 @@ export function GoalsList({
     );
   }
 
-  const allUnconfigured = configs.every((c) => !c.isConfigured);
-  if (allUnconfigured) {
-    const first = configs.find((c) => !c.isConfigured) ?? configs[0];
+  const first = configs.find((c) => !c.isConfigured) ?? configs[0];
+  if (configs.every((c) => !c.isConfigured)) {
     return <EmptyState onSetGoals={() => first && onNavigate(first)} />;
   }
 
-  const cardPress = (config: UserDeedConfig) => {
-    onNavigate(config);
-  };
-
-  if (horizontal) {
-    return <TodayCard configs={configs} onLog={onLog} onViewAll={onViewAll} />;
-  }
-
-  return (
-    <View style={styles.goalsList}>
-      {configs.slice(0, MAX_VISIBLE_CARDS).map((config) => (
-        <GoalCard
-          key={config.id}
-          config={config}
-          onPress={() => cardPress(config)}
-        />
-      ))}
-      {configs.length > MAX_VISIBLE_CARDS && (
-        <Pressable
-          style={[styles.viewAllRow, { alignSelf: "center" }]}
-          onPress={onViewAll}
-        >
-          <ThemedText style={styles.viewAllText}>
-            {t("dashboard.allGoodDeeds")}
-          </ThemedText>
-          <Ionicons
-            name="chevron-forward"
-            size={12}
-            color={Palette.base400}
-            style={flipInRtl}
-          />
-        </Pressable>
-      )}
-    </View>
-  );
+  return <TodayCard configs={configs} onLog={onLog} onViewAll={onViewAll} />;
 }
 
 const styles = StyleSheet.create({
-  goalCard: {
-    backgroundColor: Palette.primaryShade1,
-    borderRadius: BorderRadius.lg,
-    padding: Spacing.sm,
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: Spacing.sm,
-  },
-  pressed: {
-    opacity: 0.75,
-  },
-  goalImage: {
-    width: 72,
-    height: 72,
-    borderRadius: BorderRadius.md,
-  },
-  goalImagePlaceholder: {
-    backgroundColor: Palette.base700,
-    borderRadius: BorderRadius.md,
-  },
-  goalContent: {
-    flex: 1,
-    gap: 4,
-  },
-  goalMain: {
-    gap: 6,
-  },
-  goalNameRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-    gap: Spacing.xs,
-  },
-  menuButton: {
-    padding: 2,
-  },
-  goalName: {
-    flex: 1,
-    fontFamily: Fonts.semiBold,
-    fontSize: FontSizes.sm,
-    color: Palette.white,
-  },
-  progressText: {
-    fontFamily: Fonts.medium,
-    fontSize: FontSizes.xs,
-    color: Palette.base400,
-  },
-  goalHint: {
-    fontFamily: Fonts.regular,
-    fontSize: FontSizes.xs,
-    color: Palette.base400,
-  },
-  configureRow: {
-    flexDirection: "column",
-    alignItems: "flex-start",
-    gap: 6,
-  },
-  configureBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    alignSelf: "flex-end",
-    gap: 2,
-    backgroundColor: Palette.secondaryTint,
-    borderRadius: BorderRadius.full,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 3,
-  },
-  configureBadgeText: {
-    fontFamily: Fonts.bold,
-    fontSize: FontSizes.xs,
-    color: Palette.primary,
-  },
   goalsList: {
     gap: Spacing.sm,
-  },
-  viewAllRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
-  viewAllText: {
-    fontFamily: Fonts.medium,
-    fontSize: FontSizes.xxs,
-    color: Palette.base400,
   },
   emptyCard: {
     backgroundColor: Palette.primaryShade1,

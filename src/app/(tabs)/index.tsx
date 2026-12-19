@@ -107,7 +107,6 @@ export default function HomeScreen() {
           <GoalsList
             configs={configs}
             isLoading={isLoading}
-            horizontal={!!hasActivity}
             onNavigate={navigateToConfig}
             onLog={(config) =>
               router.push(
