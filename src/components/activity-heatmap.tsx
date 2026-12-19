@@ -119,6 +119,7 @@ export function ActivityHeatmap({
   onMonthChange,
   title,
   subtitle,
+  label,
   onInfoPress,
   onSeeAllPress,
   onCellPress,
@@ -133,6 +134,8 @@ export function ActivityHeatmap({
   onMonthChange: (year: number, month: number) => void;
   title?: string;
   subtitle?: string;
+  // A section label on the left puts the month switcher on the same line.
+  label?: string;
   onInfoPress?: () => void;
   onSeeAllPress?: () => void;
   onCellPress?: (dateKey: string) => void;
@@ -255,27 +258,46 @@ export function ActivityHeatmap({
         <ThemedText style={styles.sectionSubtitle}>{subtitle}</ThemedText>
       )}
 
-      <View style={[styles.navCard, !showNavBackground && styles.navCardTransparent]}>
-        {showNavArrows && (
-          <Pressable onPress={goToPrev} hitSlop={12} style={styles.chevronRing}>
-            <Ionicons name="chevron-back" size={16} color={Palette.white} style={flipInRtl} />
+      {label ? (
+        <View style={styles.sectionHeader}>
+          <ThemedText style={styles.inlineLabel}>{label}</ThemedText>
+          <View style={styles.inlineNav}>
+            <Pressable onPress={goToPrev} hitSlop={12} accessibilityRole="button">
+              <Ionicons name="chevron-back" size={16} color={Palette.base300} style={flipInRtl} />
+            </Pressable>
+            <Pressable onPress={openMonthPicker} hitSlop={8} accessibilityRole="button">
+              <ThemedText style={styles.navTitle}>
+                {new Intl.DateTimeFormat(i18n.language, { month: 'long', year: 'numeric' }).format(new Date(year, month, 1))}
+              </ThemedText>
+            </Pressable>
+            <Pressable onPress={goToNext} hitSlop={12} style={{ opacity: isCurrentMonth ? 0.3 : 1 }} accessibilityRole="button">
+              <Ionicons name="chevron-forward" size={16} color={Palette.base300} style={flipInRtl} />
+            </Pressable>
+          </View>
+        </View>
+      ) : (
+        <View style={[styles.navCard, !showNavBackground && styles.navCardTransparent]}>
+          {showNavArrows && (
+            <Pressable onPress={goToPrev} hitSlop={12} style={styles.chevronRing}>
+              <Ionicons name="chevron-back" size={16} color={Palette.white} style={flipInRtl} />
+            </Pressable>
+          )}
+          <Pressable onPress={openMonthPicker} hitSlop={8} style={styles.navTitleBtn}>
+            <ThemedText style={styles.navTitle}>
+              {new Intl.DateTimeFormat(i18n.language, { month: 'long', year: 'numeric' }).format(new Date(year, month, 1))}
+            </ThemedText>
           </Pressable>
-        )}
-        <Pressable onPress={openMonthPicker} hitSlop={8} style={styles.navTitleBtn}>
-          <ThemedText style={styles.navTitle}>
-            {new Intl.DateTimeFormat(i18n.language, { month: 'long', year: 'numeric' }).format(new Date(year, month, 1))}
-          </ThemedText>
-        </Pressable>
-        {showNavArrows && (
-          <Pressable
-            onPress={goToNext}
-            hitSlop={12}
-            style={[styles.chevronRing, { opacity: isCurrentMonth ? 0.3 : 1 }]}
-          >
-            <Ionicons name="chevron-forward" size={16} color={Palette.white} style={flipInRtl} />
-          </Pressable>
-        )}
-      </View>
+          {showNavArrows && (
+            <Pressable
+              onPress={goToNext}
+              hitSlop={12}
+              style={[styles.chevronRing, { opacity: isCurrentMonth ? 0.3 : 1 }]}
+            >
+              <Ionicons name="chevron-forward" size={16} color={Palette.white} style={flipInRtl} />
+            </Pressable>
+          )}
+        </View>
+      )}
 
       <View style={styles.gridSection}>
         <View style={styles.row}>
@@ -455,6 +477,14 @@ const styles = StyleSheet.create({
   infoButton: {
     padding: 4,
   },
+  inlineLabel: {
+    fontFamily: Fonts.medium,
+    fontSize: FontSizes.xs,
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+    color: Palette.base400,
+  },
+  inlineNav: { flexDirection: "row", alignItems: "center", gap: Spacing.sm + 2 },
   navCard: {
     flexDirection: "row",
     alignItems: "center",
