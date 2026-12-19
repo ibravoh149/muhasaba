@@ -4,6 +4,17 @@ import { scheduleText } from '@/lib/challenge-display';
 import type { ChallengeSchedule, WeekDay } from '@/types/challenge';
 
 const WEEK_DAYS: readonly string[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+// Goals that have a setup screen; the rest are still to come.
+export const CONFIGURABLE_GOALS: readonly string[] = [
+  'fard',
+  'nawafil',
+  'jumaat',
+  'tahajjud',
+  'quran',
+  'fasting',
+  'islamicLearning',
+];
+
 const FARD_COUNT = 5;
 const MAX_NAMED = 3;
 

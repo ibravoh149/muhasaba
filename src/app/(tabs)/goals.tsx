@@ -9,39 +9,48 @@ import {
 import { useTranslation } from "react-i18next";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 
 import { Ionicons } from "@expo/vector-icons";
 
-import { GoalCard } from "@/components/goal-card";
+import { CATEGORY_IMAGES } from "@/components/goal-config/category-images";
 import { AddGoalSheet } from "@/components/goals/add-goal-sheet";
 import { ManageGoalSheet } from "@/components/goals/manage-goal-sheet";
 import { RemoveGoalDialog } from "@/components/goals/remove-goal-dialog";
+import { ProgressBar } from "@/components/progress-bar";
 import { ThemedButton } from "@/components/themed-button";
 import { ThemedText } from "@/components/themed-text";
 import {
+  BorderRadius,
   BottomTabInset,
   Fonts,
   FontSizes,
   Palette,
   Spacing,
 } from "@/constants/theme";
+import { useDailySummary } from "@/hooks/use-daily-summary";
 import { useDeedCategories } from "@/hooks/use-deed-categories";
 import {
   useAddDeedCategories,
   useRemoveDeedCategory,
   useUserDeedConfigs,
 } from "@/hooks/use-deed-configs";
+import { CONFIGURABLE_GOALS, describeTarget } from "@/lib/goal-target";
 import { toHijri } from "@/lib/hijri";
 import { alertChangeNotSaved } from "@/lib/log-error";
 import type { UserDeedConfig } from "@/types/deed";
 
-const hijri = toHijri(new Date());
+function todayKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
 
 export default function GoalsScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const router = useRouter();
   const { data: configs = [], isLoading, isError, refetch } = useUserDeedConfigs();
+  const { data: summary } = useDailySummary(todayKey());
   const { data: allCategories = [] } = useDeedCategories();
 
   const removeMutation = useRemoveDeedCategory();
@@ -112,26 +121,37 @@ export default function GoalsScreen() {
     }
   }
 
+  const openSetup = (config: UserDeedConfig) =>
+    router.push({
+      pathname: "/(goal-config)/[categoryId]",
+      params: {
+        categoryId: config.id,
+        categoryKey: config.category_id.key,
+        categoryName: config.category_id.name,
+      },
+    });
+
+  const today = new Date();
+  const hijri = toHijri(today);
+  const weekday = today.toLocaleDateString(i18n.language, { weekday: "long" });
+  const todayByGoal = new Map((summary?.categories ?? []).map((c) => [c.category.id, c]));
+  const active = configs.filter((c) => c.isConfigured);
+  const pending = configs.filter((c) => !c.isConfigured);
+  const dueToday = active.filter((c) => todayByGoal.get(c.category_id.id)?.was_expected);
+  const loggedToday = dueToday.filter((c) => todayByGoal.get(c.category_id.id)?.status != null);
+
   return (
     <SafeAreaView style={styles.root} edges={["top"]}>
       <View style={styles.header}>
-        <ThemedText style={styles.headerTitle}>{t("goals.allGoalsTitle")}</ThemedText>
-        <Pressable onPress={openAddGoal} hitSlop={8} style={styles.addBtn}>
+        <View>
+          <ThemedText style={styles.headerTitle}>{t("goals.title")}</ThemedText>
+          <ThemedText style={styles.muted}>
+            {weekday} · {hijri.day} {hijri.monthName} {hijri.year}
+          </ThemedText>
+        </View>
+        <Pressable onPress={openAddGoal} hitSlop={8} style={styles.addBtn} accessibilityRole="button" accessibilityLabel={t("goals.addGoal")}>
           <Ionicons name="add" size={22} color={Palette.white} />
         </Pressable>
-      </View>
-
-      <View style={styles.dateRow}>
-        <ThemedText style={styles.dateText}>
-          {hijri.day}, {hijri.dayName} {hijri.monthName} {hijri.year}
-        </ThemedText>
-      </View>
-
-      <View style={styles.sectionHead}>
-        <ThemedText style={styles.sectionTitle}>{t("goals.ongoingGoals")}</ThemedText>
-        <ThemedText style={styles.sectionSubtitle}>
-          {t("goals.ongoingGoalsSubtitle")}
-        </ThemedText>
       </View>
 
       {isLoading ? (
@@ -157,27 +177,106 @@ export default function GoalsScreen() {
               <ThemedButton label={t("goals.addGoal")} onPress={openAddGoal} />
             </View>
           ) : null}
-          {configs.map((config) => (
-            <GoalCard
-              key={config.id}
-              config={config}
-              onPress={() => {
-                if (config.isConfigured) {
-                  router.push(`/(screens)/goal/${config.id}`);
-                } else {
-                  router.push({
-                    pathname: "/(goal-config)/[categoryId]",
-                    params: {
-                      categoryId: config.id,
-                      categoryKey: config.category_id.key,
-                      categoryName: config.category_id.name,
-                    },
-                  });
-                }
-              }}
-              onManage={() => openManage(config)}
-            />
-          ))}
+
+          {summary && dueToday.length > 0 ? (
+            <View style={styles.todayCard}>
+              <View>
+                <ThemedText style={styles.todayCount}>
+                  {t("goals.countOf", { done: loggedToday.length, total: dueToday.length })}
+                </ThemedText>
+                <ThemedText style={styles.muted}>{t("goals.loggedToday")}</ThemedText>
+              </View>
+              <View style={styles.flex}>
+                <ProgressBar
+                  progress={Math.round((loggedToday.length / dueToday.length) * 100)}
+                  height={6}
+                  fillColor={Palette.primaryShade3}
+                />
+              </View>
+            </View>
+          ) : null}
+
+          {active.length > 0 ? (
+            <View>
+              <ThemedText style={styles.sectionLabel}>{t("goals.yourGoals")}</ThemedText>
+              {active.map((config, index) => {
+                const key = config.category_id.key;
+                const day = todayByGoal.get(config.category_id.id);
+                const logged = day?.status != null;
+                const notDue = !!day && !day.was_expected && !logged;
+                const pct = config.progress?.percentage ?? 0;
+                const target = describeTarget(key, config.config, t, i18n.language);
+                return (
+                  <Pressable
+                    key={config.id}
+                    style={({ pressed }) => [styles.row, index > 0 && styles.rowBorder, pressed && styles.pressed]}
+                    onPress={() => router.push(`/(screens)/goal/${config.id}`)}
+                    accessibilityRole="button"
+                  >
+                    <Image source={CATEGORY_IMAGES[key]} style={styles.rowImage} />
+                    <View style={styles.rowMain}>
+                      <ThemedText style={styles.rowName} numberOfLines={1}>{t(`goals.${key}`)}</ThemedText>
+                      <ThemedText style={styles.muted} numberOfLines={1}>
+                        {[target, notDue ? t("goals.notDueToday") : null].filter(Boolean).join(" · ")}
+                      </ThemedText>
+                      <View style={styles.rowProgress}>
+                        <View style={styles.flex}>
+                          <ProgressBar progress={pct} height={4} fillColor={Palette.primaryShade3} />
+                        </View>
+                        <ThemedText style={styles.rowPct}>{pct}%</ThemedText>
+                      </View>
+                    </View>
+                    {logged ? (
+                      <View style={[styles.pill, styles.pillDone]}>
+                        <Ionicons name="checkmark" size={12} color={Palette.primaryShade3} />
+                        <ThemedText style={styles.pillDoneText}>{t("dashboard.today")}</ThemedText>
+                      </View>
+                    ) : null}
+                    {!logged && !notDue ? (
+                      <Pressable
+                        style={[styles.pill, styles.pillLog]}
+                        hitSlop={6}
+                        onPress={() => router.push(`/(questionnaire)/${config.id}?categoryKey=${key}`)}
+                        accessibilityRole="button"
+                      >
+                        <ThemedText style={styles.pillLogText}>{t("goals.log")}</ThemedText>
+                      </Pressable>
+                    ) : null}
+                    <Pressable hitSlop={10} onPress={() => openManage(config)} accessibilityRole="button" accessibilityLabel={t("goals.manageGoal")}>
+                      <Ionicons name="ellipsis-vertical" size={16} color={Palette.base500} />
+                    </Pressable>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : null}
+
+          {pending.length > 0 ? (
+            <View>
+              <ThemedText style={styles.sectionLabel}>{t("goals.notSetUp")}</ThemedText>
+              {pending.map((config, index) => {
+                const key = config.category_id.key;
+                const canSetUp = CONFIGURABLE_GOALS.includes(key);
+                return (
+                  <Pressable
+                    key={config.id}
+                    style={({ pressed }) => [styles.row, index > 0 && styles.rowBorder, pressed && styles.pressed]}
+                    onPress={() => openSetup(config)}
+                    accessibilityRole="button"
+                  >
+                    <Image source={CATEGORY_IMAGES[key]} style={styles.rowImage} />
+                    <ThemedText style={[styles.rowName, styles.flex]} numberOfLines={1}>{t(`goals.${key}`)}</ThemedText>
+                    <ThemedText style={canSetUp ? styles.link : styles.muted}>
+                      {t(canSetUp ? "goals.setUp" : "goals.comingSoon")}
+                    </ThemedText>
+                    <Pressable hitSlop={10} onPress={() => openManage(config)} accessibilityRole="button" accessibilityLabel={t("goals.manageGoal")}>
+                      <Ionicons name="ellipsis-vertical" size={16} color={Palette.base500} />
+                    </Pressable>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : null}
         </ScrollView>
       )}
 
@@ -210,74 +309,71 @@ export default function GoalsScreen() {
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: Palette.background,
-  },
+  root: { flex: 1, backgroundColor: Palette.background },
+  flex: { flex: 1 },
+  pressed: { opacity: 0.7 },
   header: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
+    justifyContent: "space-between",
     paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.sm,
-  },
-  headerTitle: {
-    fontFamily: Fonts.semiBold,
-    fontSize: FontSizes.md,
-    color: Palette.white,
-    textAlign: "center",
-    flex: 1,
-  },
-  addBtn: {
-    position: "absolute",
-    right: Spacing.lg,
-  },
-  dateRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.xs,
-    paddingHorizontal: Spacing.lg,
-    paddingBottom: Spacing.sm,
-  },
-  dateText: {
-    fontFamily: Fonts.bold,
-    fontSize: FontSizes.xl,
-    color: Palette.white,
-  },
-  sectionHead: {
-    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.sm,
     paddingBottom: Spacing.md,
-    gap: 4,
   },
-  sectionTitle: {
-    fontFamily: Fonts.semiBold,
-    fontSize: FontSizes.sm,
-    color: Palette.white,
-  },
-  sectionSubtitle: {
-    fontFamily: Fonts.regular,
-    fontSize: FontSizes.xs,
-    color: Palette.base400,
-  },
-  scroll: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingHorizontal: Spacing.lg,
-    gap: Spacing.sm,
-  },
-  loader: {
-    marginTop: Spacing.xl,
-  },
-  notice: {
+  headerTitle: { fontFamily: Fonts.bold, fontSize: FontSizes.xl, lineHeight: 30, color: Palette.white },
+  muted: { fontFamily: Fonts.regular, fontSize: FontSizes.xs, lineHeight: 16, color: Palette.base400 },
+  addBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: BorderRadius.full,
+    backgroundColor: Palette.primaryShade1,
     alignItems: "center",
-    gap: Spacing.md,
-    paddingVertical: Spacing.xl,
+    justifyContent: "center",
   },
+  scroll: { flex: 1 },
+  scrollContent: { paddingHorizontal: Spacing.lg, gap: Spacing.lg },
+  loader: { marginTop: Spacing.xl },
+  notice: { alignItems: "center", gap: Spacing.md, paddingVertical: Spacing.xl },
   noticeText: {
     fontFamily: Fonts.regular,
     fontSize: FontSizes.sm,
     color: Palette.base400,
     textAlign: "center",
   },
+  todayCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.md,
+    backgroundColor: Palette.primaryShade1,
+    borderRadius: BorderRadius.xl,
+    padding: Spacing.md,
+  },
+  todayCount: { fontFamily: Fonts.bold, fontSize: 28, lineHeight: 34, color: Palette.white },
+  sectionLabel: {
+    fontFamily: Fonts.medium,
+    fontSize: FontSizes.xs,
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+    color: Palette.base400,
+  },
+  row: { flexDirection: "row", alignItems: "center", gap: Spacing.sm + 4, paddingVertical: Spacing.sm + 4 },
+  rowBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: Palette.base700 },
+  rowImage: { width: 44, height: 44, borderRadius: BorderRadius.md },
+  rowMain: { flex: 1, gap: 2 },
+  rowName: { fontFamily: Fonts.semiBold, fontSize: 15, lineHeight: 20, color: Palette.white },
+  rowProgress: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, marginTop: 4 },
+  rowPct: { fontFamily: Fonts.medium, fontSize: FontSizes.xs, lineHeight: 16, color: Palette.base300, minWidth: 30, textAlign: "right" },
+  pill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    borderRadius: BorderRadius.full,
+    paddingHorizontal: Spacing.sm + 4,
+    paddingVertical: Spacing.xs + 1,
+  },
+  pillLog: { backgroundColor: Palette.primary },
+  pillLogText: { fontFamily: Fonts.semiBold, fontSize: FontSizes.xs, color: Palette.white },
+  pillDone: { backgroundColor: Palette.secondaryTint },
+  pillDoneText: { fontFamily: Fonts.semiBold, fontSize: FontSizes.xs, color: Palette.primaryShade3 },
+  link: { fontFamily: Fonts.semiBold, fontSize: FontSizes.xs, color: Palette.primaryShade3 },
 });
