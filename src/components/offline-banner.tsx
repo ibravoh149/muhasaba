@@ -11,6 +11,7 @@ import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
 import { checkConnection, useServerReachable } from '@/lib/connection';
+import { usePendingCheckinCount } from '@/lib/pending-checkins';
 import { usePendingLogCount } from '@/lib/pending-logs';
 
 const RECHECK_MS = 10_000;
@@ -27,7 +28,7 @@ export function OfflineBanner() {
   const { isOffline } = useAuth();
   const [checking, setChecking] = useState(false);
   const onTabs = useSegments()[0] === '(tabs)';
-  const waiting = usePendingLogCount();
+  const waiting = usePendingLogCount() + usePendingCheckinCount();
   const label = waiting > 0 ? t('offline.bannerWaiting', { count: waiting }) : t('offline.banner');
 
   useEffect(() => {

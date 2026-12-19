@@ -1,8 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api } from '@/lib/api';
-import { pendingCheckin, putCheckin, queueCheckin } from '@/lib/pending-checkins';
-import { isConnectionError } from '@/lib/pending-logs';
+import {
+  dropPendingCheckin,
+  pendingCheckin,
+  pendingCheckinsSettled,
+  putCheckin,
+  queueCheckin,
+} from '@/lib/pending-checkins';
+import { isTemporaryFailure } from '@/lib/pending-logs';
 
 export const CHECKIN_LEVELS = [1, 2, 3, 4, 5] as const;
 export type CheckinLevel = (typeof CHECKIN_LEVELS)[number];
@@ -27,11 +33,15 @@ export function useCheckin(date: string) {
 export function useSaveCheckin(date: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    // One at a time, so quick taps reach the server in the order they were made.
+    scope: { id: 'checkin' },
     mutationFn: async (level: CheckinLevel) => {
+      await pendingCheckinsSettled();
       try {
         await putCheckin(date, level);
+        await dropPendingCheckin(date);
       } catch (error) {
-        if (!isConnectionError(error)) throw error;
+        if (!isTemporaryFailure(error)) throw error;
         await queueCheckin(date, level);
       }
     },

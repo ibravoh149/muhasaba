@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { AppState, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -35,8 +35,8 @@ import { TahajjudTimerProvider } from '@/context/tahajjud-timer-context';
 import { usePushNotifications } from '@/hooks/use-push-notifications';
 import i18n from '@/i18n';
 import { useServerReachable } from '@/lib/connection';
-import { flushPendingCheckins } from '@/lib/pending-checkins';
-import { flushPendingLogs } from '@/lib/pending-logs';
+import { flushPendingCheckins, usePendingCheckinCount } from '@/lib/pending-checkins';
+import { flushPendingLogs, usePendingLogCount } from '@/lib/pending-logs';
 import { persistOptions, queryClient } from '@/lib/query-client';
 
 SplashScreen.preventAutoHideAsync();
@@ -76,10 +76,14 @@ function NotificationDeepLinker() {
   return null;
 }
 
+const RETRY_WAITING_MS = 60_000;
+
 /** Sends what was logged offline, then refreshes what is on screen, whenever the server is reachable again. */
 function SyncOnReconnect() {
   const reachable = useServerReachable();
   const { accessToken } = useAuth();
+
+  const waiting = usePendingLogCount() + usePendingCheckinCount();
 
   useEffect(() => {
     if (!reachable || !accessToken) return;
@@ -94,6 +98,28 @@ function SyncOnReconnect() {
       cancelled = true;
     };
   }, [reachable, accessToken]);
+
+  // A send can stop while the server is answering but failing. Nothing else would start it
+  // again, so while anything is waiting it is tried each minute and when the app comes back.
+  useEffect(() => {
+    if (!reachable || !accessToken || waiting === 0) return;
+    const retry = () => {
+      flushPendingLogs()
+        .then(async (sent) => {
+          await flushPendingCheckins();
+          if (sent > 0) void queryClient.invalidateQueries();
+        })
+        .catch(() => {});
+    };
+    const id = setInterval(retry, RETRY_WAITING_MS);
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') retry();
+    });
+    return () => {
+      clearInterval(id);
+      sub.remove();
+    };
+  }, [reachable, accessToken, waiting]);
 
   return null;
 }

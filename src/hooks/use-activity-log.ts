@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { CHALLENGE_KEY, CHALLENGE_LISTS_KEY } from '@/hooks/use-challenges';
-import { isConnectionError, postLog, queueLog } from '@/lib/pending-logs';
+import { dropPendingLog, isTemporaryFailure, pendingLogsSettled, postLog, queueLog } from '@/lib/pending-logs';
 import type { DailySummary, LogDeedPayload } from '@/types/deed';
 
 export type { LogDeedPayload } from '@/types/deed';
@@ -12,12 +12,14 @@ export function useLogActivity() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (payload: LogDeedPayload): Promise<LogResult> => {
+      await pendingLogsSettled();
       try {
         await postLog(payload);
+        await dropPendingLog(payload);
         return { queued: false };
       } catch (error) {
-        if (!isConnectionError(error)) throw error;
-        // No connection: keep it on the phone and send it when the server is back.
+        if (!isTemporaryFailure(error)) throw error;
+        // No connection, or the server is down: keep it on the phone and send it when the server is back.
         await queueLog(payload);
         return { queued: true };
       }

@@ -13,6 +13,10 @@ const LOG_TIMEOUT_MS = 15_000;
 let pending: LogDeedPayload[] = [];
 let loaded = false;
 let flushing: Promise<number> | null = null;
+// The one request the send loop has out right now.
+let sending: Promise<unknown> | null = null;
+// Goes up whenever the queue is wiped, so a send loop still running for the old account stops.
+let generation = 0;
 const listeners = new Set<() => void>();
 
 function emit() {
@@ -21,12 +25,17 @@ function emit() {
 
 async function load() {
   if (loaded) return;
+  const startedIn = generation;
+  let stored: LogDeedPayload[] = [];
   try {
     const raw = await AsyncStorage.getItem(STORAGE_KEY);
-    pending = raw ? (JSON.parse(raw) as LogDeedPayload[]) : [];
+    stored = raw ? (JSON.parse(raw) as LogDeedPayload[]) : [];
   } catch {
-    pending = [];
+    stored = [];
   }
+  // Wiped while reading (sign-out right after launch): what was read belongs to the old account.
+  if (loaded || generation !== startedIn) return;
+  pending = stored;
   loaded = true;
   emit();
 }
@@ -44,6 +53,15 @@ export function isConnectionError(error: unknown): boolean {
   return isAxiosError(error) && !error.response;
 }
 
+/** True when trying again later could work: no answer, the server is busy or down, or it is rationing us. */
+export function isTemporaryFailure(error: unknown): boolean {
+  if (!isAxiosError(error)) return false;
+  const status = error.response?.status;
+  return status === undefined || status === 408 || status === 429 || status >= 500;
+}
+
+const sessionEnded = (error: unknown) => isAxiosError(error) && error.response?.status === 401;
+
 export function postLog(payload: LogDeedPayload) {
   return api.post('/users-deeds/log', payload, { timeout: LOG_TIMEOUT_MS });
 }
@@ -55,20 +73,34 @@ export async function queueLog(payload: LogDeedPayload) {
   await save();
 }
 
+/** Forgets a waiting log once a newer one for the same goal and day has reached the server. */
+export async function dropPendingLog(payload: LogDeedPayload) {
+  await load();
+  if (!pending.some((p) => sameEntry(p, payload))) return;
+  pending = pending.filter((p) => !sameEntry(p, payload));
+  await save();
+}
+
 /** Sends the waiting logs in order. Resolves with how many reached the server. */
 export function flushPendingLogs(): Promise<number> {
   flushing ??= (async () => {
     await load();
+    const startedIn = generation;
     let sent = 0;
     for (const payload of [...pending]) {
+      if (!pending.includes(payload)) continue;
       try {
-        await postLog(payload);
+        sending = postLog(payload);
+        await sending;
         sent += 1;
       } catch (error) {
-        if (isConnectionError(error)) break;
+        if (isTemporaryFailure(error) || sessionEnded(error)) break;
         // Otherwise the server refused it (goal removed, day no longer allowed), and
         // retrying cannot help, so it is dropped.
+      } finally {
+        sending = null;
       }
+      if (generation !== startedIn) break;
       pending = pending.filter((p) => p !== payload);
       await save();
     }
@@ -79,7 +111,13 @@ export function flushPendingLogs(): Promise<number> {
   return flushing;
 }
 
+/** Resolves once the request the send loop has out has finished, so a direct save cannot be overtaken by it. */
+export function pendingLogsSettled(): Promise<unknown> {
+  return sending?.catch(() => {}) ?? Promise.resolve();
+}
+
 export async function clearPendingLogs() {
+  generation += 1;
   pending = [];
   loaded = true;
   await AsyncStorage.removeItem(STORAGE_KEY);
