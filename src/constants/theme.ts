@@ -6,7 +6,7 @@ export const Palette = {
   primary: "#2D5A5A",
   primaryShade1: "#182424",
   primaryShade2: "#335DDC",
-  primaryShade3: "#2ED7D7",
+  primaryShade3: "#3FA39E",
   primaryShade4: "#71A4A4",
   secondaryTint: "#243737",
   accent: "#F5CB10",

@@ -17,9 +17,9 @@ import { flipInRtl } from "@/lib/rtl";
 
 const HEAT_LEVELS = [
   { max: 0, color: "#1E2C2C" as const, label: "0%" },
-  { max: 0.25, color: "#1F4A4A" as const, label: "1-25%" },
-  { max: 0.5, color: "#27706F" as const, label: "25-50%" },
-  { max: 0.75, color: "#2A9C9C" as const, label: "50-75%" },
+  { max: 0.25, color: "#1E3C3A" as const, label: "1-25%" },
+  { max: 0.5, color: "#27595A" as const, label: "25-50%" },
+  { max: 0.75, color: "#32807C" as const, label: "50-75%" },
   { max: 1.0, color: Palette.primaryShade3, label: "75-100%" },
 ] as const;
 

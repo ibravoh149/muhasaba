@@ -204,7 +204,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.sm,
   },
   status_active: {
-    backgroundColor: 'rgba(46, 215, 215, 0.12)',
+    backgroundColor: 'rgba(63, 163, 158, 0.12)',
   },
   status_not_started: {
     backgroundColor: 'transparent',

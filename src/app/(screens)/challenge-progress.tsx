@@ -39,7 +39,7 @@ type Cell = { date: Date; kind: CellKind } | null;
 
 const CELL_COLORS: Record<CellKind, string> = {
   done: Palette.primaryShade3,
-  partial: 'rgba(46,215,215,0.3)',
+  partial: 'rgba(63,163,158,0.3)',
   late: 'rgba(245,158,11,0.4)',
   missed: 'rgba(239,68,68,0.35)',
   today: 'transparent',
