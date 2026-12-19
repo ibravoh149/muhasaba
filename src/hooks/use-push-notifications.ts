@@ -4,14 +4,17 @@ import * as Notifications from 'expo-notifications';
 
 import { useAuth } from '@/context/auth';
 import { useRefreshInboxOnPush } from '@/hooks/use-inbox';
+import { useServerReachable } from '@/lib/connection';
 import { registerForPushNotifications } from '@/lib/notifications';
 
 export function usePushNotifications() {
   const { accessToken } = useAuth();
   useRefreshInboxOnPush(!!accessToken);
+  // Opened without a connection, registering fails; it runs again once the server answers.
+  const reachable = useServerReachable();
 
   useEffect(() => {
-    if (!accessToken) return;
+    if (!accessToken || !reachable) return;
 
     let lastDeviceToken: string | null = null;
     let registering = false;
@@ -22,7 +25,7 @@ export function usePushNotifications() {
       try {
         await registerForPushNotifications();
       } catch {
-        // Tried again on the next launch.
+        // Tried again on the next launch or reconnect.
       } finally {
         registering = false;
       }
@@ -42,5 +45,5 @@ export function usePushNotifications() {
     });
 
     return () => subscription.remove();
-  }, [accessToken]);
+  }, [accessToken, reachable]);
 }
