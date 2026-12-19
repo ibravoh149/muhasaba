@@ -28,7 +28,6 @@ import { PersonAvatar } from '@/components/person-avatar';
 import { ThemedButton } from '@/components/themed-button';
 import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, BottomTabInset, Fonts, FontSizes, LineHeights, Palette, Spacing } from '@/constants/theme';
-import { useOpenChallengeLog } from '@/hooks/use-challenge-log';
 import { useChallengeByCode, useCreatedChallenges, useDeclineInvite, useDiscoverChallenges, useInvitations, useJoinedChallenges } from '@/hooks/use-challenges';
 import { useDeedCategories } from '@/hooks/use-deed-categories';
 import { useUnreadCount } from '@/hooks/use-inbox';
@@ -270,7 +269,6 @@ function DiscoverPage({ width, bottomInset }: Readonly<{ width: number; bottomIn
   const byCode = useChallengeByCode(toJoinCode(trimmed));
   const { toCard } = useChallengeMappers();
   const onScroll = useLoadMore(list);
-  const openLog = useOpenChallengeLog();
 
   const openDetail = (id: string) => router.push({ pathname: '/(screens)/challenge-detail', params: { id } });
 
@@ -377,6 +375,7 @@ function DiscoverPage({ width, bottomInset }: Readonly<{ width: number; bottomIn
           <ThemedText style={styles.noResults}>{t('challenges.noSearchResults')}</ThemedText>
         ) : null}
 
+        <View style={styles.cardList}>
         {results.map((challenge) => (
           <ChallengeCard
             key={challenge.id}
@@ -384,12 +383,9 @@ function DiscoverPage({ width, bottomInset }: Readonly<{ width: number; bottomIn
             onJoin={() => openDetail(challenge.id)}
             onRequestJoin={() => openDetail(challenge.id)}
             onViewChallenge={() => openDetail(challenge.id)}
-            onUpdate={() => openLog(challenge.category) || openDetail(challenge.id)}
-            onViewLeaderboard={() =>
-              router.push({ pathname: '/(screens)/challenge-leaderboard', params: { id: challenge.id } })
-            }
           />
         ))}
+        </View>
 
         {list.isFetchingNextPage ? <ActivityIndicator color={Palette.primary} /> : null}
       </ScrollView>
@@ -788,6 +784,7 @@ const styles = StyleSheet.create({
   },
 
   // ── Page content ──
+  cardList: { gap: Spacing.sm + 2 },
   pageContent: {
     paddingHorizontal: Spacing.md,
     gap: Spacing.md,

@@ -4,11 +4,9 @@ import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
 
 import { ProgressBar } from "@/components/progress-bar";
-import { ThemedButton } from "@/components/themed-button";
 import { ThemedText } from "@/components/themed-text";
 import {
   BorderRadius,
-  BorderWidth,
   Fonts,
   FontSizes,
   Palette,
@@ -62,18 +60,10 @@ export interface ChallengeCardProps {
   challenge: ChallengeData;
   onJoin?: () => void;
   onRequestJoin?: () => void;
-  onViewLeaderboard?: () => void;
-  onUpdate?: () => void;
   onViewChallenge?: () => void;
-  onMenuPress?: () => void;
-  onCopyCode?: () => void;
 }
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
-
-export function Divider() {
-  return <View style={styles.divider} />;
-}
 
 export function CodeBadge({
   code,
@@ -125,327 +115,84 @@ export function StatusPill({ phase }: Readonly<{ phase: ChallengePhase }>) {
   );
 }
 
-function JoinedPill({ outline }: Readonly<{ outline?: boolean }>) {
-  const { t } = useTranslation();
-  return (
-    <View style={[styles.joinedPill, outline && styles.joinedPillOutline]}>
-      <ThemedText style={[styles.joinedPillText, outline && styles.joinedPillTextOutline]}>
-        {t("challenges.joinedBadge")}
-      </ThemedText>
-    </View>
-  );
-}
-
-export function StatColumn({
-  icon,
-  label,
-  value,
-}: Readonly<{ icon: string; label: string; value: string }>) {
-  return (
-    <View style={styles.statCol}>
-      <Ionicons name={icon as never} size={20} color={Palette.base400} />
-      <ThemedText style={styles.statLabel}>{label}</ThemedText>
-      <ThemedText style={styles.statValue}>{value}</ThemedText>
-    </View>
-  );
-}
-
-export function StatDivider() {
-  return <View style={styles.statDivider} />;
-}
-
 // ─── Main card ────────────────────────────────────────────────────────────────
 
-export function ChallengeCard({
-  challenge,
-  onJoin,
-  onRequestJoin,
-  onViewLeaderboard,
-  onUpdate,
-  onViewChallenge,
-  onMenuPress,
-  onCopyCode,
-}: Readonly<ChallengeCardProps>) {
+export function ChallengeCard({ challenge, onJoin, onRequestJoin, onViewChallenge }: Readonly<ChallengeCardProps>) {
   const { t } = useTranslation();
   const { isPrivate, phase, joinStatus, code, progress } = challenge;
 
   const isOngoing = phase === "ongoing";
   const isJoined = joinStatus === "joined";
   const isPending = joinStatus === "pending";
+  const hideCode = !isJoined && (isPending || isPrivate);
 
-  // Which header badge to show
-  const showApprovalBadge = isPending;
-  const showPrivateBadge = !isPending && isPrivate && !isJoined;
-  const showCodeBadge = !showApprovalBadge && !showPrivateBadge;
+  const when =
+    phase === "ended"
+      ? t("challenges.endedBadge")
+      : t(isOngoing ? "challengeDetail.startedLabel" : "challengeDetail.startsInLabel", { label: challenge.startsLabel });
+  const meta = [
+    t("challenges.participantsCount", { count: challenge.participants }),
+    when,
+    isOngoing && challenge.daysLeft != null ? t("challenges.daysLeft", { count: challenge.daysLeft }) : challenge.duration,
+  ].join(" · ");
 
-  // Stats configuration
-  const stats = [
-    {
-      icon: "people-outline",
-      label: t("challenges.participantsStat"),
-      value: String(challenge.participants),
-    },
-    {
-      icon: "calendar-outline",
-      label: t("challenges.startsStat"),
-      value: challenge.startsLabel,
-    },
-    {
-      icon: "time-outline",
-      label: t("challenges.durationStat"),
-      value: challenge.duration,
-    },
-    ...(isOngoing && !isJoined && challenge.daysLeft != null
-      ? [
-          {
-            icon: "hourglass-outline",
-            label: t("challenges.daysLeftStat"),
-            value: `${challenge.daysLeft}`,
-          },
-        ]
-      : []),
-  ];
+  const progressPct = progress?.daysScheduled ? Math.round((progress.daysHit / progress.daysScheduled) * 100) : 0;
 
-  const progressPct = progress?.daysScheduled
-    ? Math.round((progress.daysHit / progress.daysScheduled) * 100)
-    : 0;
+  let action: { label: string; onPress?: () => void } | null = null;
+  if (!isJoined && !isPending) {
+    action = isPrivate
+      ? { label: t("challenges.askToJoinShort"), onPress: onRequestJoin }
+      : { label: t("challenges.joinShort"), onPress: onJoin };
+  }
 
   return (
-    <View style={styles.card}>
-      {/* ── Header row ── */}
+    <Pressable
+      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+      onPress={onViewChallenge}
+      accessibilityRole="button"
+    >
       <View style={styles.headerRow}>
         <Image source={challenge.image} style={styles.challengeImage} />
-
         <View style={styles.headerContent}>
-          <View style={styles.headerBadge}>
-            {showApprovalBadge && <ApprovalBadge />}
-            {showPrivateBadge && <PrivateBadge onCopy={onCopyCode} />}
-            {showCodeBadge && code && (
-              <CodeBadge code={code} onCopy={onCopyCode} />
-            )}
-          </View>
-          {/* ── Title & description ── */}
-          <ThemedText style={styles.title} numberOfLines={2}>{challenge.title}</ThemedText>
-          <ThemedText style={styles.description} numberOfLines={2}>
-            {challenge.description}
-          </ThemedText>
+          <ThemedText style={styles.title} numberOfLines={1}>{challenge.title}</ThemedText>
+          {challenge.description ? (
+            <ThemedText style={styles.description} numberOfLines={1}>{challenge.description}</ThemedText>
+          ) : null}
         </View>
-
-        <Pressable onPress={onMenuPress} hitSlop={12} style={styles.menuBtn}>
-          <Ionicons
-            name="ellipsis-vertical"
-            size={18}
-            color={Palette.base400}
-          />
-        </Pressable>
-      </View>
-
-      {/* ── Status row ── */}
-      <View style={styles.statusRow}>
-        {isJoined && isOngoing && (
-          <>
-            <ThemedText style={styles.daysLeftText}>
-              {t("challenges.daysLeft", { count: challenge.daysLeft ?? 0 })}
-            </ThemedText>
-            <JoinedPill />
-          </>
-        )}
-        {isJoined && !isOngoing && (
-          <>
-            <JoinedPill outline />
-            <StatusPill phase={phase} />
-          </>
-        )}
-        {!isJoined && (
-          <>
-            <View style={styles.statusSpacer} />
-            <StatusPill phase={phase} />
-          </>
-        )}
-      </View>
-
-      {/* ── Progress (joined + ongoing only) ── */}
-      {isJoined && isOngoing && progress && (
-        <>
-          <Divider />
-          <View style={styles.progressSection}>
-            <View style={styles.progressHeader}>
-              <View>
-                <ThemedText style={styles.progressTitle}>
-                  {t("challenges.yourProgressLabel")}
-                </ThemedText>
-                <ThemedText style={styles.progressDays}>
-                  {t("challenges.daysCompletedLabel", {
-                    completed: progress.daysHit,
-                    total: progress.daysScheduled,
-                  })}
-                </ThemedText>
-              </View>
-              <View style={styles.streakBox}>
-                <ThemedText style={styles.streakValue}>
-                  {progress.daysRequired}
-                </ThemedText>
-                <ThemedText style={styles.streakLabel}>
-                  {t("challenges.daysNeededLabel")}
-                </ThemedText>
-              </View>
-            </View>
-            <View style={styles.progressCard}>
-              <View style={styles.progressCardHeader}>
-                <ThemedText style={styles.progressPct}>
-                  {progressPct}%
-                </ThemedText>
-                <ThemedText style={styles.progressCardLabel}>
-                  {t("challenges.yourProgressLabel")}
-                </ThemedText>
-              </View>
-              <ProgressBar
-                progress={progressPct}
-                height={6}
-                fillColor={Palette.primaryShade3}
-              />
-            </View>
-          </View>
-        </>
-      )}
-
-      {/* ── Stats ── */}
-      <Divider />
-      <View style={styles.statsRow}>
-        {stats.map((s, i) => (
-          <View key={s.label} style={styles.statEntry}>
-            {i > 0 && <StatDivider />}
-            <StatColumn icon={s.icon} label={s.label} value={s.value} />
-          </View>
-        ))}
-      </View>
-
-      {/* ── Goal & Creator (not shown when joined) ── */}
-      {!isJoined && (
-        <>
-          <Divider />
-          <View style={styles.goalRow}>
-            <View style={styles.goalIcon}>
-              <Ionicons
-                name="flag-outline"
-                size={16}
-                color={Palette.primaryShade3}
-              />
-            </View>
-            <View style={styles.goalText}>
-              <ThemedText style={styles.goalTitle}>
-                {t("challenges.challengeGoalLabel")}
-              </ThemedText>
-              <ThemedText style={styles.goalDescription}>
-                {challenge.goal}
-              </ThemedText>
-            </View>
-          </View>
-
-          <Divider />
-          <View style={styles.creatorRow}>
-            <View style={styles.creatorAvatar}>
-              {challenge.creator.avatarUri ? (
-                <Image
-                  source={{ uri: challenge.creator.avatarUri }}
-                  style={styles.avatarImage}
-                />
-              ) : (
-                <Ionicons
-                  name="person-outline"
-                  size={18}
-                  color={Palette.base400}
-                />
-              )}
-            </View>
-            <View style={styles.creatorInfo}>
-              <ThemedText style={styles.createdByLabel}>
-                {t("challenges.createdByLabel")}
-              </ThemedText>
-              <ThemedText style={styles.creatorName}>
-                {challenge.creator.name}
-              </ThemedText>
-            </View>
-            <View style={styles.creatorStats}>
-              <View style={styles.creatorStat}>
-                <Ionicons name="star" size={12} color={Palette.accent} />
-                <ThemedText style={styles.creatorStatText}>
-                  {t("challenges.completionRateLabel", {
-                    rate: challenge.creator.completionRate,
-                  })}
-                </ThemedText>
-              </View>
-              <View style={styles.creatorStat}>
-                <Ionicons name="trophy" size={12} color={Palette.accent} />
-                <ThemedText style={styles.creatorStatText}>
-                  {t("challenges.challengesCreatedLabel", {
-                    count: challenge.creator.challengesCreated,
-                  })}
-                </ThemedText>
-              </View>
-            </View>
-          </View>
-        </>
-      )}
-
-      {/* ── CTA ── */}
-      <Divider />
-      {isJoined && isOngoing && (
-        <View style={styles.ctaRow}>
-          <Pressable style={styles.outlineBtn} onPress={onViewLeaderboard}>
-            <ThemedText style={styles.outlineBtnText} numberOfLines={1}>
-              {t("challenges.viewLeaderboardBtn")}
-            </ThemedText>
+        {action ? (
+          <Pressable style={styles.actionPill} onPress={action.onPress} hitSlop={6} accessibilityRole="button">
+            <ThemedText style={styles.actionPillText}>{action.label}</ThemedText>
           </Pressable>
-          <ThemedButton
-            label={t("challenges.updateBtn")}
-            onPress={onUpdate ?? (() => {})}
-            fullWidth={false}
-            style={styles.ctaFlex}
-          />
+        ) : (
+          <View style={styles.statePill}>
+            <ThemedText style={styles.statePillText}>
+              {t(isJoined ? "challenges.joinedBadge" : "challenges.pendingShort")}
+            </ThemedText>
+          </View>
+        )}
+      </View>
+
+      <View style={styles.metaRow}>
+        <ThemedText style={[styles.meta, styles.metaGrow]} numberOfLines={2}>{meta}</ThemedText>
+        {hideCode ? (
+          isPrivate ? <Ionicons name="lock-closed-outline" size={14} color={Palette.base400} /> : null
+        ) : code ? (
+          <ThemedText style={styles.meta}>{t("challengeLeaderboard.code", { code })}</ThemedText>
+        ) : null}
+      </View>
+
+      {isJoined && isOngoing && progress ? (
+        <View style={styles.progressBlock}>
+          <ProgressBar progress={progressPct} height={4} fillColor={Palette.primaryShade3} />
+          <View style={styles.metaRow}>
+            <ThemedText style={styles.meta}>
+              {t("challengeLeaderboard.daysDone", { completed: progress.daysHit, total: progress.daysScheduled })}
+            </ThemedText>
+            <ThemedText style={styles.progressPct}>{progressPct}%</ThemedText>
+          </View>
         </View>
-      )}
-      {isJoined && !isOngoing && (
-        <ThemedButton
-          label={t("challenges.viewChallengeBtn")}
-          variant="secondary"
-          onPress={onViewChallenge ?? (() => {})}
-        />
-      )}
-      {!isJoined && isPending && (
-        <ThemedButton
-          label={t("challenges.requestPendingBtn")}
-          variant="secondary"
-          disabled
-        />
-      )}
-      {!isJoined && !isPending && isPrivate && (
-        <ThemedButton
-          label={t("challenges.requestJoinBtn")}
-          onPress={onRequestJoin ?? (() => {})}
-          icon={
-            <Ionicons
-              name="person-add-outline"
-              size={16}
-              color={Palette.white}
-            />
-          }
-        />
-      )}
-      {!isJoined && !isPending && !isPrivate && (
-        <ThemedButton
-          label={t("challenges.joinBtn")}
-          onPress={onJoin ?? (() => {})}
-          icon={
-            <Ionicons
-              name="person-add-outline"
-              size={16}
-              color={Palette.white}
-            />
-          }
-        />
-      )}
-    </View>
+      ) : null}
+    </Pressable>
   );
 }
 
@@ -455,35 +202,38 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: Palette.primaryShade1,
     borderRadius: BorderRadius.lg,
-    padding: Spacing.md,
+    paddingHorizontal: Spacing.md - 2,
+    paddingVertical: Spacing.sm + 4,
+    gap: Spacing.sm,
   },
+  cardPressed: { opacity: 0.8 },
+  headerRow: { flexDirection: "row", alignItems: "center", gap: Spacing.md },
+  challengeImage: { width: 42, height: 42, borderRadius: BorderRadius.full },
+  headerContent: { flex: 1 },
+  title: { fontFamily: Fonts.semiBold, fontSize: 15, lineHeight: 20, color: Palette.white },
+  description: { fontFamily: Fonts.regular, fontSize: FontSizes.xs, lineHeight: 16, color: Palette.base400 },
+  actionPill: {
+    backgroundColor: Palette.primary,
+    borderRadius: BorderRadius.full,
+    paddingHorizontal: Spacing.sm + 4,
+    paddingVertical: Spacing.xs + 1,
+  },
+  actionPillText: { fontFamily: Fonts.semiBold, fontSize: FontSizes.xs, color: Palette.white },
+  statePill: {
+    backgroundColor: Palette.secondaryTint,
+    borderRadius: BorderRadius.full,
+    paddingHorizontal: Spacing.sm + 2,
+    paddingVertical: Spacing.xs,
+  },
+  statePillText: { fontFamily: Fonts.semiBold, fontSize: FontSizes.xs, color: Palette.primaryShade3 },
+  metaRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: Spacing.sm },
+  meta: { fontFamily: Fonts.regular, fontSize: FontSizes.xs, lineHeight: 16, color: Palette.base400 },
+  metaGrow: { flex: 1 },
+  progressBlock: { gap: Spacing.xs },
+  progressPct: { fontFamily: Fonts.semiBold, fontSize: FontSizes.xs, lineHeight: 16, color: Palette.white },
 
-  divider: {
-    height: BorderWidth.thin,
-    backgroundColor: Palette.base700,
-    marginVertical: Spacing.md,
-  },
 
   // ── Header ──
-  headerRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: Spacing.sm,
-    marginBottom: Spacing.sm,
-  },
-  challengeImage: {
-    width: 56,
-    height: 56,
-    borderRadius: BorderRadius.full,
-  },
-  headerContent: {
-    flex: 1,
-    gap: 2,
-  },
-  headerBadge: {},
-  menuBtn: {
-    padding: 4,
-  },
 
   // ── Badges ──
   codeBadge: {
@@ -532,30 +282,8 @@ const styles = StyleSheet.create({
   },
 
   // ── Title / description ──
-  title: {
-    fontFamily: Fonts.bold,
-    fontSize: FontSizes.lg,
-    color: Palette.white,
-    marginBottom: Spacing.xs,
-  },
-  description: {
-    fontFamily: Fonts.regular,
-    fontSize: FontSizes.sm,
-    color: Palette.base400,
-    lineHeight: 20,
-  },
 
   // ── Status row ──
-  statusRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginTop: Spacing.sm,
-    paddingLeft: 56 + Spacing.sm,
-  },
-  statusSpacer: {
-    flex: 1,
-  },
   statusPill: {
     backgroundColor: Palette.primaryShade3,
     borderRadius: BorderRadius.full,
@@ -573,219 +301,14 @@ const styles = StyleSheet.create({
   statusPillTextEnded: {
     color: Palette.base300,
   },
-  joinedPill: {
-    backgroundColor: Palette.primaryShade3,
-    borderRadius: BorderRadius.full,
-    paddingVertical: 5,
-    paddingHorizontal: Spacing.md,
-  },
-  joinedPillOutline: {
-    backgroundColor: "transparent",
-    borderWidth: BorderWidth.default,
-    borderColor: Palette.primaryShade3,
-  },
-  joinedPillText: {
-    fontFamily: Fonts.medium,
-    fontSize: FontSizes.xs,
-    color: Palette.background,
-  },
-  joinedPillTextOutline: {
-    color: Palette.primaryShade3,
-  },
-  daysLeftText: {
-    fontFamily: Fonts.semiBold,
-    fontSize: FontSizes.md,
-    color: Palette.white,
-  },
 
   // ── Progress ──
-  progressSection: {
-    gap: Spacing.sm,
-  },
-  progressHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-  },
-  progressTitle: {
-    fontFamily: Fonts.semiBold,
-    fontSize: FontSizes.sm,
-    color: Palette.white,
-  },
-  progressDays: {
-    fontFamily: Fonts.regular,
-    fontSize: FontSizes.xs,
-    color: Palette.base400,
-    marginTop: 2,
-  },
-  streakBox: {
-    alignItems: "flex-end",
-  },
-  streakValue: {
-    fontFamily: Fonts.bold,
-    fontSize: FontSizes.sm,
-    color: Palette.white,
-  },
-  streakLabel: {
-    fontFamily: Fonts.regular,
-    fontSize: FontSizes.xs,
-    color: Palette.base400,
-    marginTop: 2,
-  },
-  progressCard: {
-    backgroundColor: Palette.background,
-    borderRadius: BorderRadius.md,
-    padding: Spacing.md,
-    gap: Spacing.sm,
-  },
-  progressCardHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-  },
-  progressPct: {
-    fontFamily: Fonts.bold,
-    fontSize: FontSizes.lg,
-    color: Palette.white,
-  },
-  progressCardLabel: {
-    fontFamily: Fonts.regular,
-    fontSize: FontSizes.sm,
-    color: Palette.base400,
-  },
 
   // ── Stats ──
-  statsRow: {
-    flexDirection: "row",
-    alignItems: "stretch",
-  },
-  statEntry: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  statCol: {
-    flex: 1,
-    alignItems: "center",
-    gap: 3,
-  },
-  statLabel: {
-    fontFamily: Fonts.regular,
-    fontSize: FontSizes.xxs,
-    color: Palette.base400,
-    textAlign: "center",
-  },
-  statValue: {
-    fontFamily: Fonts.semiBold,
-    fontSize: FontSizes.sm,
-    color: Palette.white,
-    textAlign: "center",
-  },
-  statDivider: {
-    width: BorderWidth.thin,
-    alignSelf: "stretch",
-    backgroundColor: Palette.base700,
-    marginHorizontal: 2,
-  },
 
   // ── Goal ──
-  goalRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-  },
-  goalIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: BorderRadius.full,
-    backgroundColor: Palette.secondaryTint,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  goalText: {
-    flex: 1,
-  },
-  goalTitle: {
-    fontFamily: Fonts.semiBold,
-    fontSize: FontSizes.sm,
-    color: Palette.white,
-  },
-  goalDescription: {
-    fontFamily: Fonts.regular,
-    fontSize: FontSizes.xs,
-    color: Palette.base400,
-    marginTop: 2,
-  },
 
   // ── Creator ──
-  creatorRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-  },
-  creatorAvatar: {
-    width: 36,
-    height: 36,
-    borderRadius: BorderRadius.full,
-    backgroundColor: Palette.secondaryTint,
-    alignItems: "center",
-    justifyContent: "center",
-    overflow: "hidden",
-  },
-  avatarImage: {
-    width: 36,
-    height: 36,
-  },
-  creatorInfo: {
-    gap: 2,
-  },
-  createdByLabel: {
-    fontFamily: Fonts.regular,
-    fontSize: FontSizes.xxs,
-    color: Palette.base400,
-  },
-  creatorName: {
-    fontFamily: Fonts.semiBold,
-    fontSize: FontSizes.sm,
-    color: Palette.white,
-  },
-  creatorStats: {
-    flex: 1,
-    alignItems: "flex-end",
-    gap: 4,
-  },
-  creatorStat: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 3,
-  },
-  creatorStatText: {
-    fontFamily: Fonts.regular,
-    fontSize: FontSizes.xxs,
-    color: Palette.base400,
-  },
 
   // ── CTA ──
-  ctaRow: {
-    flexDirection: "row",
-    gap: Spacing.sm,
-  },
-  ctaFlex: {
-    flex: 1,
-  },
-  outlineBtn: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: BorderRadius.full,
-    borderWidth: BorderWidth.default,
-    borderColor: Palette.base600,
-    minHeight: 48,
-    paddingHorizontal: Spacing.md,
-  },
-  outlineBtnText: {
-    fontFamily: Fonts.semiBold,
-    fontSize: FontSizes.sm,
-    color: Palette.white,
-  },
 });
