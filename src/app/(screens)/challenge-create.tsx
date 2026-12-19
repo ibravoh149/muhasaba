@@ -474,8 +474,6 @@ export default function ChallengeCreateScreen() {
   // ── Step 2: Review ─────────────────────────────────────────────────────────
   if (step === 2) {
     const rows = [
-      { label: t('challengeCreate.reviewNameLabel'), value: name },
-      { label: t('challengeCreate.reviewCategoryLabel'), value: selectedCategory?.label ?? '—' },
       { label: t('challengeCreate.reviewStartDateLabel'), value: startDate ? formatDate(startDate) : '—' },
       { label: t('challengeCreate.reviewEndDateLabel'), value: endDate ? formatDate(endDate) : '—' },
       {
@@ -488,7 +486,6 @@ export default function ChallengeCreateScreen() {
         value: t(visibility === 'public' ? 'challengeCreate.publicOption' : 'challengeCreate.privateOption'),
       },
       { label: t('challengeCreate.reviewLeaderboardLabel'), value: t(`challengeCreate.leaderboard_${leaderboardMode}`) },
-      { label: t('challengeCreate.reviewDescriptionLabel'), value: description },
     ];
 
     return (
@@ -502,24 +499,27 @@ export default function ChallengeCreateScreen() {
         >
           <StepIndicator step={2} />
 
-          <View style={styles.reviewImageWrap}>
+          <View style={styles.reviewHead}>
             {selectedCategory?.image ? (
               <Image source={selectedCategory.image} style={styles.reviewImage} contentFit="cover" />
             ) : (
               <View style={[styles.reviewImage, styles.reviewImagePlaceholder]}>
-                <Ionicons name="trophy-outline" size={40} color={Palette.base600} />
+                <Ionicons name="trophy-outline" size={24} color={Palette.base600} />
               </View>
             )}
+            <View style={styles.reviewHeadText}>
+              <ThemedText style={styles.reviewName}>{name.trim()}</ThemedText>
+              <ThemedText style={styles.reviewGoal}>{selectedCategory?.label ?? '—'}</ThemedText>
+            </View>
           </View>
 
-          <View style={styles.reviewCard}>
+          <ThemedText style={styles.reviewDescription}>{description.trim()}</ThemedText>
+
+          <View style={styles.group}>
             {rows.map(({ label, value }, i) => (
-              <View key={label}>
-                <View style={styles.reviewRow}>
-                  <ThemedText style={styles.reviewRowLabel}>{label}</ThemedText>
-                  <ThemedText style={styles.reviewRowValue} numberOfLines={4}>{value}</ThemedText>
-                </View>
-                {i < rows.length - 1 && <View style={styles.reviewDivider} />}
+              <View key={label} style={[styles.settingRow, i < rows.length - 1 && styles.settingRowBorder]}>
+                <ThemedText style={styles.reviewRowLabel}>{label}</ThemedText>
+                <ThemedText style={styles.reviewRowValue}>{value}</ThemedText>
               </View>
             ))}
           </View>
@@ -894,50 +894,53 @@ const styles = StyleSheet.create({
   },
 
   // ── Review (step 2) ──
-  reviewImageWrap: {
+  reviewHead: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginVertical: Spacing.md,
+    gap: Spacing.md,
+    marginTop: Spacing.sm,
   },
   reviewImage: {
-    width: 110,
-    height: 110,
-    borderRadius: 55,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
   },
   reviewImagePlaceholder: {
     backgroundColor: Palette.primaryShade1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  reviewCard: {
-    backgroundColor: Palette.primaryShade1,
-    borderRadius: BorderRadius.xl,
-    overflow: 'hidden',
+  reviewHeadText: {
+    flex: 1,
+    gap: 2,
   },
-  reviewRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm + 4,
-    gap: Spacing.md,
+  reviewName: {
+    fontFamily: Fonts.semiBold,
+    fontSize: FontSizes.lg,
+    color: Palette.white,
   },
-  reviewRowLabel: {
-    fontFamily: Fonts.medium,
+  reviewGoal: {
+    fontFamily: Fonts.regular,
     fontSize: FontSizes.sm,
     color: Palette.base400,
-    minWidth: 90,
+  },
+  reviewDescription: {
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.sm,
+    lineHeight: 21,
+    color: Palette.base300,
+  },
+  reviewRowLabel: {
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.sm,
+    color: Palette.base400,
   },
   reviewRowValue: {
     flex: 1,
-    fontFamily: Fonts.semiBold,
+    fontFamily: Fonts.medium,
     fontSize: FontSizes.sm,
     color: Palette.white,
     textAlign: 'right',
-  },
-  reviewDivider: {
-    height: 1,
-    backgroundColor: Palette.base800,
-    marginHorizontal: Spacing.md,
   },
   completionNote: {
     fontFamily: Fonts.regular,
