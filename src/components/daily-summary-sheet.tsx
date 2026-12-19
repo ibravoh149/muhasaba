@@ -77,7 +77,7 @@ function LoggedDetail({ value }: Readonly<{ value: Record<string, unknown> }>) {
         <View style={styles.detailRow}>
           <ThemedText style={styles.detailKey}>{t('questionnaire.fasting.fastedLabel')}</ThemedText>
           <ThemedText style={styles.detailVal}>
-            {value.fasted ? t('questionnaire.jumaat.yes') : t('questionnaire.jumaat.no')}
+            {value.fasted ? t('questionnaire.fasting.yes') : t('questionnaire.fasting.no')}
           </ThemedText>
         </View>
       </View>
@@ -138,6 +138,16 @@ function SingleGoal({ item, isToday }: Readonly<{ item: DailySummaryCategory | u
   if (item.status === 'exempt') status = t('dashboard.statusExempt');
   else if (item.status !== null) status = t('dashboard.groupLogged');
   const hasDetail = item.value !== null && Object.keys(item.value).length > 0;
+
+  if (!item.was_expected) {
+    return (
+      <>
+        <ThemedText style={styles.extraTitle}>{t('dashboard.extraDay')}</ThemedText>
+        <ThemedText style={styles.scoreCount}>{t('dashboard.extraDayNote')}</ThemedText>
+        {hasDetail ? <LoggedDetail value={item.value!} /> : null}
+      </>
+    );
+  }
 
   return (
     <>
@@ -357,6 +367,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'baseline',
     gap: Spacing.md,
+  },
+  extraTitle: {
+    fontFamily: Fonts.semiBold,
+    fontSize: FontSizes.lg,
+    color: Palette.white,
   },
   scoreCount: {
     fontFamily: Fonts.regular,
