@@ -2,22 +2,44 @@ import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-nat
 import { useTranslation } from 'react-i18next';
 
 import { Ionicons } from '@expo/vector-icons';
+import type { TFunction } from 'i18next';
 
 import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
 import { useQuranDownload } from '@/hooks/use-quran-download';
 
-export function QuranDownloadCard() {
+function confirmRemove(t: TFunction, remove: () => void) {
+  Alert.alert(t('quranReader.removeTitle'), t('quranReader.removeBody'), [
+    { text: t('common.cancel'), style: 'cancel' },
+    { text: t('quranReader.removeDownload'), style: 'destructive', onPress: remove },
+  ]);
+}
+
+// The small "saved" note that stands in for the card once the download is done.
+export function QuranSavedLink() {
+  const { t } = useTranslation();
+  const { status, remove } = useQuranDownload();
+  if (status !== 'done') return null;
+  return (
+    <Pressable
+      style={styles.savedLink}
+      onPress={() => confirmRemove(t, remove)}
+      hitSlop={8}
+      accessibilityRole="button"
+      accessibilityHint={t('quranReader.removeDownload')}
+    >
+      <Ionicons name="checkmark" size={13} color={Palette.primaryShade3} />
+      <ThemedText style={styles.savedLinkText}>{t('quranReader.downloaded')}</ThemedText>
+    </Pressable>
+  );
+}
+
+export function QuranDownloadCard({ hideWhenSaved = false }: Readonly<{ hideWhenSaved?: boolean }>) {
   const { t } = useTranslation();
   const { status, progress, noSpace, download, cancel, remove } = useQuranDownload();
 
-  const confirmRemove = () =>
-    Alert.alert(t('quranReader.removeTitle'), t('quranReader.removeBody'), [
-      { text: t('common.cancel'), style: 'cancel' },
-      { text: t('quranReader.removeDownload'), style: 'destructive', onPress: remove },
-    ]);
-
   const isDone = status === 'done';
+  if (isDone && hideWhenSaved) return null;
   const percent = Math.round(progress * 100);
 
   let body = t('quranReader.offlineBody');
@@ -57,7 +79,7 @@ export function QuranDownloadCard() {
           </Pressable>
         )}
         {isDone && (
-          <Pressable onPress={confirmRemove} hitSlop={8}>
+          <Pressable onPress={() => confirmRemove(t, remove)} hitSlop={8}>
             <ThemedText style={styles.removeLabel}>{t('quranReader.removeDownload')}</ThemedText>
           </Pressable>
         )}
@@ -77,8 +99,10 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.lg,
     padding: Spacing.md,
     gap: Spacing.sm,
-    marginBottom: Spacing.sm,
+    marginBottom: Spacing.md,
   },
+  savedLink: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  savedLinkText: { fontFamily: Fonts.medium, fontSize: FontSizes.xs, color: Palette.base400 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
