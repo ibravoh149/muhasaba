@@ -55,7 +55,7 @@ export function usePrayerTimes(methodOverride?: CalculationMethodKey): PrayerTim
   const prayerData = useMemo(() => {
     const lat = profile?.location?.latitude;
     const lng = profile?.location?.longitude;
-    if (isLoading || !lat || !lng) return null;
+    if (isLoading || lat == null || lng == null) return null;
 
     const timezone = profile?.location?.timezone
       ?? Intl.DateTimeFormat().resolvedOptions().timeZone;

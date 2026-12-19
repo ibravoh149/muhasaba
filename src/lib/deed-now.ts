@@ -34,7 +34,8 @@ const behindFirst = (a: UserDeedConfig, b: UserDeedConfig) =>
 
 /**
  * The one goal to suggest right now, from those due today and not yet logged: one that fits
- * the time of day if there is any, and among those the one furthest behind this month.
+ * the time of day, and among those the one furthest behind this month. None when nothing
+ * left can be done yet (fasting before sunset, say).
  */
 export function pickDeedForNow(
   dueUnlogged: UserDeedConfig[],
@@ -43,6 +44,5 @@ export function pickDeedForNow(
 ): UserDeedConfig | null {
   if (dueUnlogged.length === 0) return null;
   const fitting = dueUnlogged.filter((c) => fitsNow(c, prayers, nowMs));
-  const pool = fitting.length > 0 ? fitting : dueUnlogged;
-  return [...pool].sort(behindFirst)[0];
+  return [...fitting].sort(behindFirst)[0] ?? null;
 }

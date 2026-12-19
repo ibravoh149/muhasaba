@@ -116,8 +116,9 @@ export function TodayCard({
   const isLogged = (c: UserDeedConfig) => byGoal.get(c.category_id.id)?.status != null;
   const due = summary ? active.filter((c) => byGoal.get(c.category_id.id)?.was_expected) : active;
   const logged = due.filter(isLogged);
+  // Until the day's summary is in, which goals are due today is not known.
   const next = pickDeedForNow(
-    due.filter((c) => !isLogged(c)),
+    summary ? due.filter((c) => !isLogged(c)) : [],
     prayers,
     nowMs,
   );
