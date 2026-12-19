@@ -106,7 +106,7 @@ function GoalMenuButton() {
 }
 
 export default function GoalDetailScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const router = useRouter();
   const { categoryId } = useLocalSearchParams<{ categoryId: string }>();
 
@@ -139,6 +139,29 @@ export default function GoalDetailScreen() {
     key: c.category_id.key,
     name: t(`goals.${c.category_id.key}`),
   }));
+
+  const isThisMonth = year === now.getFullYear() && month === now.getMonth();
+  const recentDays = isThisMonth && !activityLoading
+    ? Array.from({ length: Math.min(3, now.getDate()) }, (_, back) => {
+        const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - back);
+        const key = [
+          date.getFullYear(),
+          String(date.getMonth() + 1).padStart(2, "0"),
+          String(date.getDate()).padStart(2, "0"),
+        ].join("-");
+        const score = activityData?.[key] ?? 0;
+        const emptyKey = back === 0 ? "dashboard.groupNotYet" : "goalDetail.nothingLogged";
+        return {
+          key,
+          score,
+          label:
+            back === 0
+              ? t("dashboard.today")
+              : date.toLocaleDateString(i18n.language, { weekday: "short", month: "short", day: "numeric" }),
+          value: score > 0 ? `${Math.round(score * 100)}%` : t(emptyKey),
+        };
+      })
+    : [];
 
   function handleEditConfig() {
     setMenuVisible(false);
@@ -181,62 +204,67 @@ export default function GoalDetailScreen() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        {/* Goal card */}
-        <View style={styles.goalCard}>
-          <View style={styles.goalCardLeft}>
-            {goalImage ? (
-              <Image source={goalImage} style={styles.goalImage} />
-            ) : (
-              <View style={[styles.goalImage, styles.goalImageFallback]} />
-            )}
-            <View style={styles.goalInfo}>
-              <ThemedText style={styles.goalName} numberOfLines={2}>
-                {t(`goals.${categoryKey}`)}
-              </ThemedText>
-              <ThemedText style={styles.goalPct}>
-                {t("dashboard.progressThisMonth", { pct: progress })}
-              </ThemedText>
-              <ProgressBar progress={progress} height={3} />
+        <Pressable style={styles.goalCard} onPress={() => setSwitcherVisible(true)} accessibilityRole="button">
+          {goalImage ? (
+            <Image source={goalImage} style={styles.goalImage} />
+          ) : (
+            <View style={[styles.goalImage, styles.goalImageFallback]} />
+          )}
+          <View style={styles.goalInfo}>
+            <View style={styles.goalTop}>
+              <View>
+                <ThemedText style={styles.bigPct}>{progress}%</ThemedText>
+                <ThemedText style={styles.muted}>{t("goalDetail.thisMonth")}</ThemedText>
+              </View>
+              <Ionicons name="chevron-down" size={18} color={Palette.base400} />
             </View>
+            <ProgressBar progress={progress} height={6} fillColor={Palette.primaryShade3} />
           </View>
-          <Pressable
-            style={styles.switcherButton}
-            onPress={() => setSwitcherVisible(true)}
-            hitSlop={8}
-          >
-            <Ionicons name="chevron-down" size={20} color={Palette.white} />
-          </Pressable>
+        </Pressable>
+
+        <Pressable style={styles.targetRow} onPress={handleEditConfig} accessibilityRole="button">
+          <ThemedText style={styles.rowKey}>{t("goalDetail.yourTarget")}</ThemedText>
+          <ThemedText style={styles.link}>{t("goalDetail.changeTarget")}</ThemedText>
+        </Pressable>
+
+        <View>
+          <ThemedText style={styles.sectionLabel}>{t("goalDetail.days")}</ThemedText>
+          <ActivityHeatmap
+            data={activityData}
+            year={year}
+            month={month}
+            onMonthChange={(y, m) => {
+              setYear(y);
+              setMonth(m);
+            }}
+            onCellPress={setSummaryDate}
+            isLoading={activityLoading}
+            showLegend
+          />
         </View>
 
-        {/* Heatmap section */}
-        <View style={styles.heatmapMeta}>
-          <ThemedText style={styles.heatmapMetaText}>
-            {t("goalDetail.consistency")}
-          </ThemedText>
-          <ThemedText style={styles.heatmapMetaText}>
-            {t("goalDetail.tapToView")}
-          </ThemedText>
-        </View>
-
-        <ActivityHeatmap
-          data={activityData}
-          year={year}
-          month={month}
-          onMonthChange={(y, m) => {
-            setYear(y);
-            setMonth(m);
-          }}
-          onCellPress={setSummaryDate}
-          isLoading={activityLoading}
-          showLegend
-        />
-
+        {recentDays.length > 0 ? (
+          <View>
+            <ThemedText style={styles.sectionLabel}>{t("goalDetail.recentDays")}</ThemedText>
+            {recentDays.map((day, index) => (
+              <Pressable
+                key={day.key}
+                style={[styles.dayRow, index > 0 && styles.dayRowBorder]}
+                onPress={() => setSummaryDate(day.key)}
+                accessibilityRole="button"
+              >
+                <ThemedText style={styles.rowKey}>{day.label}</ThemedText>
+                <ThemedText style={[styles.rowVal, day.score === 0 && styles.rowValMuted]}>{day.value}</ThemedText>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
       </ScrollView>
 
       {/* Sticky footer */}
       <View style={styles.footer}>
         <ThemedButton
-          label={t("goalDetail.updateGoal")}
+          label={t("goalDetail.logToday")}
           onPress={() =>
             router.push(
               `/(questionnaire)/${categoryId}?categoryKey=${categoryKey}`,
@@ -280,6 +308,39 @@ export default function GoalDetailScreen() {
 }
 
 const styles = StyleSheet.create({
+  goalCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.md,
+    backgroundColor: Palette.primaryShade1,
+    borderRadius: BorderRadius.xl,
+    padding: Spacing.md,
+  },
+  goalImage: { width: 64, height: 64, borderRadius: BorderRadius.lg },
+  goalImageFallback: { backgroundColor: Palette.secondaryTint },
+  goalInfo: { flex: 1, gap: Spacing.sm },
+  goalTop: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between" },
+  bigPct: { fontFamily: Fonts.bold, fontSize: 32, lineHeight: 38, color: Palette.white },
+  muted: { fontFamily: Fonts.regular, fontSize: FontSizes.xs, color: Palette.base400 },
+  sectionLabel: {
+    fontFamily: Fonts.medium,
+    fontSize: FontSizes.xs,
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+    color: Palette.base400,
+    marginBottom: Spacing.sm,
+  },
+  targetRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  link: { fontFamily: Fonts.medium, fontSize: FontSizes.sm, color: Palette.primaryShade3 },
+  dayRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingVertical: Spacing.sm + 2,
+  },
+  dayRowBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: Palette.base700 },
+  rowKey: { fontFamily: Fonts.regular, fontSize: FontSizes.sm, color: Palette.base400 },
+  rowVal: { fontFamily: Fonts.semiBold, fontSize: FontSizes.sm, color: Palette.white },
+  rowValMuted: { fontFamily: Fonts.regular, color: Palette.base400 },
   flex: { flex: 1 },
   screen: {
     flex: 1,
@@ -291,56 +352,7 @@ const styles = StyleSheet.create({
     gap: Spacing.lg,
   },
 
-  goalCard: {
-    backgroundColor: Palette.primaryShade1,
-    borderRadius: BorderRadius.lg,
-    padding: Spacing.sm,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-  },
-  goalCardLeft: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-  },
-  goalImage: {
-    width: 72,
-    height: 72,
-    borderRadius: BorderRadius.md,
-  },
-  goalImageFallback: {
-    backgroundColor: Palette.base700,
-  },
-  goalInfo: {
-    flex: 1,
-    gap: 6,
-  },
-  goalName: {
-    fontFamily: Fonts.bold,
-    fontSize: FontSizes.sm,
-    color: Palette.white,
-  },
-  goalPct: {
-    fontFamily: Fonts.medium,
-    fontSize: FontSizes.xs,
-    color: Palette.base400,
-  },
-  switcherButton: {
-    padding: Spacing.xs,
-  },
 
-  heatmapMeta: {
-    position: "relative",
-    paddingRight: 30,
-    gap: 2,
-  },
-  heatmapMetaText: {
-    fontFamily: Fonts.regular,
-    fontSize: FontSizes.sm,
-    color: Palette.base400,
-  },
 
   footer: {
     padding: Spacing.lg,
