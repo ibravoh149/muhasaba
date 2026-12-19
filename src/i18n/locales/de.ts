@@ -164,6 +164,17 @@ export default {
     passwordTooShort: 'Das Passwort muss mindestens 8 Zeichen lang sein',
     passwordsMustMatch: 'Die Passwörter müssen übereinstimmen',
   },
+  checkin: {
+    question: 'Heute Allahs bewusst?',
+    hint: 'Tippe auf einen Mond',
+    level1: 'Fern',
+    level2: 'Abgelenkt',
+    level3: 'Bemüht',
+    level4: 'Achtsam',
+    level5: 'Ganz bei Ihm',
+    doThisNow: 'Mach das jetzt',
+    allDone: 'alles für heute erledigt',
+  },
   offline: {
     title: 'Keine Verbindung zu Muhasaba',
     hint: 'Überprüfe deine Verbindung und versuche es erneut.',

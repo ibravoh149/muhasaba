@@ -164,6 +164,17 @@ export default {
     passwordTooShort: 'Password must be at least 8 characters',
     passwordsMustMatch: 'Passwords must match',
   },
+  checkin: {
+    question: 'Mindful of Allah today?',
+    hint: 'Tap a moon to answer',
+    level1: 'Distant',
+    level2: 'Drifting',
+    level3: 'Trying',
+    level4: 'Aware',
+    level5: 'Present',
+    doThisNow: 'Do this now',
+    allDone: 'all done for today',
+  },
   offline: {
     title: "Can't connect to Muhasaba",
     hint: 'Check your connection and try again.',

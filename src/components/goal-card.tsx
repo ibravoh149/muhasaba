@@ -1,6 +1,5 @@
 import {
   Pressable,
-  ScrollView,
   StyleSheet,
   View,
 } from "react-native";
@@ -15,6 +14,7 @@ import { PressableScale, Skeleton } from "@/components/motion";
 import { ProgressBar } from "@/components/progress-bar";
 import { ThemedButton } from "@/components/themed-button";
 import { ThemedText } from "@/components/themed-text";
+import { TodayCard } from "@/components/today-card";
 import {
   BorderRadius,
   Fonts,
@@ -23,7 +23,6 @@ import {
   Palette,
   Spacing,
 } from "@/constants/theme";
-import { useDailySummary } from "@/hooks/use-daily-summary";
 import { flipInRtl } from "@/lib/rtl";
 import type { UserDeedConfig } from "@/types/deed";
 
@@ -114,94 +113,6 @@ export function GoalCard({
   );
 }
 
-function todayKey() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
-function TodayGoals({
-  configs,
-  onOpen,
-  onLog,
-  onViewAll,
-}: Readonly<{
-  configs: UserDeedConfig[];
-  onOpen: (config: UserDeedConfig) => void;
-  onLog: (config: UserDeedConfig) => void;
-  onViewAll?: () => void;
-}>) {
-  const { t } = useTranslation();
-  const { data: summary } = useDailySummary(todayKey());
-  const byGoal = new Map((summary?.categories ?? []).map((c) => [c.category.id, c]));
-  const active = configs.filter((c) => c.isConfigured);
-  const isLogged = (c: UserDeedConfig) => byGoal.get(c.category_id.id)?.status != null;
-  const due = summary ? active.filter((c) => byGoal.get(c.category_id.id)?.was_expected) : active;
-  const logged = due.filter(isLogged);
-  const ordered = [...due.filter((c) => !isLogged(c)), ...logged];
-
-  return (
-    <View>
-      <View style={styles.sectionHeader}>
-        <ThemedText style={styles.sectionLabel}>{t("dashboard.today")}</ThemedText>
-        {onViewAll && (
-          <Pressable style={styles.viewAllRow} onPress={onViewAll} hitSlop={8} accessibilityRole="button">
-            <ThemedText style={styles.allGoalsText}>{t("dashboard.allGoals")}</ThemedText>
-            <Ionicons name="chevron-forward" size={12} color={Palette.primaryShade3} style={flipInRtl} />
-          </Pressable>
-        )}
-      </View>
-
-      <View style={styles.todayCard}>
-        {summary && due.length > 0 ? (
-          <View style={styles.todaySummary}>
-            <ThemedText style={styles.todayCount}>
-              {t("goals.countOf", { done: logged.length, total: due.length })}
-            </ThemedText>
-            <ThemedText style={styles.goalHint}>{t("goals.loggedToday")}</ThemedText>
-            <View style={styles.todayBar}>
-              <ProgressBar
-                progress={Math.round((logged.length / due.length) * 100)}
-                height={5}
-                fillColor={Palette.primaryShade3}
-              />
-            </View>
-          </View>
-        ) : null}
-        {summary && due.length === 0 ? (
-          <ThemedText style={styles.goalHint}>{t("dashboard.nothingDueToday")}</ThemedText>
-        ) : (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.chipScroll}
-            contentContainerStyle={styles.chipContent}
-          >
-            {ordered.map((config) => {
-              const key = config.category_id.key;
-              const done = isLogged(config);
-              return (
-                <PressableScale
-                  key={config.id}
-                  style={({ pressed }) => [styles.chip, done && styles.chipDone, pressed && styles.pressed]}
-                  onPress={() => (done ? onOpen(config) : onLog(config))}
-                  accessibilityRole="button"
-                >
-                  <Image source={CATEGORY_IMAGES[key]} style={styles.chipImage} />
-                  <ThemedText style={[styles.chipName, done && styles.chipNameDone]} numberOfLines={1}>
-                    {t(`goals.${key}`)}
-                  </ThemedText>
-                  <ThemedText style={styles.chipPct}>{config.progress?.percentage ?? 0}%</ThemedText>
-                  {done ? <Ionicons name="checkmark" size={14} color={Palette.primaryShade3} /> : null}
-                </PressableScale>
-              );
-            })}
-          </ScrollView>
-        )}
-      </View>
-    </View>
-  );
-}
-
 function EmptyState({ onSetGoals }: Readonly<{ onSetGoals: () => void }>) {
   const { t } = useTranslation();
   return (
@@ -255,7 +166,7 @@ export function GoalsList({
   };
 
   if (horizontal) {
-    return <TodayGoals configs={configs} onOpen={onNavigate} onLog={onLog} onViewAll={onViewAll} />;
+    return <TodayCard configs={configs} onLog={onLog} onViewAll={onViewAll} />;
   }
 
   return (
@@ -362,54 +273,6 @@ const styles = StyleSheet.create({
   },
   goalsList: {
     gap: Spacing.sm,
-  },
-  sectionLabel: {
-    fontFamily: Fonts.medium,
-    fontSize: FontSizes.xs,
-    letterSpacing: 0.6,
-    textTransform: "uppercase",
-    color: Palette.base400,
-  },
-  allGoalsText: {
-    fontFamily: Fonts.semiBold,
-    fontSize: FontSizes.xs,
-    color: Palette.primaryShade3,
-  },
-  todayCard: {
-    backgroundColor: Palette.primaryShade1,
-    borderRadius: BorderRadius.lg,
-    paddingHorizontal: Spacing.md - 2,
-    paddingVertical: Spacing.sm + 4,
-    gap: Spacing.sm + 2,
-  },
-  todaySummary: { flexDirection: "row", alignItems: "center", gap: Spacing.xs + 2 },
-  todayCount: { fontFamily: Fonts.bold, fontSize: FontSizes.lg, lineHeight: 24, color: Palette.white },
-  todayBar: { flex: 1, marginLeft: Spacing.sm },
-  chipScroll: { marginHorizontal: -(Spacing.md - 2) },
-  chipContent: { paddingHorizontal: Spacing.md - 2, gap: Spacing.sm },
-  chip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.xs + 2,
-    maxWidth: 220,
-    backgroundColor: Palette.secondaryTint,
-    borderRadius: BorderRadius.full,
-    borderWidth: 1,
-    borderColor: "transparent",
-    paddingLeft: 5,
-    paddingRight: Spacing.sm + 4,
-    paddingVertical: 5,
-  },
-  chipDone: { backgroundColor: "transparent", borderColor: Palette.base700 },
-  chipImage: { width: 26, height: 26, borderRadius: BorderRadius.full },
-  chipName: { flexShrink: 1, fontFamily: Fonts.semiBold, fontSize: FontSizes.xs, color: Palette.white },
-  chipNameDone: { color: Palette.primaryShade3 },
-  chipPct: { fontFamily: Fonts.regular, fontSize: FontSizes.xs, color: Palette.base400 },
-  sectionHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: Spacing.sm,
   },
   viewAllRow: {
     flexDirection: "row",

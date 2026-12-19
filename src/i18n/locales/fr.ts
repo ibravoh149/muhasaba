@@ -164,6 +164,17 @@ export default {
     passwordTooShort: 'Le mot de passe doit contenir au moins 8 caractères',
     passwordsMustMatch: 'Les mots de passe doivent correspondre',
   },
+  checkin: {
+    question: "Ta conscience d'Allah aujourd'hui ?",
+    hint: 'Touche une lune pour répondre',
+    level1: 'Loin',
+    level2: 'Ailleurs',
+    level3: "J'essaie",
+    level4: 'En éveil',
+    level5: 'Pleinement',
+    doThisNow: 'Fais-le maintenant',
+    allDone: "tout est fait pour aujourd'hui",
+  },
   offline: {
     title: 'Impossible de se connecter à Muhasaba',
     hint: 'Vérifie ta connexion et réessaie.',
