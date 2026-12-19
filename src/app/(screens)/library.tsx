@@ -11,17 +11,20 @@ import {
 import { useTranslation } from 'react-i18next';
 
 import { Image } from 'expo-image';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useRouter } from 'expo-router';
 
 import { Ionicons } from '@expo/vector-icons';
 
 import { Skeleton } from '@/components/motion';
+import { ProgressBar } from '@/components/progress-bar';
 import { ThemedButton } from '@/components/themed-button';
 import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
+import { useAuth } from '@/context/auth';
 import { useLibraryBooks, useLibraryCategories } from '@/hooks/use-library';
 import { getApiError } from '@/lib/api-error';
 import { BOOK_LANGUAGES, defaultBookLanguage } from '@/lib/library';
+import { type BookInfo, loadReadingList, noteBook, type ReadingEntry, readPercent } from '@/lib/reading-list';
 import type { LibraryBook } from '@/types/library';
 
 function Chip({ label, active, onPress }: Readonly<{ label: string; active: boolean; onPress: () => void }>) {
@@ -56,6 +59,26 @@ function BookCard({ book, onPress }: Readonly<{ book: LibraryBook; onPress: () =
   );
 }
 
+function ReadingCard({ entry, onPress }: Readonly<{ entry: ReadingEntry; onPress: () => void }>) {
+  const { t } = useTranslation();
+  return (
+    <Pressable style={({ pressed }) => [styles.reading, pressed && styles.cardPressed]} onPress={onPress} accessibilityRole="button">
+      {entry.cover ? (
+        <Image source={{ uri: entry.cover }} style={styles.readingCover} contentFit="cover" />
+      ) : (
+        <View style={[styles.readingCover, styles.coverEmpty]}>
+          <Ionicons name="book-outline" size={20} color={Palette.base500} />
+        </View>
+      )}
+      <View style={styles.readingText}>
+        <ThemedText style={styles.readingTitle} numberOfLines={2}>{entry.title}</ThemedText>
+        <ProgressBar progress={readPercent(entry.fraction)} height={4} fillColor={Palette.primaryShade3} />
+        <ThemedText style={styles.cardAuthor}>{t('library.readSoFar', { pct: readPercent(entry.fraction) })}</ThemedText>
+      </View>
+    </Pressable>
+  );
+}
+
 export default function LibraryScreen() {
   const { t, i18n } = useTranslation();
   const router = useRouter();
@@ -63,6 +86,19 @@ export default function LibraryScreen() {
   const [categoryId, setCategoryId] = useState<number | null>(null);
   const categories = useLibraryCategories(lang);
   const books = useLibraryBooks(lang, categoryId);
+  const { user } = useAuth();
+  const userId = user?.id;
+  const [reading, setReading] = useState<ReadingEntry[]>([]);
+
+  useFocusEffect(
+    useCallback(() => {
+      let left = false;
+      if (userId) loadReadingList(userId).then((list) => !left && setReading(list));
+      return () => {
+        left = true;
+      };
+    }, [userId]),
+  );
 
   const onScroll = useCallback(
     (e: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -81,16 +117,19 @@ export default function LibraryScreen() {
     setCategoryId(null);
   }
 
+  function read(book: BookInfo) {
+    noteBook(book);
+    router.push({ pathname: '/(screens)/library-reader', params: { url: book.url } });
+  }
+
   function open(book: LibraryBook) {
-    router.push({
-      pathname: '/(screens)/library-reader',
-      params: {
-        url: book.pdf.url,
-        title: book.title,
-        author: book.authors.join(', '),
-        size: book.pdf.size ?? '',
-        sourceUrl: book.source_url,
-      },
+    read({
+      url: book.pdf.url,
+      title: book.title,
+      author: book.authors.join(', '),
+      size: book.pdf.size ?? '',
+      sourceUrl: book.source_url,
+      cover: book.cover ?? '',
     });
   }
 
@@ -106,6 +145,17 @@ export default function LibraryScreen() {
         scrollEventThrottle={200}
       >
         <ThemedText style={styles.intro}>{t('library.intro')}</ThemedText>
+
+        {reading.length > 0 ? (
+          <View style={styles.readingSection}>
+            <ThemedText style={styles.readingHeading}>{t('library.continueReading')}</ThemedText>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+              {reading.map((entry) => (
+                <ReadingCard key={entry.url} entry={entry} onPress={() => read(entry)} />
+              ))}
+            </ScrollView>
+          </View>
+        ) : null}
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
           {BOOK_LANGUAGES.map((l) => (
@@ -174,6 +224,38 @@ const styles = StyleSheet.create({
     fontSize: FontSizes.sm,
     lineHeight: 20,
     color: Palette.base400,
+  },
+  readingSection: {
+    gap: Spacing.sm,
+  },
+  readingHeading: {
+    fontFamily: Fonts.medium,
+    fontSize: FontSizes.sm,
+    color: Palette.base300,
+  },
+  reading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    width: 250,
+    padding: Spacing.sm,
+    borderRadius: BorderRadius.lg,
+    backgroundColor: Palette.primaryShade1,
+  },
+  readingCover: {
+    width: 48,
+    height: 64,
+    borderRadius: BorderRadius.sm,
+  },
+  readingText: {
+    flex: 1,
+    gap: Spacing.xs,
+  },
+  readingTitle: {
+    fontFamily: Fonts.medium,
+    fontSize: FontSizes.sm,
+    lineHeight: 18,
+    color: Palette.white,
   },
   chipRow: {
     gap: Spacing.sm,

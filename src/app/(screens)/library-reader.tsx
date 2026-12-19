@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, type NativeScrollEvent, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
@@ -12,9 +12,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { ThemedButton } from '@/components/themed-button';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
+import { useAuth } from '@/context/auth';
 import { useUserDeedConfigs } from '@/hooks/use-deed-configs';
 import { hasTarget } from '@/lib/challenge-goals';
-import { isIslamHouseUrl } from '@/lib/library';
+import { isBookFileUrl, isIslamHouseUrl } from '@/lib/library';
+import { loadReadingList, notedBook, saveReading } from '@/lib/reading-list';
 
 const LEARNING_KEY = 'islamicLearning';
 // Android's built-in web view can't show a PDF, so the book opens in the system viewer there.
@@ -24,42 +26,92 @@ export default function LibraryReaderScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ url?: string; title?: string; author?: string; size?: string; sourceUrl?: string }>();
+  const params = useLocalSearchParams<{ url?: string }>();
+  const { user } = useAuth();
+  const webRef = useRef<WebView<object>>(null);
+  const place = useRef({ offset: 0, fraction: 0 });
+  const resumeAt = useRef(0);
   const { data: configs = [] } = useUserDeedConfigs();
   const [loading, setLoading] = useState(READS_IN_APP);
   const [failed, setFailed] = useState(false);
 
   const url = isIslamHouseUrl(params.url) ? params.url : null;
-  const sourceUrl = isIslamHouseUrl(params.sourceUrl) ? params.sourceUrl : null;
+  const book = notedBook(url);
+  const sourceUrl = isIslamHouseUrl(book?.sourceUrl) ? book.sourceUrl : null;
   const learning = configs.find((c) => c.category_id.key === LEARNING_KEY && hasTarget(c));
+
+  const userId = user?.id;
+  const shown = useRef(!READS_IN_APP);
+
+  useEffect(() => {
+    if (!userId || !book) return;
+    let left = false;
+    const keep = () => {
+      if (shown.current) saveReading(userId, { ...book, ...place.current, openedAt: Date.now() });
+    };
+    loadReadingList(userId).then((list) => {
+      if (left) return;
+      const saved = list.find((e) => e.url === book.url);
+      if (saved) {
+        place.current = { offset: saved.offset, fraction: saved.fraction };
+        resumeAt.current = saved.offset;
+      }
+      keep();
+    });
+    const timer = setInterval(keep, 5000);
+    return () => {
+      left = true;
+      clearInterval(timer);
+      keep();
+    };
+  }, [userId, book]);
+
+  function trackPlace(event: { nativeEvent: Pick<NativeScrollEvent, 'contentOffset' | 'contentSize' | 'layoutMeasurement'> }) {
+    const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+    const room = contentSize.height - layoutMeasurement.height;
+    if (room <= 0) return;
+    place.current = { offset: contentOffset.y, fraction: Math.min(1, Math.max(0, contentOffset.y / room)) };
+  }
+
+  function resume() {
+    setLoading(false);
+    shown.current = !failed;
+    if (resumeAt.current > 0) {
+      webRef.current?.injectJavaScript(`window.scrollTo(0, ${Math.round(resumeAt.current)}); true;`);
+    }
+  }
 
   function openOutside() {
     if (url) WebBrowser.openBrowserAsync(url).catch(() => setFailed(true));
   }
 
-  const showWebView = READS_IN_APP && !!url && !failed;
+  const showWebView = READS_IN_APP && isBookFileUrl(url) && !failed;
 
   return (
     <>
-      <Stack.Screen options={{ title: params.title ?? t('library.title') }} />
+      <Stack.Screen options={{ title: book?.title ?? t('library.title') }} />
       <View style={styles.root}>
         {showWebView ? (
           <WebView
             source={{ uri: url }}
             style={styles.web}
             originWhitelist={['https://*']}
-            javaScriptEnabled={false}
-            onShouldStartLoadWithRequest={(request) => isIslamHouseUrl(request.url)}
-            onLoadEnd={() => setLoading(false)}
+            // Scripts are on only so the reader can be scrolled back to the saved place;
+            // the view opens nothing but PDF files, which run none.
+            javaScriptEnabled
+            onShouldStartLoadWithRequest={(request) => isBookFileUrl(request.url)}
+            ref={webRef}
+            onLoadEnd={resume}
+            onScroll={trackPlace}
             onError={() => setFailed(true)}
             onHttpError={() => setFailed(true)}
           />
         ) : (
           <View style={styles.panel}>
             <Ionicons name="book-outline" size={40} color={Palette.accent} />
-            <ThemedText style={styles.title}>{params.title}</ThemedText>
-            {params.author ? <ThemedText style={styles.meta}>{params.author}</ThemedText> : null}
-            {params.size ? <ThemedText style={styles.meta}>PDF · {params.size}</ThemedText> : null}
+            {book ? <ThemedText style={styles.title}>{book.title}</ThemedText> : null}
+            {book?.author ? <ThemedText style={styles.meta}>{book.author}</ThemedText> : null}
+            {book?.size ? <ThemedText style={styles.meta}>PDF · {book.size}</ThemedText> : null}
             {url ? (
               <>
                 {failed ? <ThemedText style={styles.meta}>{t('library.openFailed')}</ThemedText> : null}

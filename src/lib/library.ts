@@ -21,3 +21,8 @@ export function isIslamHouseUrl(value: unknown): value is string {
   const host = match[1].toLowerCase();
   return host === 'islamhouse.com' || host.endsWith('.islamhouse.com');
 }
+
+// The in-app reader shows nothing but a PDF file from those hosts.
+export function isBookFileUrl(value: unknown): value is string {
+  return isIslamHouseUrl(value) && /\.pdf$/i.test(value.split(/[?#]/)[0]);
+}
