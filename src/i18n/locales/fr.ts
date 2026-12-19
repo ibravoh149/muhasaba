@@ -578,7 +578,6 @@ export default {
       excusedNote: "Un jour de dispense ne fait pas baisser ton score. Les jours à rattraper ne sont pas encore suivis.",
       fastedLabel: "Jeûne",
     },
-    reflectOnPrayers: 'Réfléchis à tes prières d\'aujourd\'hui.',
     goalSubtitles: {
       islamicLearning: "Note ce que tu as étudié aujourd'hui.",
       fasting: "Note ton jeûne du jour.",
@@ -594,8 +593,8 @@ export default {
     },
     offSalat: 'Es-tu actuellement excusé(e) de la Salat ?',
     offSalatDesc: "Si oui, tu obtiendras le crédit complet pour aujourd'hui et nous l'enregistrerons comme une journée d'excuse.",
-    howWasConsistency: 'Comment était ta régularité dans la Salat aujourd\'hui ?',
-    choosePerformed: 'Choisis chaque prière que tu as accomplie dans son temps prescrit.',
+    howWasConsistency: "Quelles prières as-tu faites à l'heure ?",
+    choosePerformed: "Coche chaque prière accomplie dans son temps.",
     prayerSubtitles: {
       fajr: 'Avant le lever du soleil',
       duhr: 'Après midi',
@@ -613,8 +612,7 @@ export default {
       sunnah_isha_after: '2 rakʿat après le Isha',
       witr: 'Prière de nuit en nombre impair',
     },
-    update: 'Mettre à jour',
-    updateTitle: 'Mettre à jour {{name}}',
+    save: "Enregistrer",
     exemptTitle: 'Ta Salat d\'aujourd\'hui a été marquée comme dispensée.',
     exemptDesc: "Ton objectif de Salat d'aujourd'hui a été marqué comme dispensé et comptabilisé dans ta progression",
     wellDoneTitle: 'Bravo aujourd\'hui !',

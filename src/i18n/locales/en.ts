@@ -578,7 +578,6 @@ export default {
       excusedNote: "An excused day doesn't lower your score. Days to make up later aren't tracked yet.",
       fastedLabel: "Fasted",
     },
-    reflectOnPrayers: 'Reflect on your prayers for today.',
     goalSubtitles: {
       islamicLearning: "Log what you studied today.",
       fasting: "Log your fast for the day.",
@@ -594,8 +593,8 @@ export default {
     },
     offSalat: 'Are you currently excused from Salat?',
     offSalatDesc: "If yes, you'll still get full credit for today and we'll record it as an excused day.",
-    howWasConsistency: 'How was your Salat consistency today?',
-    choosePerformed: "Choose every prayer you performed within its prescribed time.",
+    howWasConsistency: "Which prayers did you pray on time?",
+    choosePerformed: "Tick each one you prayed within its time.",
     prayerSubtitles: {
       fajr: 'Before sunrise',
       duhr: 'After midday',
@@ -613,8 +612,7 @@ export default {
       sunnah_isha_after: '2 rakat after Isha',
       witr: 'Odd-rakat night prayer',
     },
-    update: 'Update',
-    updateTitle: 'Update {{name}}',
+    save: "Save",
     exemptTitle: "Today's Salat has been marked as exempt.",
     exemptDesc: "Today's Salat goal has been marked as exempt and counted toward your progress",
     wellDoneTitle: 'Well done today!',

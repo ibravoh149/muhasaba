@@ -54,7 +54,6 @@ export function TahajjudQuestionnaire({
     String(selectedDate.getDate()).padStart(2, "0"),
   ].join("-");
 
-  const goalName = config ? t(`goals.${config.category_id.key}`) : "";
 
   // A live timer can only be for tonight; an earlier day is entered by hand.
   const isToday = selectedDate.toDateString() === new Date().toDateString();
@@ -111,8 +110,6 @@ export function TahajjudQuestionnaire({
 
   return (
     <QuestionnaireShell
-      goalName={goalName}
-      goalSubtitle={t("questionnaire.goalSubtitles.tahajjud")}
       isExempt={isExempt}
       showExemption={isFemale}
       onExemptChange={setIsExempt}
@@ -156,8 +153,9 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   sectionTitle: {
-    fontFamily: Fonts.semiBold,
-    fontSize: FontSizes.md,
+    fontFamily: Fonts.bold,
+    fontSize: FontSizes.lg,
+    lineHeight: 26,
     color: Palette.white,
   },
   sectionSubtitle: {

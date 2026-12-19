@@ -20,9 +20,7 @@ export default function QuestionnaireScreen() {
   const { data: configs } = useUserDeedConfigs();
 
   const config = configs?.find((c) => c.id === categoryId);
-  const screenTitle = categoryKey
-    ? t("questionnaire.updateTitle", { name: t(`goals.${categoryKey}`) })
-    : "";
+  const screenTitle = categoryKey ? t(`goals.${categoryKey}`) : "";
 
   let content: React.ReactNode = null;
   if (categoryKey && categoryId && configs) {

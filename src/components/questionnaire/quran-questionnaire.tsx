@@ -255,7 +255,6 @@ export function QuranQuestionnaire({
     );
   }
 
-  const goalName = config ? t(`goals.${config.category_id.key}`) : "";
   const question = isPages
     ? t("questionnaire.goalSubtitles.quranPages")
     : t("questionnaire.goalSubtitles.quranTime");
@@ -265,8 +264,6 @@ export function QuranQuestionnaire({
 
   return (
     <QuestionnaireShell
-      goalName={goalName}
-      goalSubtitle={t("questionnaire.goalSubtitles.quran")}
       onSubmit={handleSubmit}
       isPending={isPending}
       canSubmit={canSubmit}
@@ -300,8 +297,9 @@ export function QuranQuestionnaire({
 
 const styles = StyleSheet.create({
   question: {
-    fontFamily: Fonts.semiBold,
-    fontSize: FontSizes.md,
+    fontFamily: Fonts.bold,
+    fontSize: FontSizes.lg,
+    lineHeight: 26,
     color: Palette.white,
   },
   optionList: {

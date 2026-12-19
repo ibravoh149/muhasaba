@@ -100,8 +100,9 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   sectionTitle: {
-    fontFamily: Fonts.semiBold,
-    fontSize: FontSizes.md,
+    fontFamily: Fonts.bold,
+    fontSize: FontSizes.lg,
+    lineHeight: 26,
     color: Palette.white,
   },
   sectionSubtitle: {

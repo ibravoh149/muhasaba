@@ -582,7 +582,6 @@ export default {
       excusedNote: "يوم العذر لا يُنقص نتيجتك. أيام القضاء لا تُتابَع بعد.",
       fastedLabel: "الصيام",
     },
-    reflectOnPrayers: 'تأمل في صلواتك اليوم.',
     goalSubtitles: {
       islamicLearning: "سجّل ما درسته اليوم.",
       fasting: "سجّل صيامك لهذا اليوم.",
@@ -598,8 +597,8 @@ export default {
     },
     offSalat: 'هل أنتِ معذورة حاليًا من الصلاة؟',
     offSalatDesc: 'إذا كانت الإجابة نعم، ستحصلين على الائتمان الكامل لهذا اليوم وسيُسجَّل كيوم عذر.',
-    howWasConsistency: 'كيف كان ثباتك في الصلاة اليوم؟',
-    choosePerformed: 'اختر كل صلاة أديتها في وقتها المحدد.',
+    howWasConsistency: "أي الصلوات أدّيتها في وقتها؟",
+    choosePerformed: "حدّد كل صلاة أدّيتها في وقتها.",
     prayerSubtitles: {
       fajr: 'قبل شروق الشمس',
       duhr: 'بعد منتصف النهار',
@@ -617,8 +616,7 @@ export default {
       sunnah_isha_after: 'ركعتان بعد العشاء',
       witr: 'صلاة الوتر',
     },
-    update: 'تحديث',
-    updateTitle: 'تحديث {{name}}',
+    save: "حفظ",
     exemptTitle: 'تم تصنيف صلاتك اليوم كمعذورة.',
     exemptDesc: 'تم تصنيف هدف الصلاة اليوم كمعذور واحتسابه ضمن تقدمك',
     wellDoneTitle: 'أحسنت اليوم!',

@@ -39,13 +39,10 @@ function formatChipDate(
     weekday: "short",
     day: "numeric",
     month: "short",
-    year: "numeric",
   }).format(date);
 }
 
 export function QuestionnaireShell({
-  goalName,
-  goalSubtitle,
   isExempt = false,
   showExemption = false,
   showDateChip = true,
@@ -58,8 +55,6 @@ export function QuestionnaireShell({
   footer,
   children,
 }: Readonly<{
-  goalName: string;
-  goalSubtitle?: string;
   isExempt?: boolean;
   showExemption?: boolean;
   showDateChip?: boolean;
@@ -78,6 +73,7 @@ export function QuestionnaireShell({
 
   const resolvedDate = selectedDate ?? new Date();
   const dateLabel = formatChipDate(resolvedDate, calendarType);
+  const isToday = resolvedDate.toDateString() === new Date().toDateString();
 
   return (
     <KeyboardAvoidingView
@@ -90,24 +86,13 @@ export function QuestionnaireShell({
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        {/* Date chip sits above the goal name */}
         {showDateChip && (
-          <Pressable
-            style={styles.dateChip}
-            onPress={() => setDatePickerVisible(true)}
-          >
-            <Ionicons name="calendar-outline" size={16} color={Palette.base400} />
+          <Pressable style={styles.dateChip} onPress={() => setDatePickerVisible(true)} accessibilityRole="button">
+            {isToday ? <ThemedText style={styles.dateToday}>{t("dashboard.today")}</ThemedText> : null}
             <ThemedText style={styles.dateText}>{dateLabel}</ThemedText>
             <Ionicons name="chevron-down" size={14} color={Palette.base400} />
           </Pressable>
         )}
-
-        <View style={styles.goalHeader}>
-          <ThemedText style={styles.goalName}>{goalName}</ThemedText>
-          <ThemedText style={styles.goalSubtitle}>
-            {goalSubtitle ?? t("questionnaire.reflectOnPrayers")}
-          </ThemedText>
-        </View>
 
         {showExemption && (
           <SelectOption
@@ -133,7 +118,7 @@ export function QuestionnaireShell({
       <View style={styles.footer}>
         {footer ?? (
           <ThemedButton
-            label={t("questionnaire.update")}
+            label={t("questionnaire.save")}
             onPress={onSubmit}
             disabled={isPending || !canSubmit}
             fullWidth
@@ -167,33 +152,25 @@ const styles = StyleSheet.create({
     paddingBottom: 100,
     gap: Spacing.md,
   },
-  goalHeader: {
-    gap: 4,
-  },
-  goalName: {
-    fontFamily: Fonts.bold,
-    fontSize: FontSizes.lg,
-    color: Palette.white,
-  },
-  goalSubtitle: {
-    fontFamily: Fonts.regular,
-    fontSize: FontSizes.sm,
-    color: Palette.base400,
-  },
   dateChip: {
+    alignSelf: "center",
     flexDirection: "row",
     alignItems: "center",
-    gap: Spacing.xs,
+    gap: Spacing.xs + 2,
     backgroundColor: Palette.primaryShade1,
-    borderRadius: BorderRadius.lg,
+    borderRadius: BorderRadius.full,
     paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.md,
+    paddingVertical: Spacing.sm,
+  },
+  dateToday: {
+    fontFamily: Fonts.semiBold,
+    fontSize: FontSizes.xs,
+    color: Palette.primaryShade3,
   },
   dateText: {
-    flex: 1,
     fontFamily: Fonts.medium,
-    fontSize: FontSizes.sm,
-    color: Palette.white,
+    fontSize: FontSizes.xs,
+    color: Palette.base300,
   },
   exemptionIconCircle: {
     width: 30,

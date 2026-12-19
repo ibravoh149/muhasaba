@@ -97,7 +97,8 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontFamily: Fonts.bold,
-    fontSize: FontSizes.md,
+    fontSize: FontSizes.lg,
+    lineHeight: 26,
     color: Palette.white,
   },
   sectionSubtitle: {

@@ -97,8 +97,6 @@ export function LearningQuestionnaire({
 
   return (
     <QuestionnaireShell
-      goalName={t('goals.islamicLearning')}
-      goalSubtitle={t('questionnaire.goalSubtitles.islamicLearning')}
       onSubmit={handleSubmit}
       isPending={isPending}
       canSubmit={amount !== null}
@@ -161,8 +159,9 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   question: {
-    fontFamily: Fonts.semiBold,
-    fontSize: FontSizes.md,
+    fontFamily: Fonts.bold,
+    fontSize: FontSizes.lg,
+    lineHeight: 26,
     color: Palette.white,
   },
   hint: {

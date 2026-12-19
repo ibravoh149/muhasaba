@@ -109,7 +109,6 @@ export function JumaatQuestionnaire({
   }
 
   const isFriday = selectedDate.getDay() === 5;
-  const goalName = config ? t(`goals.${config.category_id.key}`) : "";
 
   if (phase === "exempt") {
     return (
@@ -138,8 +137,6 @@ export function JumaatQuestionnaire({
 
   return (
     <QuestionnaireShell
-      goalName={goalName}
-      goalSubtitle={t("questionnaire.goalSubtitles.jumaat")}
       isExempt={isExempt}
       showExemption={isFemale}
       onExemptChange={setIsExempt}

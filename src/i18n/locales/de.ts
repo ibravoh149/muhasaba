@@ -578,7 +578,6 @@ export default {
       excusedNote: "Ein entschuldigter Tag senkt deine Wertung nicht. Nachzuholende Tage werden noch nicht erfasst.",
       fastedLabel: "Gefastet",
     },
-    reflectOnPrayers: 'Reflektiere über deine Gebete von heute.',
     goalSubtitles: {
       islamicLearning: "Trage ein, was du heute gelernt hast.",
       fasting: "Trage dein Fasten für den Tag ein.",
@@ -594,8 +593,8 @@ export default {
     },
     offSalat: 'Bist du derzeit von der Salat entschuldigt?',
     offSalatDesc: 'Falls ja, erhältst du die volle Gutschrift für heute und wir zeichnen es als entschuldigten Tag auf.',
-    howWasConsistency: 'Wie war deine Gebetskonsistenz heute?',
-    choosePerformed: 'Wähle jedes Gebet aus, das du zur vorgeschriebenen Zeit verrichtet hast.',
+    howWasConsistency: "Welche Gebete hast du pünktlich verrichtet?",
+    choosePerformed: "Hake jedes Gebet ab, das du in seiner Zeit verrichtet hast.",
     prayerSubtitles: {
       fajr: 'Vor Sonnenaufgang',
       duhr: 'Nach Mittag',
@@ -613,8 +612,7 @@ export default {
       sunnah_isha_after: '2 Rakʿa nach dem Isha',
       witr: 'Nachtgebet mit ungerader Rakʿa-Zahl',
     },
-    update: 'Aktualisieren',
-    updateTitle: '{{name}} aktualisieren',
+    save: "Speichern",
     exemptTitle: 'Dein heutiges Salat wurde als befreit markiert.',
     exemptDesc: 'Dein heutiges Salat-Ziel wurde als befreit markiert und zählt zu deinem Fortschritt',
     wellDoneTitle: 'Gut gemacht heute!',

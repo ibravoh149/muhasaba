@@ -167,7 +167,6 @@ export function TahajjudLiveTimer({
 
   const canLog = isStopped && Number.parseInt(editedMinutes, 10) > 0;
   const clockSeconds = isRunning ? elapsedSeconds : stoppedDurationSeconds;
-  const goalName = config ? t(`goals.${config.category_id.key}`) : "";
 
   const timerFooter = (
     <View style={styles.buttonStack}>
@@ -207,8 +206,6 @@ export function TahajjudLiveTimer({
 
   return (
     <QuestionnaireShell
-      goalName={goalName}
-      goalSubtitle={t("questionnaire.goalSubtitles.tahajjud")}
       showDateChip={false}
       footer={timerFooter}
     >

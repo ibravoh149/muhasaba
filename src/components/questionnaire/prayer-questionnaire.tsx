@@ -135,7 +135,6 @@ export function PrayerQuestionnaire({
     );
   }
 
-  const goalName = config ? t(`goals.${config.category_id.key}`) : "";
 
   if (phase === "exempt") {
     return (
@@ -164,8 +163,6 @@ export function PrayerQuestionnaire({
 
   return (
     <QuestionnaireShell
-      goalName={goalName}
-      goalSubtitle={t(`questionnaire.goalSubtitles.${categoryKey}`)}
       isExempt={isExempt}
       showExemption={showExemption}
       onExemptChange={setIsExempt}

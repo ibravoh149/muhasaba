@@ -86,8 +86,6 @@ export function FastingQuestionnaire({
 
   return (
     <QuestionnaireShell
-      goalName={t('goals.fasting')}
-      goalSubtitle={t('questionnaire.goalSubtitles.fasting')}
       onSubmit={handleSubmit}
       isPending={isPending}
       canSubmit={answer !== null}
@@ -121,8 +119,9 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
   },
   question: {
-    fontFamily: Fonts.semiBold,
-    fontSize: FontSizes.md,
+    fontFamily: Fonts.bold,
+    fontSize: FontSizes.lg,
+    lineHeight: 26,
     color: Palette.white,
     marginBottom: Spacing.xs,
   },

@@ -173,13 +173,10 @@ export function TahajjudLogDuration({
     );
   }
 
-  const goalName = config ? t(`goals.${config.category_id.key}`) : "";
 
   return (
     <>
       <QuestionnaireShell
-        goalName={goalName}
-        goalSubtitle={t("questionnaire.goalSubtitles.tahajjud")}
         onSubmit={handleSubmit}
         isPending={isPending}
         canSubmit={canSubmit}
@@ -257,8 +254,9 @@ export function TahajjudLogDuration({
 
 const styles = StyleSheet.create({
   sectionTitle: {
-    fontFamily: Fonts.semiBold,
-    fontSize: FontSizes.md,
+    fontFamily: Fonts.bold,
+    fontSize: FontSizes.lg,
+    lineHeight: 26,
     color: Palette.white,
   },
   card: {
