@@ -127,41 +127,31 @@ export function NextPrayerCard() {
   );
 }
 
-export function ReadQuranCard() {
-  const { t } = useTranslation();
-  const router = useRouter();
+function QuickTile({ icon, label, onPress }: Readonly<{ icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void }>) {
   return (
     <Pressable
-      style={({ pressed }) => [styles.quranCard, pressed && styles.quranCardPressed]}
-      onPress={() => router.push("/(screens)/quran")}
+      style={({ pressed }) => [styles.quickTile, pressed && styles.quickTilePressed]}
+      onPress={onPress}
       accessibilityRole="button"
     >
-      <Ionicons name="book-outline" size={22} color={Palette.accent} />
-      <View style={styles.quranCardText}>
-        <ThemedText style={styles.quranCardTitle}>{t("dashboard.readQuran")}</ThemedText>
-        <ThemedText style={styles.quranCardSubtitle}>{t("dashboard.readQuranSubtitle")}</ThemedText>
-      </View>
-      <Ionicons name="chevron-forward" size={16} color={Palette.base500} style={flipInRtl} />
+      <Ionicons name={icon} size={24} color={Palette.white} />
+      <ThemedText style={styles.quickTileLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+        {label}
+      </ThemedText>
     </Pressable>
   );
 }
 
-export function LibraryCard() {
+export function QuickLinks() {
   const { t } = useTranslation();
   const router = useRouter();
   return (
-    <Pressable
-      style={({ pressed }) => [styles.quranCard, pressed && styles.quranCardPressed]}
-      onPress={() => router.push("/(screens)/library")}
-      accessibilityRole="button"
-    >
-      <Ionicons name="library-outline" size={22} color={Palette.accent} />
-      <View style={styles.quranCardText}>
-        <ThemedText style={styles.quranCardTitle}>{t("dashboard.library")}</ThemedText>
-        <ThemedText style={styles.quranCardSubtitle}>{t("dashboard.librarySubtitle")}</ThemedText>
-      </View>
-      <Ionicons name="chevron-forward" size={16} color={Palette.base500} style={flipInRtl} />
-    </Pressable>
+    <View style={styles.quickRow}>
+      <QuickTile icon="book-outline" label={t("dashboard.quran")} onPress={() => router.push("/(screens)/quran")} />
+      <QuickTile icon="library-outline" label={t("dashboard.library")} onPress={() => router.push("/(screens)/library")} />
+      <QuickTile icon="time-outline" label={t("dashboard.prayerTimes")} onPress={() => router.push("/(screens)/prayer-times")} />
+      <QuickTile icon="stats-chart-outline" label={t("dashboard.history")} onPress={() => router.push("/(screens)/stats")} />
+    </View>
   );
 }
 
@@ -198,14 +188,6 @@ export function DashboardHeader({ onInfoPress }: Readonly<{ onInfoPress?: () => 
           onPress={() => router.push("/(screens)/calendar")}
         >
           <Ionicons name="calendar-outline" size={24} color={Palette.white} />
-        </Pressable>
-        <Pressable
-          hitSlop={8}
-          onPress={() => router.push("/(screens)/stats")}
-          accessibilityRole="button"
-          accessibilityLabel={t("stats.title")}
-        >
-          <Ionicons name="stats-chart-outline" size={22} color={Palette.white} />
         </Pressable>
         <Pressable
           hitSlop={8}
@@ -313,25 +295,23 @@ const styles = StyleSheet.create({
   },
 
   // Prayer card
-  quranCard: {
-    flexDirection: "row",
+  quickRow: { flexDirection: "row", gap: Spacing.sm },
+  quickTile: {
+    flex: 1,
+    aspectRatio: 1,
     alignItems: "center",
-    gap: Spacing.md,
+    justifyContent: "center",
+    gap: Spacing.xs + 2,
     backgroundColor: Palette.primaryShade1,
-    borderRadius: BorderRadius.xl,
-    padding: Spacing.md,
+    borderRadius: BorderRadius.lg,
+    paddingHorizontal: Spacing.xs,
   },
-  quranCardPressed: { opacity: 0.7 },
-  quranCardText: { flex: 1, gap: 2 },
-  quranCardTitle: {
-    fontFamily: Fonts.semiBold,
-    fontSize: FontSizes.md,
-    color: Palette.white,
-  },
-  quranCardSubtitle: {
-    fontFamily: Fonts.regular,
+  quickTilePressed: { opacity: 0.7 },
+  quickTileLabel: {
+    fontFamily: Fonts.medium,
     fontSize: FontSizes.xs,
-    color: Palette.base400,
+    color: Palette.white,
+    textAlign: "center",
   },
   prayerCard: {
     backgroundColor: Palette.primaryShade1,

@@ -12,9 +12,8 @@ import {
 import { DailySummarySheet } from "@/components/daily-summary-sheet";
 import {
   DashboardHeader,
-  LibraryCard,
   NextPrayerCard,
-  ReadQuranCard,
+  QuickLinks,
 } from "@/components/dashboard-components";
 import { GoalsList } from "@/components/goal-card";
 import { ThemedText } from "@/components/themed-text";
@@ -90,8 +89,7 @@ export default function HomeScreen() {
         showsVerticalScrollIndicator={false}
       >
         <NextPrayerCard />
-        <ReadQuranCard />
-        <LibraryCard />
+        <QuickLinks />
 
         <GoalsList
           configs={configs}
