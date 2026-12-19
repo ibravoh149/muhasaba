@@ -81,7 +81,7 @@ export function FastingQuestionnaire({
       />
     );
   }
-  if (phase === 'success') return <SuccessConfirmation {...leave} />;
+  if (phase === 'success') return <SuccessConfirmation about="general" {...leave} />;
   if (phase === 'reflection') return <ReflectionConfirmation {...leave} />;
 
   return (

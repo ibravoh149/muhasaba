@@ -640,6 +640,7 @@ export default {
     exemptDesc: "Today's Salat goal has been marked as exempt and counted toward your progress",
     wellDoneTitle: 'Well done today!',
     wellDoneDesc: "You've stayed consistent with your prayers today. May Allah accept your efforts.",
+    wellDoneDescGeneral: 'Your entry is saved. May Allah accept your efforts.',
     reflectionTitle: 'Reflection for today',
     reflectionDesc: 'Not every day is the same. Tomorrow is another opportunity.',
     updateAnotherGoal: 'Update another Goal',
@@ -1065,6 +1066,8 @@ export default {
     notAvailable: "This book is not available.",
     loadingBook: "Opening the book…",
     logReading: "Log my reading",
+    continueReading: "Continue reading",
+    readSoFar: "{{pct}}% read",
   },
   goalTarget: {
     allFard: "All five prayers, every day",

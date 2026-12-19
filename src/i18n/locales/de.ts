@@ -640,6 +640,7 @@ export default {
     exemptDesc: 'Dein heutiges Salat-Ziel wurde als befreit markiert und zählt zu deinem Fortschritt',
     wellDoneTitle: 'Gut gemacht heute!',
     wellDoneDesc: 'Du warst heute bei deinen Gebeten konsequent. Möge Allah deine Bemühungen annehmen.',
+    wellDoneDescGeneral: 'Dein Eintrag ist gespeichert. Möge Allah deine Bemühungen annehmen.',
     reflectionTitle: 'Reflexion für heute',
     reflectionDesc: 'Nicht jeder Tag ist gleich. Morgen ist eine neue Chance.',
     updateAnotherGoal: 'Ein anderes Ziel aktualisieren',
@@ -1065,6 +1066,8 @@ export default {
     notAvailable: "Dieses Buch ist nicht verfügbar.",
     loadingBook: "Buch wird geöffnet…",
     logReading: "Mein Lesen eintragen",
+    continueReading: "Weiterlesen",
+    readSoFar: "{{pct}} % gelesen",
   },
   goalTarget: {
     allFard: "Alle fünf Gebete, jeden Tag",

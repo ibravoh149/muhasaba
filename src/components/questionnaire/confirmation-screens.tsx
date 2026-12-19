@@ -65,12 +65,13 @@ export function ExemptConfirmation({
 export function SuccessConfirmation({
   onUpdateAnother,
   onGoHome,
-}: Readonly<{ onUpdateAnother: () => void; onGoHome: () => void }>) {
+  about = 'prayer',
+}: Readonly<{ onUpdateAnother: () => void; onGoHome: () => void; about?: 'prayer' | 'general' }>) {
   const { t } = useTranslation();
   return (
     <ConfirmationBase
       title={t('questionnaire.wellDoneTitle')}
-      description={t('questionnaire.wellDoneDesc')}
+      description={t(about === 'prayer' ? 'questionnaire.wellDoneDesc' : 'questionnaire.wellDoneDescGeneral')}
       onUpdateAnother={onUpdateAnother}
       onGoHome={onGoHome}
       showConfetti

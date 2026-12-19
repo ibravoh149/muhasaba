@@ -640,6 +640,7 @@ export default {
     exemptDesc: "Ton objectif de Salat d'aujourd'hui a été marqué comme dispensé et comptabilisé dans ta progression",
     wellDoneTitle: 'Bravo aujourd\'hui !',
     wellDoneDesc: "Tu es resté(e) régulier(ère) dans tes prières aujourd'hui. Qu'Allah accepte tes efforts.",
+    wellDoneDescGeneral: "Ton entrée est enregistrée. Qu'Allah accepte tes efforts.",
     reflectionTitle: "Réflexion pour aujourd'hui",
     reflectionDesc: 'Chaque jour est différent. Demain est une nouvelle opportunité.',
     updateAnotherGoal: 'Mettre à jour un autre objectif',
@@ -1065,6 +1066,8 @@ export default {
     notAvailable: "Ce livre n'est pas disponible.",
     loadingBook: "Ouverture du livre…",
     logReading: "Noter ma lecture",
+    continueReading: "Continuer la lecture",
+    readSoFar: "{{pct}} % lu",
   },
   goalTarget: {
     allFard: "Les cinq prières, chaque jour",

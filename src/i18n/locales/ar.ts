@@ -648,6 +648,7 @@ export default {
     exemptDesc: 'تم تصنيف هدف الصلاة اليوم كمعذور واحتسابه ضمن تقدمك',
     wellDoneTitle: 'أحسنت اليوم!',
     wellDoneDesc: 'لقد حافظت على صلواتك اليوم. تقبل الله منك.',
+    wellDoneDescGeneral: 'تم حفظ ما سجّلته. تقبل الله منك.',
     reflectionTitle: 'تأمل اليوم',
     reflectionDesc: 'ليست كل الأيام سواء. غداً فرصة جديدة.',
     updateAnotherGoal: 'تحديث هدف آخر',
@@ -1125,6 +1126,8 @@ export default {
     notAvailable: "هذا الكتاب غير متاح.",
     loadingBook: "جارٍ فتح الكتاب…",
     logReading: "سجّل قراءتي",
+    continueReading: "تابع القراءة",
+    readSoFar: "قرأت {{pct}}٪",
   },
   goalTarget: {
     allFard: "الصلوات الخمس، كل يوم",

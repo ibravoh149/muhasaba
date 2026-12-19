@@ -241,6 +241,7 @@ export function QuranQuestionnaire({
   if (phase === "success") {
     return (
       <SuccessConfirmation
+        about="general"
         onUpdateAnother={() => router.replace("/(tabs)/goals")}
         onGoHome={() => router.replace("/(tabs)/")}
       />

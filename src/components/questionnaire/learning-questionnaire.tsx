@@ -87,6 +87,7 @@ export function LearningQuestionnaire({
   if (done) {
     return (
       <SuccessConfirmation
+        about="general"
         onUpdateAnother={() => router.replace('/(tabs)/goals')}
         onGoHome={() => router.replace('/(tabs)/')}
       />
