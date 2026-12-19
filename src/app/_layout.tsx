@@ -35,6 +35,7 @@ import { TahajjudTimerProvider } from '@/context/tahajjud-timer-context';
 import { usePushNotifications } from '@/hooks/use-push-notifications';
 import i18n from '@/i18n';
 import { useServerReachable } from '@/lib/connection';
+import { flushPendingCheckins } from '@/lib/pending-checkins';
 import { flushPendingLogs } from '@/lib/pending-logs';
 import { persistOptions, queryClient } from '@/lib/query-client';
 
@@ -84,6 +85,7 @@ function SyncOnReconnect() {
     if (!reachable || !accessToken) return;
     let cancelled = false;
     flushPendingLogs()
+      .then(() => flushPendingCheckins())
       .then(() => {
         if (!cancelled) void queryClient.invalidateQueries();
       })

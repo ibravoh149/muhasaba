@@ -11,6 +11,7 @@ import { isSupportedLanguage, SupportedLanguage } from '@/i18n';
 import { api, PENDING_ACCESS_TOKEN, REFRESH_TOKEN_KEY, refreshTokens, setAccessToken, setOnUnauthorized } from '@/lib/api';
 import { setReachable } from '@/lib/connection';
 import { unregisterPushToken } from '@/lib/notifications';
+import { clearPendingCheckins } from '@/lib/pending-checkins';
 import { clearPendingLogs } from '@/lib/pending-logs';
 import { queryClient } from '@/lib/query-client';
 import type { ProfileResponse } from '@/types/user';
@@ -107,7 +108,7 @@ async function loadSnapshot(): Promise<SessionSnapshot | null> {
 
 async function clearLocalData() {
   queryClient.clear();
-  await Promise.all([AsyncStorage.removeItem(SESSION_KEY), clearPendingLogs()]).catch(() => {});
+  await Promise.all([AsyncStorage.removeItem(SESSION_KEY), clearPendingLogs(), clearPendingCheckins()]).catch(() => {});
 }
 
 const initialState: AuthState = {
