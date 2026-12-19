@@ -104,14 +104,14 @@ export default function QuranSurahScreen() {
   );
   const handleSelect = useCallback((chapter: QuranChapter) => openPage(chapter.pages[0]), [openPage]);
 
-  const pageRow = (page: number, title: string, icon: 'bookmark' | 'bookmark-outline' = 'bookmark-outline') => (
+  const pageRow = (page: number, title: string) => (
     <Pressable
-      key={`${icon}-${page}`}
+      key={page}
       style={({ pressed }) => [styles.pageRow, pressed && styles.rowPressed]}
       onPress={() => openPage(page)}
       accessibilityRole="button"
     >
-      <Ionicons name={icon} size={20} color={icon === 'bookmark' ? Palette.accent : Palette.primaryShade3} />
+      <Ionicons name="bookmark-outline" size={20} color={Palette.primaryShade3} />
       <View style={styles.chapterInfo}>
         <ThemedText style={styles.chapterName}>{title}</ThemedText>
         <ThemedText style={styles.chapterMeta}>
@@ -128,7 +128,26 @@ export default function QuranSurahScreen() {
   ) : (
     <>
       {lastPage ? pageRow(lastPage, t('quranReader.continueFromLast')) : null}
-      {bookmarks.map((page) => pageRow(page, t('quranReader.bookmark'), 'bookmark'))}
+      {bookmarks.length > 0 ? (
+        <View style={styles.bookmarkCard}>
+          <Ionicons name="bookmark" size={18} color={Palette.accent} />
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.juzRow}>
+            {bookmarks.map((page) => (
+              <Pressable
+                key={page}
+                style={({ pressed }) => [styles.bookmarkChip, pressed && styles.rowPressed]}
+                onPress={() => openPage(page)}
+                accessibilityRole="button"
+                accessibilityLabel={`${t('quranReader.bookmark')}, ${t('quranReader.pageIndicator', { page })}`}
+              >
+                <ThemedText style={styles.juzLabel}>
+                  {[chapterOfPage(chapters, page)?.name_simple, page].filter(Boolean).join(' · ')}
+                </ThemedText>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
+      ) : null}
       <QuranDownloadCard />
       <ScrollView
         horizontal
@@ -289,6 +308,23 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.medium,
     fontSize: FontSizes.sm,
     color: Palette.white,
+  },
+  bookmarkCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    backgroundColor: Palette.primaryShade1,
+    borderRadius: BorderRadius.lg,
+    paddingVertical: Spacing.sm,
+    paddingStart: Spacing.md,
+    marginBottom: Spacing.md,
+    overflow: 'hidden',
+  },
+  bookmarkChip: {
+    backgroundColor: Palette.background,
+    borderRadius: BorderRadius.full,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
   },
   pageRow: {
     flexDirection: 'row',
