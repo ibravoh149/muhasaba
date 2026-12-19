@@ -383,6 +383,9 @@ export default {
     swipeHint: 'Wischen zum Überspringen · Ziele durchblättern',
   },
   stats: {
+    daysLogged_one: '{{count}} Tag eingetragen',
+    daysLogged_other: '{{count}} Tage eingetragen',
+    noActivity: 'Nichts eingetragen',
     title: 'Aktivitätsverlauf',
     range3M: '3 Monate',
     range1Y: '1 Jahr',

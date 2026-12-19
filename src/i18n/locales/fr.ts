@@ -383,6 +383,9 @@ export default {
     swipeHint: 'Glisse pour passer · parcourir les objectifs',
   },
   stats: {
+    daysLogged_one: '{{count}} jour enregistré',
+    daysLogged_other: '{{count}} jours enregistrés',
+    noActivity: 'Rien enregistré',
     title: "Historique d'activité",
     range3M: '3 mois',
     range1Y: '1 an',

@@ -391,6 +391,13 @@ export default {
     swipeHint: 'اسحب للتخطي · تصفح الأهداف',
   },
   stats: {
+    daysLogged_zero: 'لا أيام مسجّلة',
+    daysLogged_one: 'يوم واحد مسجّل',
+    daysLogged_two: 'يومان مسجّلان',
+    daysLogged_few: '{{count}} أيام مسجّلة',
+    daysLogged_many: '{{count}} يومًا مسجّلًا',
+    daysLogged_other: '{{count}} يوم مسجّل',
+    noActivity: 'لا شيء مسجّل',
     title: 'سجل النشاط',
     range3M: '3 أشهر',
     range1Y: 'سنة',

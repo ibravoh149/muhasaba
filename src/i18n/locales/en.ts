@@ -383,6 +383,9 @@ export default {
     swipeHint: 'Swipe to skip · cycle through goals',
   },
   stats: {
+    daysLogged_one: '{{count}} day logged',
+    daysLogged_other: '{{count}} days logged',
+    noActivity: 'Nothing logged',
     title: 'Activity History',
     range3M: '3 Months',
     range1Y: '1 Year',

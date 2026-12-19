@@ -7,21 +7,13 @@ import { Stack, useRouter } from 'expo-router';
 
 import { Ionicons } from '@expo/vector-icons';
 
+import { scoreToColor } from '@/components/activity-heatmap';
 import { DailySummarySheet } from '@/components/daily-summary-sheet';
-import { RANGE_HEAT_LEVELS } from '@/components/range-heatmap';
 import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
 import { useRangeActivity } from '@/hooks/use-activity';
 import { useUserDeedConfigs } from '@/hooks/use-deed-configs';
 import { flipInRtl } from '@/lib/rtl';
-
-function scoreColor(score: number | undefined): string {
-  if (score === undefined) return Palette.primaryShade1;
-  for (const level of RANGE_HEAT_LEVELS) {
-    if (score <= level.max) return level.color;
-  }
-  return Palette.primary;
-}
 
 function chunk<T>(arr: T[], size: number): T[][] {
   const out: T[][] = [];
@@ -106,14 +98,19 @@ function ActivityCalendarGrid({
                 key={di}
                 style={[
                   gridStyles.dayCell,
-                  { backgroundColor: future ? Palette.primaryShade1 : scoreColor(score) },
+                  { backgroundColor: scoreToColor(future ? 0 : score ?? 0) },
                   isToday && gridStyles.dayCellToday,
                 ]}
                 onPress={() => !future && onDayPress(dateKey)}
                 disabled={future}
               >
                 <ThemedText
-                  style={[gridStyles.dayText, isToday && gridStyles.dayTextToday]}
+                  style={[
+                    gridStyles.dayText,
+                    (future || !score) && gridStyles.dayTextQuiet,
+                    !future && (score ?? 0) > 0.75 && gridStyles.dayTextOnBright,
+                    isToday && !score && gridStyles.dayTextToday,
+                  ]}
                 >
                   {day}
                 </ThemedText>
@@ -152,14 +149,20 @@ const gridStyles = StyleSheet.create({
     fontSize: FontSizes.sm,
     color: Palette.white,
   },
+  dayTextQuiet: { color: Palette.base500 },
+  dayTextOnBright: { fontFamily: Fonts.semiBold, color: Palette.background },
   dayTextToday: {
     fontFamily: Fonts.semiBold,
     color: Palette.accent,
   },
 });
 
-type MonthItem = { year: number; month: number };
-type MonthSection = { title: string; data: MonthItem[] };
+type MonthItem = { year: number; month: number; name: string; daysLogged: number };
+
+function daysLoggedIn(data: Record<string, number>, year: number, month: number): number {
+  const prefix = `${year}-${String(month + 1).padStart(2, '0')}-`;
+  return Object.keys(data).filter((key) => key.startsWith(prefix) && data[key] > 0).length;
+}
 
 export default function StatsScreen() {
   const { t, i18n } = useTranslation();
@@ -178,22 +181,20 @@ export default function StatsScreen() {
   const { data: configs = [] } = useUserDeedConfigs();
   const router = useRouter();
 
-  const monthNames = useMemo(
-    () =>
-      Array.from({ length: 12 }, (_, i) =>
-        new Intl.DateTimeFormat(i18n.language, { month: 'long' }).format(new Date(year, i, 1)),
-      ),
-    [i18n.language, year],
-  );
+  // Newest month first, and no months that have not started yet.
+  const months: MonthItem[] = useMemo(() => {
+    const last = year < currentYear ? 11 : new Date().getMonth();
+    const name = new Intl.DateTimeFormat(i18n.language, { month: 'long' });
+    return Array.from({ length: last + 1 }, (_, i) => last - i).map((month) => ({
+      year,
+      month,
+      name: name.format(new Date(year, month, 1)),
+      daysLogged: daysLoggedIn(data, year, month),
+    }));
+  }, [year, currentYear, i18n.language, data]);
 
-  const sections: MonthSection[] = useMemo(
-    () =>
-      Array.from({ length: 12 }, (_, i) => ({
-        title: monthNames[i],
-        data: [{ year, month: i }],
-      })),
-    [year, monthNames],
-  );
+  const yearTotal = months.reduce((sum, m) => sum + m.daysLogged, 0);
+  const sections = useMemo(() => months.map((month) => ({ month, data: [month] })), [months]);
 
   return (
     <SafeAreaView style={styles.root} edges={['bottom']}>
@@ -218,26 +219,28 @@ export default function StatsScreen() {
         </Pressable>
       </View>
 
+      <ThemedText style={styles.yearTotal}>{t('stats.daysLogged', { count: yearTotal })}</ThemedText>
+
       <SectionList
         sections={sections}
         keyExtractor={(item) => `${item.year}-${item.month}`}
         stickySectionHeadersEnabled
         showsVerticalScrollIndicator={false}
-        renderSectionHeader={({ section: { title } }) => (
+        renderSectionHeader={({ section: { month } }) => (
           <View style={styles.monthHeader}>
-            <ThemedText style={styles.monthLabel}>{title}</ThemedText>
+            <ThemedText style={styles.monthLabel}>{month.name}</ThemedText>
+            <ThemedText style={styles.monthCount}>
+              {month.daysLogged > 0 ? t('stats.daysLogged', { count: month.daysLogged }) : t('stats.noActivity')}
+            </ThemedText>
           </View>
         )}
-        renderItem={({ item }) => (
-          <View style={styles.monthContent}>
-            <ActivityCalendarGrid
-              year={item.year}
-              month={item.month}
-              data={data}
-              onDayPress={setSummaryDate}
-            />
-          </View>
-        )}
+        renderItem={({ item }) =>
+          item.daysLogged > 0 ? (
+            <View style={styles.month}>
+              <ActivityCalendarGrid year={item.year} month={item.month} data={data} onDayPress={setSummaryDate} />
+            </View>
+          ) : null
+        }
         contentContainerStyle={styles.listContent}
       />
 
@@ -272,7 +275,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.lg,
     marginHorizontal: Spacing.lg,
     marginTop: Spacing.md,
-    marginBottom: Spacing.md,
+    marginBottom: Spacing.sm,
     height: 50,
   },
   chevronBtn: {
@@ -291,22 +294,35 @@ const styles = StyleSheet.create({
     minWidth: 56,
     textAlign: 'center',
   },
-  monthHeader: {
-    backgroundColor: Palette.background,
-    paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.lg,
+  yearTotal: {
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.sm,
+    color: Palette.base400,
+    textAlign: 'center',
     paddingBottom: Spacing.sm,
+  },
+  month: {
+    paddingHorizontal: Spacing.lg,
+    paddingBottom: Spacing.sm,
+  },
+  monthHeader: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.md,
+    paddingBottom: Spacing.sm,
+    backgroundColor: Palette.background,
   },
   monthLabel: {
     fontFamily: Fonts.semiBold,
-    fontSize: FontSizes.xs,
-    color: Palette.base500,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
+    fontSize: FontSizes.md,
+    color: Palette.white,
   },
-  monthContent: {
-    paddingHorizontal: Spacing.lg,
-    paddingBottom: Spacing.sm,
+  monthCount: {
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.xs,
+    color: Palette.base400,
   },
   listContent: {
     paddingBottom: Spacing.xl,
