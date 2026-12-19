@@ -1776,17 +1776,39 @@
     deepmerge "^4.3.1"
     svgo "^3.0.2"
 
-"@tanstack/query-core@5.101.2":
-  version "5.101.2"
-  resolved "https://registry.npmjs.org/@tanstack/query-core/-/query-core-5.101.2.tgz"
-  integrity sha512-hH5MLoJhF7KaIGd7q3xTXGXvslI+GYlM1Z/35aSHHWaCJWB7XvTSHYuV3eM7tw+aE0mT/xMro4M4Q9rCGHT0lw==
-
-"@tanstack/react-query@^5.101.2":
-  version "5.101.2"
-  resolved "https://registry.npmjs.org/@tanstack/react-query/-/react-query-5.101.2.tgz"
-  integrity sha512-seDkr6kzGzX1okaaTtZPtgA688CDPlXUz1C6xSg0ESqn04Vuc8tlrYms1s3de+znBqhPVxFRfpAfUf+6XvfPWg==
+"@tanstack/query-async-storage-persister@^5.101.2":
+  version "5.108.9"
+  resolved "https://registry.yarnpkg.com/@tanstack/query-async-storage-persister/-/query-async-storage-persister-5.108.9.tgz#4110668fa8df53aa440d64e907f4d3873d3d1f76"
+  integrity sha512-inZ8QURl+Q1FzHegJt5yZioaRD+sycEcswEutyPkGZRsHzUnunHFhJPdh7qBwZc23J6S/kdkMSlu7ZdhY1jO4g==
   dependencies:
-    "@tanstack/query-core" "5.101.2"
+    "@tanstack/query-core" "5.108.9"
+    "@tanstack/query-persist-client-core" "5.108.9"
+
+"@tanstack/query-core@5.108.9":
+  version "5.108.9"
+  resolved "https://registry.yarnpkg.com/@tanstack/query-core/-/query-core-5.108.9.tgz#52e7004e32025bfd2419d5e4c48cff9066c5ee5f"
+  integrity sha512-ymbA7PTXmWQPAxCnw6FyOzsQuUQih6RbA0SE3hUIVitjIbgR0uni2RBg/hmCs5TiPJlQTidtDfwK6DRUrb7zRw==
+
+"@tanstack/query-persist-client-core@5.108.9":
+  version "5.108.9"
+  resolved "https://registry.yarnpkg.com/@tanstack/query-persist-client-core/-/query-persist-client-core-5.108.9.tgz#de195d475bc2ba9040e5c836ec73405cde578d42"
+  integrity sha512-Jisf2JSieMTdghHZzDa1oopvp64GQxbEQWZG3t0x3yQsl0SjcdtwaUVl/LL0Dqqf7styLDrHjur4g6++F3Ma4g==
+  dependencies:
+    "@tanstack/query-core" "5.108.9"
+
+"@tanstack/react-query-persist-client@^5.101.2":
+  version "5.108.9"
+  resolved "https://registry.yarnpkg.com/@tanstack/react-query-persist-client/-/react-query-persist-client-5.108.9.tgz#8cc6449251a5f15bf6960cf521daa2044aa84a8c"
+  integrity sha512-rwemiMTfwpojkgYEzWct8ApzdR6asla+L+t8Ui/ZBARWPk5Yf5Mvkfqsp7FBC2lqGsBUrmRufAMTSe2YyoATbg==
+  dependencies:
+    "@tanstack/query-persist-client-core" "5.108.9"
+
+"@tanstack/react-query@^5.108.9":
+  version "5.108.9"
+  resolved "https://registry.yarnpkg.com/@tanstack/react-query/-/react-query-5.108.9.tgz#e2e3faca8349382cac921dd5516269d8bdb41b6b"
+  integrity sha512-YXyY8FDAJhBCoHvvHjbNCHsjIOgUMNMMmzrV+SMGzkMrLtxFOgPP7C0bvtEOQhYFmNqWVQa07xf93IbaX8aiww==
+  dependencies:
+    "@tanstack/query-core" "5.108.9"
 
 "@tybys/wasm-util@^0.10.3":
   version "0.10.3"

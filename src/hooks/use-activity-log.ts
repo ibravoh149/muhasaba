@@ -1,23 +1,59 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { CHALLENGE_KEY, CHALLENGE_LISTS_KEY } from '@/hooks/use-challenges';
-import { api } from '@/lib/api';
-import type { LogDeedPayload } from '@/types/deed';
+import { isConnectionError, postLog, queueLog } from '@/lib/pending-logs';
+import type { DailySummary, LogDeedPayload } from '@/types/deed';
 
 export type { LogDeedPayload } from '@/types/deed';
+
+export type LogResult = { queued: boolean };
 
 export function useLogActivity() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (payload: LogDeedPayload) =>
-      api.post('/users-deeds/log', payload),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['heatmap'] });
-      queryClient.invalidateQueries({ queryKey: ['daily-summary'] });
-      queryClient.invalidateQueries({ queryKey: ['user-deed-configs'] });
-      // A log can change challenge progress on the server.
-      queryClient.invalidateQueries({ queryKey: CHALLENGE_LISTS_KEY });
-      queryClient.invalidateQueries({ queryKey: CHALLENGE_KEY });
+    mutationFn: async (payload: LogDeedPayload): Promise<LogResult> => {
+      try {
+        await postLog(payload);
+        return { queued: false };
+      } catch (error) {
+        if (!isConnectionError(error)) throw error;
+        // No connection: keep it on the phone and send it when the server is back.
+        await queueLog(payload);
+        return { queued: true };
+      }
+    },
+    onSuccess: ({ queued }, payload) => {
+      if (queued) {
+        // Show the day as logged from what was just entered; the real figures come on sync.
+        queryClient.setQueryData<DailySummary>(['daily-summary', payload.date], (old) =>
+          old
+            ? {
+                ...old,
+                categories: old.categories.map((c) =>
+                  c.category.id === payload.category_id
+                    ? {
+                        ...c,
+                        status: payload.status ?? 'completed',
+                        value: payload.value ?? null,
+                        logged_at: new Date().toISOString(),
+                      }
+                    : c,
+                ),
+              }
+            : old,
+        );
+        return;
+      }
+      invalidateAfterLog(queryClient);
     },
   });
+}
+
+export function invalidateAfterLog(queryClient: ReturnType<typeof useQueryClient>) {
+  queryClient.invalidateQueries({ queryKey: ['heatmap'] });
+  queryClient.invalidateQueries({ queryKey: ['daily-summary'] });
+  queryClient.invalidateQueries({ queryKey: ['user-deed-configs'] });
+  // A log can change challenge progress on the server.
+  queryClient.invalidateQueries({ queryKey: CHALLENGE_LISTS_KEY });
+  queryClient.invalidateQueries({ queryKey: CHALLENGE_KEY });
 }

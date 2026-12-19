@@ -9,6 +9,8 @@ import { setReachable } from "./connection";
 
 const BASE_URL = API_URL;
 export const REFRESH_TOKEN_KEY = "refresh_token";
+/** Stands in for the access token when the app starts offline with a saved session. */
+export const PENDING_ACCESS_TOKEN = "pending";
 
 let _accessToken: string | null = null;
 let _onUnauthorized: (() => void) | null = null;
@@ -43,8 +45,16 @@ export const api = axios.create({
   headers: { "Content-Type": "application/json" },
 });
 
-api.interceptors.request.use((config) => {
-  if (_accessToken) {
+api.interceptors.request.use(async (config) => {
+  if (_accessToken === PENDING_ACCESS_TOKEN) {
+    // Opened without a connection: get a real token before the first request that can.
+    try {
+      await refreshAccessToken();
+    } catch (error) {
+      if (error instanceof SessionExpiredError) _onUnauthorized?.();
+    }
+  }
+  if (_accessToken && _accessToken !== PENDING_ACCESS_TOKEN) {
     config.headers.Authorization = `Bearer ${_accessToken}`;
   }
   config.headers['Accept-Language'] = i18n.language;

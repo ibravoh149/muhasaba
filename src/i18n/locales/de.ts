@@ -169,6 +169,8 @@ export default {
     hint: 'Überprüfe deine Verbindung und versuche es erneut.',
     retry: 'Erneut versuchen',
     banner: 'Keine Verbindung. Tippe zum Wiederholen.',
+    bannerWaiting_one: 'Keine Verbindung. {{count}} Eintrag wird später gesendet.',
+    bannerWaiting_other: 'Keine Verbindung. {{count}} Einträge werden später gesendet.',
   },
   errors: {
     crashTitle: 'Etwas ist schiefgelaufen',

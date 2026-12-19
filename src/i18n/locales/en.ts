@@ -169,6 +169,8 @@ export default {
     hint: 'Check your connection and try again.',
     retry: 'Try again',
     banner: 'No connection. Tap to retry.',
+    bannerWaiting_one: 'No connection. {{count}} entry will send later.',
+    bannerWaiting_other: 'No connection. {{count}} entries will send later.',
   },
   errors: {
     crashTitle: 'Something went wrong',

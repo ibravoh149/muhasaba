@@ -169,6 +169,8 @@ export default {
     hint: 'Vérifie ta connexion et réessaie.',
     retry: 'Réessayer',
     banner: 'Pas de connexion. Touche pour réessayer.',
+    bannerWaiting_one: 'Pas de connexion. {{count}} entrée sera envoyée plus tard.',
+    bannerWaiting_other: 'Pas de connexion. {{count}} entrées seront envoyées plus tard.',
   },
   errors: {
     crashTitle: 'Un problème est survenu',

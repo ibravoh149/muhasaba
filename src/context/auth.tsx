@@ -8,8 +8,11 @@ import { isAxiosError } from 'axios';
 
 import { useLanguage } from '@/context/language';
 import { isSupportedLanguage, SupportedLanguage } from '@/i18n';
-import { api, REFRESH_TOKEN_KEY, refreshTokens, setAccessToken, setOnUnauthorized } from '@/lib/api';
+import { api, PENDING_ACCESS_TOKEN, REFRESH_TOKEN_KEY, refreshTokens, setAccessToken, setOnUnauthorized } from '@/lib/api';
+import { setReachable } from '@/lib/connection';
 import { unregisterPushToken } from '@/lib/notifications';
+import { clearPendingLogs } from '@/lib/pending-logs';
+import { queryClient } from '@/lib/query-client';
 import type { ProfileResponse } from '@/types/user';
 
 export type User = {
@@ -84,6 +87,28 @@ type AuthContextValue = AuthState & {
 };
 
 const ONBOARDING_KEY = 'onboarding_complete';
+const SESSION_KEY = 'session-snapshot-v1';
+
+// What the app needs to open without the server: who is signed in and how far setup got.
+type SessionSnapshot = { user: User; setupCompleted: boolean; locationSet: boolean };
+
+function saveSnapshot(snapshot: SessionSnapshot) {
+  AsyncStorage.setItem(SESSION_KEY, JSON.stringify(snapshot)).catch(() => {});
+}
+
+async function loadSnapshot(): Promise<SessionSnapshot | null> {
+  try {
+    const raw = await AsyncStorage.getItem(SESSION_KEY);
+    return raw ? (JSON.parse(raw) as SessionSnapshot) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function clearLocalData() {
+  queryClient.clear();
+  await Promise.all([AsyncStorage.removeItem(SESSION_KEY), clearPendingLogs()]).catch(() => {});
+}
 
 const initialState: AuthState = {
   user: null,
@@ -162,6 +187,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
   useEffect(() => {
     setOnUnauthorized(() => {
       deleteRefreshToken().catch(() => {});
+      void clearLocalData();
       dispatch({ type: 'SIGN_OUT' });
     });
   }, []);
@@ -169,6 +195,11 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
   useEffect(() => {
     setAccessToken(state.accessToken);
   }, [state.accessToken]);
+
+  useEffect(() => {
+    if (!state.accessToken || !state.user) return;
+    saveSnapshot({ user: state.user, setupCompleted: state.setupCompleted, locationSet: state.locationSet });
+  }, [state.accessToken, state.user, state.setupCompleted, state.locationSet]);
 
   const restoreSession = useCallback(async () => {
     // ── Step 1: local reads — no network involved, never throw for connectivity ──
@@ -212,10 +243,24 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
       });
     } catch (error) {
       if (isAxiosError(error) && !error.response) {
-        // Server unreachable — keep the session, surface an offline state
-        dispatch({ type: 'RESTORE_OFFLINE', hasOnboarded });
+        setReachable(false);
+        const snapshot = await loadSnapshot();
+        if (snapshot?.setupCompleted) {
+          // Server unreachable, but this phone knows the account: open with saved data.
+          dispatch({
+            type: 'RESTORE_TOKEN',
+            accessToken: PENDING_ACCESS_TOKEN,
+            user: snapshot.user,
+            hasOnboarded,
+            setupCompleted: true,
+            locationSet: snapshot.locationSet,
+          });
+        } else {
+          dispatch({ type: 'RESTORE_OFFLINE', hasOnboarded });
+        }
       } else {
         // 401 / bad token — clear it and require re-login
+        await clearLocalData();
         await deleteRefreshToken();
         dispatch({ type: 'RESTORE_FAILED', hasOnboarded });
       }
@@ -254,6 +299,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
           // best-effort — clear local state regardless
         }
         await deleteRefreshToken();
+        await clearLocalData();
         dispatch({ type: 'SIGN_OUT' });
       },
       completeOnboarding: async () => {

@@ -169,6 +169,12 @@ export default {
     hint: 'تحقق من اتصالك وحاول مجددًا.',
     retry: 'حاول مجددًا',
     banner: 'لا يوجد اتصال. اضغط للمحاولة مجددًا.',
+    bannerWaiting_zero: 'لا يوجد اتصال.',
+    bannerWaiting_one: 'لا يوجد اتصال. سيُرسل إدخال واحد لاحقًا.',
+    bannerWaiting_two: 'لا يوجد اتصال. سيُرسل إدخالان لاحقًا.',
+    bannerWaiting_few: 'لا يوجد اتصال. ستُرسل {{count}} إدخالات لاحقًا.',
+    bannerWaiting_many: 'لا يوجد اتصال. سيُرسل {{count}} إدخالًا لاحقًا.',
+    bannerWaiting_other: 'لا يوجد اتصال. سيُرسل {{count}} إدخال لاحقًا.',
   },
   errors: {
     crashTitle: 'حدث خطأ ما',

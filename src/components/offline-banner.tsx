@@ -3,16 +3,21 @@ import { ActivityIndicator, AppState, Pressable, StyleSheet } from 'react-native
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useSegments } from 'expo-router';
+
 import { Ionicons } from '@expo/vector-icons';
 
 import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
 import { checkConnection, useServerReachable } from '@/lib/connection';
+import { usePendingLogCount } from '@/lib/pending-logs';
 
 const RECHECK_MS = 10_000;
 // Sits just under the header row so screen titles and back buttons stay usable.
 const BELOW_HEADER = 56;
+// The main tabs have no header row, so there it floats above the tab bar instead.
+const ABOVE_TAB_BAR = 64;
 
 /** A small pill at the top of every screen while the server can't be reached. */
 export function OfflineBanner() {
@@ -21,6 +26,9 @@ export function OfflineBanner() {
   const reachable = useServerReachable();
   const { isOffline } = useAuth();
   const [checking, setChecking] = useState(false);
+  const onTabs = useSegments()[0] === '(tabs)';
+  const waiting = usePendingLogCount();
+  const label = waiting > 0 ? t('offline.bannerWaiting', { count: waiting }) : t('offline.banner');
 
   useEffect(() => {
     if (reachable) return;
@@ -45,18 +53,18 @@ export function OfflineBanner() {
 
   return (
     <Pressable
-      style={[styles.pill, { top: insets.top + BELOW_HEADER }]}
+      style={[styles.pill, onTabs ? { bottom: insets.bottom + ABOVE_TAB_BAR } : { top: insets.top + BELOW_HEADER }]}
       onPress={retry}
       disabled={checking}
       accessibilityRole="button"
-      accessibilityLabel={t('offline.banner')}
+      accessibilityLabel={label}
     >
       {checking ? (
         <ActivityIndicator size="small" color={Palette.white} />
       ) : (
         <Ionicons name="cloud-offline-outline" size={16} color={Palette.white} />
       )}
-      <ThemedText style={styles.text}>{t('offline.banner')}</ThemedText>
+      <ThemedText style={styles.text}>{label}</ThemedText>
     </Pressable>
   );
 }

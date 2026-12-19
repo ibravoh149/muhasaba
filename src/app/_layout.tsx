@@ -19,13 +19,14 @@ import {
 } from '@expo-google-fonts/dm-sans';
 import { MadimiOne_400Regular } from '@expo-google-fonts/madimi-one';
 import { Orbitron_700Bold } from '@expo-google-fonts/orbitron';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 
 import { AdhanNotificationManager } from '@/components/adhan-notification-manager';
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { FloatingTimerBar } from '@/components/floating-timer-bar';
 import { OfflineBanner } from '@/components/offline-banner';
 import { ThemedText } from '@/components/themed-text';
+import { STACK_ANIMATION } from '@/constants/motion';
 import { BorderRadius, Fonts, FontSizes, LineHeights, Palette, Spacing } from '@/constants/theme';
 import { AuthProvider, useAuth } from '@/context/auth';
 import { LanguageProvider } from '@/context/language';
@@ -33,7 +34,9 @@ import { QuranSessionProvider } from '@/context/quran-session-context';
 import { TahajjudTimerProvider } from '@/context/tahajjud-timer-context';
 import { usePushNotifications } from '@/hooks/use-push-notifications';
 import i18n from '@/i18n';
-import { queryClient } from '@/lib/query-client';
+import { useServerReachable } from '@/lib/connection';
+import { flushPendingLogs } from '@/lib/pending-logs';
+import { persistOptions, queryClient } from '@/lib/query-client';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -68,6 +71,27 @@ function NotificationDeepLinker() {
       router.push({ pathname: '/(screens)/challenge-detail', params: { id: data.challenge_id } });
     }
   }, [response, accessToken, router]);
+
+  return null;
+}
+
+/** Sends what was logged offline, then refreshes what is on screen, whenever the server is reachable again. */
+function SyncOnReconnect() {
+  const reachable = useServerReachable();
+  const { accessToken } = useAuth();
+
+  useEffect(() => {
+    if (!reachable || !accessToken) return;
+    let cancelled = false;
+    flushPendingLogs()
+      .then(() => {
+        if (!cancelled) void queryClient.invalidateQueries();
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [reachable, accessToken]);
 
   return null;
 }
@@ -138,7 +162,7 @@ export default function RootLayout() {
   if (!fontsLoaded) return null;
 
   return (
-    <QueryClientProvider client={queryClient}>
+    <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
       <SafeAreaProvider>
         <GestureHandlerRootView style={{ flex: 1 }}>
           <ThemeProvider value={APP_THEME}>
@@ -148,10 +172,11 @@ export default function RootLayout() {
                   <QuranSessionProvider>
                     <PushNotificationRegistrar />
                     <NotificationDeepLinker />
+                    <SyncOnReconnect />
                     <AdhanNotificationManager />
                     <SplashController fontsLoaded={fontsLoaded} />
                     <OfflineGate>
-                      <Stack screenOptions={{ headerShown: false }} />
+                      <Stack screenOptions={{ headerShown: false, animation: STACK_ANIMATION }} />
                     </OfflineGate>
                     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
                       <FloatingTimerBar />
@@ -164,7 +189,7 @@ export default function RootLayout() {
           </ThemeProvider>
         </GestureHandlerRootView>
       </SafeAreaProvider>
-    </QueryClientProvider>
+    </PersistQueryClientProvider>
   );
 }
 
