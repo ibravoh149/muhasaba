@@ -1,7 +1,13 @@
+import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
+
+function toAmount(text: string): number | null {
+  const amount = Number.parseInt(text, 10);
+  return Number.isNaN(amount) || amount <= 0 ? null : amount;
+}
 
 /** Quick amounts as chips, with a number field for anything else. */
 export function AmountPicker({
@@ -19,19 +25,26 @@ export function AmountPicker({
   otherPlaceholder: string;
   onOtherFocus?: () => void;
 }>) {
-  const isPreset = value !== null && presets.includes(value);
-  const otherText = value === null || isPreset ? '' : String(value);
+  const [text, setText] = useState('');
+  if (toAmount(text) !== value) {
+    const shown = value === null || presets.includes(value) ? '' : String(value);
+    if (shown !== text) setText(shown);
+  }
+  const typing = text.length > 0;
 
   return (
     <View style={styles.root}>
       <View style={styles.chips}>
         {presets.map((amount) => {
-          const on = value === amount;
+          const on = !typing && value === amount;
           return (
             <Pressable
               key={amount}
               style={[styles.chip, on && styles.chipOn]}
-              onPress={() => onChange(amount)}
+              onPress={() => {
+                setText('');
+                onChange(amount);
+              }}
               accessibilityRole="radio"
               accessibilityState={{ checked: on }}
             >
@@ -41,16 +54,17 @@ export function AmountPicker({
         })}
       </View>
       <TextInput
-        style={[styles.input, otherText.length > 0 && styles.inputOn]}
+        style={[styles.input, typing && styles.inputOn]}
         placeholder={otherPlaceholder}
         placeholderTextColor={Palette.base500}
         keyboardType="number-pad"
         maxLength={4}
-        value={otherText}
+        value={text}
         onFocus={onOtherFocus}
-        onChangeText={(text) => {
-          const amount = Number.parseInt(text.replaceAll(/\D/g, ''), 10);
-          onChange(Number.isNaN(amount) || amount <= 0 ? null : amount);
+        onChangeText={(next) => {
+          const digits = next.split(/[.,]/)[0].replaceAll(/\D/g, '');
+          setText(digits);
+          onChange(toAmount(digits));
         }}
       />
     </View>
