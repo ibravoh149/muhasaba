@@ -15,6 +15,7 @@ import { Stack, useRouter } from 'expo-router';
 
 import { Ionicons } from '@expo/vector-icons';
 
+import { Skeleton } from '@/components/motion';
 import { ThemedButton } from '@/components/themed-button';
 import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
@@ -118,7 +119,13 @@ export default function LibraryScreen() {
           </ScrollView>
         ) : null}
 
-        {books.isPending ? <ActivityIndicator color={Palette.primary} style={styles.loading} /> : null}
+        {books.isPending ? (
+          <View style={styles.grid}>
+            {[0, 1, 2, 3].map((i) => (
+              <Skeleton key={i} width="47%" height={230} radius={BorderRadius.lg} />
+            ))}
+          </View>
+        ) : null}
 
         {books.isError && list.length === 0 ? (
           <View style={styles.message}>
@@ -180,9 +187,6 @@ const styles = StyleSheet.create({
   chipTextActive: {
     fontFamily: Fonts.semiBold,
     color: Palette.background,
-  },
-  loading: {
-    marginTop: Spacing.xl,
   },
   message: {
     alignItems: 'center',

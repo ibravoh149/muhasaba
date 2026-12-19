@@ -8,6 +8,7 @@ import { Stack, useRouter } from 'expo-router';
 
 import { Ionicons } from '@expo/vector-icons';
 
+import { SkeletonList } from '@/components/motion';
 import { PersonAvatar } from '@/components/person-avatar';
 import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
@@ -112,7 +113,7 @@ export default function InboxScreen() {
     <>
       <Stack.Screen options={{ title: t('inbox.title') }} />
       {inbox.isPending ? (
-        <ActivityIndicator style={styles.loading} color={Palette.primary} />
+        <SkeletonList rowHeight={72} />
       ) : (
         <FlatList
           data={items}
@@ -159,7 +160,6 @@ export default function InboxScreen() {
 }
 
 const styles = StyleSheet.create({
-  loading: { marginTop: Spacing.xl },
   content: {
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.sm,

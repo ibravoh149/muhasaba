@@ -2,6 +2,7 @@ import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { Confetti } from '@/components/confetti';
+import { Appear } from '@/components/motion';
 import { ThemedButton } from '@/components/themed-button';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts, FontSizes, LineHeights, Palette, Spacing } from '@/constants/theme';
@@ -23,14 +24,14 @@ function ConfirmationBase({
   return (
     <View style={styles.screen}>
       {showConfetti && <Confetti />}
-      <View style={styles.body}>
+      <Appear style={styles.body}>
         {!showConfetti && (
           <Image source={require('@/assets/images/cut-moon.png')} style={styles.moon} resizeMode="contain" />
         )}
         <ThemedText style={styles.title}>{title}</ThemedText>
         <ThemedText style={styles.description}>{description}</ThemedText>
-      </View>
-      <View style={styles.footer}>
+      </Appear>
+      <Appear index={3} style={styles.footer}>
         <ThemedButton
           label={t('questionnaire.updateAnotherGoal')}
           onPress={onUpdateAnother}
@@ -39,7 +40,7 @@ function ConfirmationBase({
         <Pressable onPress={onGoHome} hitSlop={8}>
           <ThemedText style={styles.goHome}>{t('questionnaire.goToHome')}</ThemedText>
         </Pressable>
-      </View>
+      </Appear>
     </View>
   );
 }

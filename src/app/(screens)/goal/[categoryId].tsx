@@ -18,6 +18,7 @@ import { ActivityHeatmap } from "@/components/activity-heatmap";
 import { BottomSheet } from "@/components/bottom-sheet";
 import { DailySummarySheet } from "@/components/daily-summary-sheet";
 import { CATEGORY_IMAGES } from "@/components/goal-config/category-images";
+import { Appear, PressableScale } from "@/components/motion";
 import { ProgressBar } from "@/components/progress-bar";
 import { ThemedButton } from "@/components/themed-button";
 import { ThemedText } from "@/components/themed-text";
@@ -94,7 +95,7 @@ function GoalSwitcherSheet({
   );
 }
 
-// Module-level ref — lets GoalMenuButton be passed directly to headerRight (no inline arrow)
+// Module-level ref — lets the header button be a stable function (no inline arrow)
 // without needing props. Safe because only one GoalDetailScreen is ever mounted at a time.
 const goalMenuCallback = { current: undefined as (() => void) | undefined };
 
@@ -105,6 +106,8 @@ function GoalMenuButton() {
     </Pressable>
   );
 }
+
+const renderGoalMenuButton = () => <GoalMenuButton />;
 
 export default function GoalDetailScreen() {
   const { t, i18n } = useTranslation();
@@ -198,7 +201,7 @@ export default function GoalDetailScreen() {
   return (
     <View style={styles.screen}>
       <Stack.Screen
-        options={{ title: t(`goals.${categoryKey}`), headerRight: GoalMenuButton }}
+        options={{ title: t(`goals.${categoryKey}`), headerRight: renderGoalMenuButton }}
       />
 
       <ScrollView
@@ -206,7 +209,7 @@ export default function GoalDetailScreen() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        <Pressable style={styles.goalCard} onPress={() => setSwitcherVisible(true)} accessibilityRole="button">
+        <PressableScale style={styles.goalCard} onPress={() => setSwitcherVisible(true)} accessibilityRole="button">
           {goalImage ? (
             <Image source={goalImage} style={styles.goalImage} />
           ) : (
@@ -222,7 +225,7 @@ export default function GoalDetailScreen() {
             </View>
             <ProgressBar progress={progress} height={6} fillColor={Palette.primaryShade3} />
           </View>
-        </Pressable>
+        </PressableScale>
 
         <Pressable style={styles.targetRow} onPress={handleEditConfig} accessibilityRole="button">
           <View style={styles.targetText}>
@@ -232,7 +235,7 @@ export default function GoalDetailScreen() {
           <ThemedText style={styles.link}>{t("goalDetail.changeTarget")}</ThemedText>
         </Pressable>
 
-        <View>
+        <Appear index={1}>
           <ThemedText style={styles.sectionLabel}>{t("goalDetail.days")}</ThemedText>
           <ActivityHeatmap
             data={activityData}
@@ -246,7 +249,7 @@ export default function GoalDetailScreen() {
             isLoading={activityLoading}
             showLegend
           />
-        </View>
+        </Appear>
 
         {recentDays.length > 0 ? (
           <View>

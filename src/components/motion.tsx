@@ -6,6 +6,7 @@ import {
   type PressableProps,
   type StyleProp,
   StyleSheet,
+  View,
   type ViewStyle,
 } from 'react-native';
 import Animated, {
@@ -18,7 +19,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { BorderRadius, Palette } from '@/constants/theme';
+import { BorderRadius, Palette, Spacing } from '@/constants/theme';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -120,7 +121,26 @@ export function Skeleton({
   );
 }
 
+/** A stack of placeholder rows for a list that is still loading. */
+export function SkeletonList({
+  rows = 6,
+  rowHeight = 64,
+  style,
+}: Readonly<{ rows?: number; rowHeight?: number; style?: StyleProp<ViewStyle> }>) {
+  return (
+    <View style={[styles.list, style]}>
+      {Array.from({ length: rows }, (_, i) => (
+        <Skeleton key={i} height={rowHeight} />
+      ))}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  list: {
+    gap: Spacing.sm,
+    padding: Spacing.lg,
+  },
   skeleton: {
     backgroundColor: Palette.base700,
   },

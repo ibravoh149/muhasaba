@@ -1,5 +1,6 @@
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import type { ReactNode } from 'react';
+import Animated, { Easing, SlideInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Ionicons } from '@expo/vector-icons';
@@ -26,7 +27,7 @@ export function BottomSheet({
     <Modal
       visible={visible}
       transparent
-      animationType="slide"
+      animationType="fade"
       statusBarTranslucent
       onRequestClose={onClose}
     >
@@ -42,7 +43,8 @@ export function BottomSheet({
        * flex:1 children (e.g. a ScrollView in AddGoalSheet) a defined
        * dimension to fill, preventing them from collapsing to 0px.
        */}
-      <View
+      <Animated.View
+        entering={SlideInDown.duration(300).easing(Easing.out(Easing.cubic))}
         style={[
           styles.sheet,
           maxHeight !== undefined ? { height: maxHeight } : undefined,
@@ -60,7 +62,7 @@ export function BottomSheet({
           <View style={styles.handle} />
         )}
         {children}
-      </View>
+      </Animated.View>
     </Modal>
   );
 }

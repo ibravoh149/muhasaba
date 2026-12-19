@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   FlatList,
   ListRenderItem,
   Pressable,
@@ -16,6 +15,7 @@ import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-rou
 
 import { Ionicons } from '@expo/vector-icons';
 
+import { SkeletonList } from '@/components/motion';
 import { ProgressBar } from '@/components/progress-bar';
 import { QuranDownloadCard, QuranSavedLink } from '@/components/quran-download-card';
 import { ThemedText } from '@/components/themed-text';
@@ -238,11 +238,7 @@ export default function QuranSurahScreen() {
         )}
       </View>
 
-      {isPending && (
-        <View style={styles.center}>
-          <ActivityIndicator color={Palette.primary} />
-        </View>
-      )}
+      {isPending && <SkeletonList rows={8} rowHeight={56} />}
 
       {isError && (
         <View style={styles.center}>

@@ -10,6 +10,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { ApprovalBadge, PrivateBadge } from '@/components/challenge-card';
 import { ChallengeNotFound } from '@/components/challenge-not-found';
+import { Skeleton } from '@/components/motion';
 import { PersonAvatar } from '@/components/person-avatar';
 import { ProgressBar } from '@/components/progress-bar';
 import { ReportSheet } from '@/components/report-sheet';
@@ -214,13 +215,18 @@ export default function ChallengeDetailScreen() {
     return (
       <>
         <Stack.Screen options={{ title: '' }} />
-        <View style={styles.centered}>
-          {loading ? (
-            <ActivityIndicator color={Palette.primary} />
-          ) : (
+        {loading ? (
+          <View style={styles.skeletons}>
+            <Skeleton height={180} radius={BorderRadius.lg} />
+            <Skeleton height={24} width="60%" />
+            <Skeleton height={72} />
+            <Skeleton height={72} />
+          </View>
+        ) : (
+          <View style={styles.centered}>
             <ThemedText style={styles.errorText}>{t(getApiError(loadError))}</ThemedText>
-          )}
-        </View>
+          </View>
+        )}
       </>
     );
   }
@@ -832,6 +838,7 @@ const styles = StyleSheet.create({
   rankFirst: { color: Palette.accent },
   flex: { flex: 1 },
   pct: { fontFamily: Fonts.bold, fontSize: FontSizes.sm, color: Palette.white },
+  skeletons: { padding: Spacing.lg, gap: Spacing.md },
   centered: {
     flex: 1,
     alignItems: 'center',
