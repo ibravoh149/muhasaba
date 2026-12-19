@@ -772,8 +772,6 @@ export default {
     challengesCreatedLabel_one: '{{count}} Herausforderung erstellt',
     challengesCreatedLabel_other: '{{count}} Herausforderungen erstellt',
     challengeGoalLabel: 'Ziel der Herausforderung',
-    yourProgressLabel: 'Dein Fortschritt',
-    daysCompletedLabel: '{{completed}}/{{total}} Tage abgeschlossen',
     streakLabel: 'Serie',
     dayOfLabel: 'Tag {{day}} von {{total}}',
     completedOnLabel: 'Abgeschlossen am {{date}}',

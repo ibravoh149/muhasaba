@@ -800,8 +800,6 @@ export default {
     challengesCreatedLabel_many: '{{count}} تحديًا منشأً',
     challengesCreatedLabel_other: '{{count}} تحدٍّ منشأ',
     challengeGoalLabel: 'هدف التحدي',
-    yourProgressLabel: 'تقدمك',
-    daysCompletedLabel: '{{completed}}/{{total}} يوم مكتمل',
     streakLabel: 'سلسلة',
     dayOfLabel: 'اليوم {{day}} من {{total}}',
     completedOnLabel: 'أُكمل في {{date}}',

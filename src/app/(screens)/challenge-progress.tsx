@@ -1,11 +1,10 @@
 import { useMemo } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Image } from 'expo-image';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 
-import { Ionicons } from '@expo/vector-icons';
 import { format } from 'date-fns';
 
 import { ChallengeNotFound } from '@/components/challenge-not-found';
@@ -24,7 +23,6 @@ import { useChallenge, useProgressCalendar } from '@/hooks/use-challenges';
 import { useUserDeedConfigs } from '@/hooks/use-deed-configs';
 import { isNotFoundError } from '@/lib/api-error';
 import {
-  challengeImage,
   dateOnly,
   durationDays,
   formatShortDate,
@@ -97,6 +95,7 @@ export default function ChallengeProgressScreen() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: challenge, error: challengeError } = useChallenge(id);
   const { data: calendar, isPending } = useProgressCalendar(id);
@@ -148,39 +147,26 @@ export default function ChallengeProgressScreen() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        {/* ── Header image ── */}
-        <Image source={challengeImage(category?.key)} style={styles.headerImage} contentFit="cover" contentPosition="top" />
-
-        {/* ── Progress section ── */}
-        <ThemedText style={styles.sectionLabel}>{t('challenges.yourProgressLabel')}</ThemedText>
-
         <View style={styles.progressCard}>
-          <ThemedText style={styles.progressPct}>{progressPct}%</ThemedText>
-          <ProgressBar progress={progressPct} height={8} fillColor={Palette.primaryShade3} />
-          <ThemedText style={styles.progressSummary}>
-            {t('challenges.daysCompletedLabel', { completed: calendar.days_hit, total: calendar.days_scheduled })}
-            {' · '}
-            {calendar.state === 'completed'
-              ? t('challengeProgress.completed')
-              : t('challengeDetail.neededToComplete', { count: calendar.days_required })}
-          </ThemedText>
-          <View style={styles.progressStats}>
-            <View style={styles.progressStat}>
-              <Ionicons name="calendar-outline" size={16} color={Palette.base400} />
-              <View>
-                <ThemedText style={styles.progressStatLabel}>{t('challenges.startsStat')}</ThemedText>
-                <ThemedText style={styles.progressStatValue}>{formatShortDate(challenge.start_date, lang)}</ThemedText>
-              </View>
+          <View style={styles.progressTop}>
+            <View>
+              <ThemedText style={styles.progressPct}>{progressPct}%</ThemedText>
+              <ThemedText style={styles.muted}>{t('challengeLeaderboard.yourProgress')}</ThemedText>
             </View>
-            <View style={styles.progressStat}>
-              <Ionicons name="time-outline" size={16} color={Palette.base400} />
-              <View>
-                <ThemedText style={styles.progressStatLabel}>{t('challenges.durationStat')}</ThemedText>
-                <ThemedText style={styles.progressStatValue}>
-                  {t('challenges.durationDays', { count: durationDays(challenge.start_date, challenge.end_date) })}
-                </ThemedText>
-              </View>
-            </View>
+            <ThemedText style={styles.muted}>
+              {t('challengeLeaderboard.daysDone', { completed: calendar.days_hit, total: calendar.days_scheduled })}
+            </ThemedText>
+          </View>
+          <ProgressBar progress={progressPct} height={6} fillColor={Palette.primaryShade3} />
+          <View style={styles.progressBottom}>
+            <ThemedText style={styles.muted}>
+              {calendar.state === 'completed'
+                ? t('challengeProgress.completed')
+                : t('challengeDetail.neededToComplete', { count: calendar.days_required })}
+            </ThemedText>
+            <ThemedText style={styles.muted}>
+              {`${formatShortDate(challenge.start_date, lang)} – ${formatShortDate(challenge.end_date, lang)}`}
+            </ThemedText>
           </View>
         </View>
 
@@ -237,15 +223,12 @@ export default function ChallengeProgressScreen() {
             </View>
           ))}
         </View>
+      </ScrollView>
 
-        {/* ── CTA ── */}
+      <View style={[styles.ctaContainer, { paddingBottom: insets.bottom + Spacing.md }]}>
         {canUpdateToday ? (
-          <ThemedButton
-            label={t('challengeDetail.updateTodayBtn')}
-            onPress={() => openLog(category)}
-          />
+          <ThemedButton label={t('challengeDetail.updateTodayBtn')} onPress={() => openLog(category)} />
         ) : null}
-
         <Pressable
           style={styles.viewDetailsLink}
           onPress={() => router.push({ pathname: '/(screens)/challenge-detail', params: { id: challenge.id } })}
@@ -253,9 +236,7 @@ export default function ChallengeProgressScreen() {
         >
           <ThemedText style={styles.viewDetailsText}>{t('challengeDetail.viewChallengeDetailsLink')}</ThemedText>
         </Pressable>
-
-        <View style={styles.bottomSpacer} />
-      </ScrollView>
+      </View>
     </>
   );
 }
@@ -265,12 +246,6 @@ export default function ChallengeProgressScreen() {
 const styles = StyleSheet.create({
   scroll: { flex: 1 },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  progressSummary: {
-    fontFamily: Fonts.medium,
-    fontSize: FontSizes.sm,
-    color: Palette.base300,
-    textAlign: 'center',
-  },
   gridCellUpcoming: {
     borderWidth: 1,
     borderColor: Palette.base700,
@@ -287,54 +262,19 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.md,
+    paddingBottom: Spacing.lg,
   },
 
-  headerImage: {
-    width: '100%',
-    height: 180,
-    borderRadius: BorderRadius.lg,
-  },
-
-  sectionLabel: {
-    fontFamily: Fonts.semiBold,
-    fontSize: FontSizes.sm,
-    color: Palette.white,
-  },
-
-  // ── Progress card ──
   progressCard: {
     backgroundColor: Palette.primaryShade1,
-    borderRadius: BorderRadius.lg,
+    borderRadius: BorderRadius.xl,
     padding: Spacing.md,
-    gap: Spacing.md,
-  },
-  progressPct: {
-    fontFamily: Fonts.bold,
-    fontSize: FontSizes.xxl,
-    lineHeight: FontSizes.xxl * 1.3,
-    color: Palette.white,
-    textAlign: 'center',
-  },
-  progressStats: {
-    flexDirection: 'row',
-    gap: Spacing.xl,
-  },
-  progressStat: {
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: Spacing.sm,
   },
-  progressStatLabel: {
-    fontFamily: Fonts.regular,
-    fontSize: FontSizes.xxs,
-    color: Palette.base400,
-  },
-  progressStatValue: {
-    fontFamily: Fonts.semiBold,
-    fontSize: FontSizes.sm,
-    color: Palette.white,
-  },
-
+  progressTop: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
+  progressBottom: { flexDirection: 'row', justifyContent: 'space-between', gap: Spacing.sm },
+  progressPct: { fontFamily: Fonts.bold, fontSize: 32, lineHeight: 38, color: Palette.white },
+  muted: { fontFamily: Fonts.regular, fontSize: FontSizes.xs, color: Palette.base400 },
 
   // ── Calendar ──
   dayHeaders: {
@@ -373,8 +313,10 @@ const styles = StyleSheet.create({
   // ── Legend ──
   legend: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'center',
-    gap: Spacing.md,
+    columnGap: Spacing.md,
+    rowGap: Spacing.sm,
   },
   legendItem: {
     flexDirection: 'row',
@@ -392,16 +334,21 @@ const styles = StyleSheet.create({
     color: Palette.base400,
   },
 
-  // ── View details link ──
+  ctaContainer: {
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.md,
+    gap: Spacing.sm,
+    backgroundColor: Palette.background,
+    borderTopWidth: 1,
+    borderTopColor: Palette.primaryShade1,
+  },
   viewDetailsLink: {
     alignItems: 'center',
-    paddingVertical: Spacing.xs,
+    paddingBottom: Spacing.xs,
   },
   viewDetailsText: {
     fontFamily: Fonts.medium,
     fontSize: FontSizes.sm,
-    color: Palette.warm,
+    color: Palette.base400,
   },
-
-  bottomSpacer: { height: Spacing.lg },
 });
