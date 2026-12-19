@@ -307,6 +307,8 @@ export default {
     thisMonth: 'هذا الشهر',
     ongoingGoals: 'الأهداف الجارية لهذا الشهر',
     allGoodDeeds: 'جميع أعمالك الصالحة',
+    allGoals: "كل الأهداف",
+    nothingDueToday: "لا شيء مطلوب اليوم",
     progressThisMonth: '{{pct}}% هذا الشهر',
     activityTitle: 'النشاط',
     activitySubtitle: 'مدى انتظامك هذا الشهر عبر جميع الأهداف. اضغط على أي يوم لعرض التفاصيل.',

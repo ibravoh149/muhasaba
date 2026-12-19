@@ -307,6 +307,8 @@ export default {
     thisMonth: 'This Month',
     ongoingGoals: 'Ongoing Goals for this month',
     allGoodDeeds: 'All your Good Deeds',
+    allGoals: "All goals",
+    nothingDueToday: "Nothing due today",
     progressThisMonth: '{{pct}}% this month',
     activityTitle: 'Activity',
     activitySubtitle: 'Your overall consistency this month across all Goals. Tap any day to view details.',

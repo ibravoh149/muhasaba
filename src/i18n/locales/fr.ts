@@ -307,6 +307,8 @@ export default {
     thisMonth: 'Ce mois-ci',
     ongoingGoals: 'Objectifs en cours ce mois-ci',
     allGoodDeeds: 'Tous tes bons actes',
+    allGoals: "Tous les objectifs",
+    nothingDueToday: "Rien de prévu aujourd'hui",
     progressThisMonth: '{{pct}}% ce mois-ci',
     activityTitle: 'Activité',
     activitySubtitle: 'Ta régularité globale ce mois-ci sur tous tes objectifs. Appuie sur un jour pour voir les détails.',

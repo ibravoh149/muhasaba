@@ -96,6 +96,7 @@ export default function HomeScreen() {
           isLoading={isLoading}
           horizontal={!!hasActivity}
           onNavigate={navigateToConfig}
+          onLog={(config) => router.push(`/(questionnaire)/${config.id}?categoryKey=${config.category_id.key}`)}
           onViewAll={() => router.push("/(tabs)/goals")}
         />
 
@@ -107,7 +108,7 @@ export default function HomeScreen() {
             onMonthChange={(y, m) => { setActivityYear(y); setActivityMonth(m); }}
             onCellPress={setSummaryDate}
             isLoading={activityLoading}
-            subtitle={t("dashboard.activitySubtitle")}
+            label={t("dashboard.thisMonth")}
             showLegend={Platform.OS === "android"}
           />
         )}
@@ -142,7 +143,7 @@ export const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: Spacing.lg,
-    gap: Spacing.sm,
+    gap: Spacing.md,
   },
   greeting: {
     gap: Spacing.xs,
