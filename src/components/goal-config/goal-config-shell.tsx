@@ -32,7 +32,7 @@ export function GoalConfigShell({
         contentContainerStyle={styles.screenContent}
         showsVerticalScrollIndicator={false}
       >
-        {!!heroImage && <Image source={heroImage} style={styles.heroImage} contentFit="contain" />}
+        {!!heroImage && <Image source={heroImage} style={styles.heroImage} contentFit="cover" />}
         {children}
       </ScrollView>
       <View style={styles.footer}>{footer}</View>
@@ -43,9 +43,11 @@ export function GoalConfigShell({
 const styles = StyleSheet.create({
   root: { flex: 1 },
   heroImage: {
-    width: 180,
-    height: 180,
+    width: 96,
+    height: 96,
+    borderRadius: 48,
     alignSelf: 'center',
+    marginTop: Spacing.sm,
   },
   screen: {
     flex: 1,
