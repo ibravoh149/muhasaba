@@ -1,12 +1,14 @@
 import { Stack } from 'expo-router';
 
 import { BackButton } from '@/components/back-button';
+import { STACK_ANIMATION } from '@/constants/motion';
 import { Fonts, FontSizes, Palette } from '@/constants/theme';
 
 export default function GoalConfigLayout() {
   return (
     <Stack
       screenOptions={{
+        animation: STACK_ANIMATION,
         headerStyle: { backgroundColor: Palette.background },
         headerTintColor: Palette.white,
         headerShadowVisible: false,

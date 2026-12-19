@@ -23,6 +23,8 @@ export default function AppTabs() {
     <Tabs
       screenOptions={{
         headerShown: false,
+        animation: "fade",
+        sceneStyle: { backgroundColor: Palette.background },
         tabBarStyle: {
           backgroundColor: Palette.background,
           borderTopWidth: StyleSheet.hairlineWidth,
