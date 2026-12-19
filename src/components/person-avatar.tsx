@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Image } from 'expo-image';
@@ -16,15 +17,18 @@ function initials(name: string) {
   );
 }
 
-// A person's photo, or their initials when they have none.
+// A person's photo, or their initials when they have none or it fails to load.
 export function PersonAvatar({
   uri,
   name,
   size = 40,
 }: Readonly<{ uri?: string | null; name: string; size?: number }>) {
   const box = { width: size, height: size };
-  if (uri) {
-    return <Image source={{ uri }} style={[styles.avatar, box]} contentFit="cover" />;
+  const [failedUri, setFailedUri] = useState<string | null>(null);
+  if (uri && uri !== failedUri) {
+    return (
+      <Image source={{ uri }} style={[styles.avatar, box]} contentFit="cover" onError={() => setFailedUri(uri)} />
+    );
   }
   return (
     <View style={[styles.avatar, styles.fallback, box]}>
