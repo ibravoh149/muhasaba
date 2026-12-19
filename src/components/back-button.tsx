@@ -15,3 +15,7 @@ export function BackButton() {
     </Pressable>
   );
 }
+
+// The navigator calls header options as plain functions inside its own header, so a
+// component with hooks must be rendered as an element, not handed over directly.
+export const renderBackButton = () => <BackButton />;

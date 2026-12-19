@@ -31,6 +31,8 @@ function ReturnToGoalButton() {
   );
 }
 
+const renderReturnToGoalButton = () => <ReturnToGoalButton />;
+
 function GenericConfigPlaceholder({ categoryKey }: Readonly<{ categoryKey: string }>) {
   const { t } = useTranslation();
   const heroImage = CATEGORY_IMAGES[categoryKey];
@@ -86,7 +88,7 @@ export default function GoalConfigScreen() {
   return (
     <>
       <Stack.Screen
-        options={returnToGoalId ? { headerLeft: ReturnToGoalButton } : undefined}
+        options={returnToGoalId ? { headerLeft: renderReturnToGoalButton } : undefined}
       />
       {content}
     </>
