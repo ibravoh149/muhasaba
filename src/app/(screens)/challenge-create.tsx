@@ -29,6 +29,7 @@ import { useUserDeedConfigs } from '@/hooks/use-deed-configs';
 import { getApiError } from '@/lib/api-error';
 import { dateOnly } from '@/lib/challenge-display';
 import { hasTarget, isChallengeGoal } from '@/lib/challenge-goals';
+import { flipInRtl } from '@/lib/rtl';
 import type { ChallengeFrequency, LeaderboardMode } from '@/types/challenge';
 
 type Visibility = 'public' | 'private';
@@ -112,6 +113,39 @@ function SelectorRow({
       </Pressable>
       {hint ? <ThemedText style={styles.fieldHint}>{hint}</ThemedText> : null}
     </View>
+  );
+}
+
+function SettingRow({
+  icon,
+  label,
+  value,
+  hint,
+  onPress,
+  last,
+}: Readonly<{
+  icon: string;
+  label: string;
+  value: string;
+  hint?: string;
+  onPress?: () => void;
+  last?: boolean;
+}>) {
+  return (
+    <Pressable
+      style={({ pressed }) => [styles.settingRow, !last && styles.settingRowBorder, pressed && styles.settingRowPressed]}
+      onPress={onPress}
+      disabled={!onPress}
+      accessibilityRole="button"
+    >
+      <Ionicons name={icon as never} size={18} color={Palette.primaryShade3} />
+      <View style={styles.settingText}>
+        <ThemedText style={styles.settingLabel}>{label}</ThemedText>
+        {hint ? <ThemedText style={styles.settingHint}>{hint}</ThemedText> : null}
+      </View>
+      <ThemedText style={styles.settingValue} numberOfLines={2}>{value}</ThemedText>
+      {onPress ? <Ionicons name="chevron-forward" size={16} color={Palette.base500} style={flipInRtl} /> : null}
+    </Pressable>
   );
 }
 
@@ -566,57 +600,61 @@ export default function ChallengeCreateScreen() {
           ) : null}
         </SelectorRow>
 
-        <SelectorRow
-          label={t('challengeCreate.startDateLabel')}
-          placeholder={t('challengeCreate.selectDate')}
-          onPress={datesLocked ? undefined : () => setStartPickerVisible(true)}
-          icon="calendar-outline"
-        >
-          {startDate ? <ThemedText style={styles.selectorValue}>{formatDate(startDate)}</ThemedText> : null}
-        </SelectorRow>
+        <View style={styles.pair}>
+          <View style={styles.pairItem}>
+            <SelectorRow
+              label={t('challengeCreate.startDateLabel')}
+              placeholder={t('challengeCreate.selectDate')}
+              onPress={datesLocked ? undefined : () => setStartPickerVisible(true)}
+              icon="calendar-outline"
+            >
+              {startDate ? <ThemedText style={styles.selectorValue}>{formatDate(startDate)}</ThemedText> : null}
+            </SelectorRow>
+          </View>
+          <View style={styles.pairItem}>
+            <SelectorRow
+              label={t('challengeCreate.endDateLabel')}
+              placeholder={t('challengeCreate.selectDate')}
+              onPress={
+                datesLocked
+                  ? undefined
+                  : () => {
+                      setEndPickerVisible(true);
+                      setEndDateReset(false);
+                    }
+              }
+              icon="calendar-outline"
+            >
+              {endDate ? <ThemedText style={styles.selectorValue}>{formatDate(endDate)}</ThemedText> : null}
+            </SelectorRow>
+          </View>
+        </View>
+        {endDateReset && !endDate ? (
+          <ThemedText style={styles.fieldHint}>{t('challengeCreate.endDateResetHint')}</ThemedText>
+        ) : null}
 
-        <SelectorRow
-          label={t('challengeCreate.endDateLabel')}
-          placeholder={t('challengeCreate.selectDate')}
-          onPress={
-            datesLocked
-              ? undefined
-              : () => {
-                  setEndPickerVisible(true);
-                  setEndDateReset(false);
-                }
-          }
-          icon="calendar-outline"
-          hint={endDateReset && !endDate ? t('challengeCreate.endDateResetHint') : undefined}
-        >
-          {endDate ? <ThemedText style={styles.selectorValue}>{formatDate(endDate)}</ThemedText> : null}
-        </SelectorRow>
-
-        <SelectorRow
-          label={t('challengeCreate.scheduleLabel')}
-          placeholder=""
-          onPress={fridayOnly || datesLocked ? undefined : () => setSheet('schedule')}
-          hint={fridayOnly ? t('challengeCreate.scheduleFridaysHint') : lockedHint}
-        >
-          <Ionicons name="repeat-outline" size={16} color={Palette.primaryShade3} />
-          <ThemedText style={styles.selectorValue}>{scheduleLabel()}</ThemedText>
-        </SelectorRow>
-
-        <SelectorRow label={t('challengeCreate.visibilityLabel')} placeholder="" onPress={() => setSheet('visibility')}>
-          <Ionicons
-            name={visibility === 'public' ? 'globe-outline' : 'lock-closed-outline'}
-            size={16}
-            color={Palette.primaryShade3}
+        <View style={styles.group}>
+          <SettingRow
+            icon="repeat-outline"
+            label={t('challengeCreate.scheduleLabel')}
+            value={scheduleLabel()}
+            hint={fridayOnly ? t('challengeCreate.scheduleFridaysHint') : lockedHint}
+            onPress={fridayOnly || datesLocked ? undefined : () => setSheet('schedule')}
           />
-          <ThemedText style={styles.selectorValue}>
-            {t(visibility === 'public' ? 'challengeCreate.publicOption' : 'challengeCreate.privateOption')}
-          </ThemedText>
-        </SelectorRow>
-
-        <SelectorRow label={t('challengeCreate.leaderboardLabel')} placeholder="" onPress={() => setSheet('leaderboard')}>
-          <Ionicons name="podium-outline" size={16} color={Palette.primaryShade3} />
-          <ThemedText style={styles.selectorValue}>{t(`challengeCreate.leaderboard_${leaderboardMode}`)}</ThemedText>
-        </SelectorRow>
+          <SettingRow
+            icon={visibility === 'public' ? 'globe-outline' : 'lock-closed-outline'}
+            label={t('challengeCreate.visibilityLabel')}
+            value={t(visibility === 'public' ? 'challengeCreate.publicOption' : 'challengeCreate.privateOption')}
+            onPress={() => setSheet('visibility')}
+          />
+          <SettingRow
+            icon="podium-outline"
+            label={t('challengeCreate.leaderboardLabel')}
+            value={t(`challengeCreate.leaderboard_${leaderboardMode}`)}
+            onPress={() => setSheet('leaderboard')}
+            last
+          />
+        </View>
       </ScrollView>
 
       <View style={[styles.ctaContainer, { paddingBottom: insets.bottom + Spacing.md }]}>
@@ -704,6 +742,49 @@ const styles = StyleSheet.create({
 
   // ── Fields ──
   field: { gap: Spacing.xs },
+  pair: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+  },
+  pairItem: { flex: 1 },
+  group: {
+    borderRadius: BorderRadius.lg,
+    backgroundColor: Palette.primaryShade1,
+    paddingHorizontal: Spacing.md,
+  },
+  settingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    paddingVertical: Spacing.md,
+  },
+  settingRowBorder: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: Palette.base700,
+  },
+  settingRowPressed: { opacity: 0.7 },
+  settingText: {
+    flex: 1,
+    gap: 2,
+  },
+  settingLabel: {
+    fontFamily: Fonts.medium,
+    fontSize: FontSizes.sm,
+    color: Palette.white,
+  },
+  settingHint: {
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.xs,
+    color: Palette.base400,
+  },
+  settingValue: {
+    flexShrink: 1,
+    maxWidth: '50%',
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.sm,
+    color: Palette.base400,
+    textAlign: 'right',
+  },
   fieldLabel: {
     fontFamily: Fonts.medium,
     fontSize: FontSizes.sm,
