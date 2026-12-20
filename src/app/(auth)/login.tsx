@@ -77,7 +77,7 @@ export default function LoginScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <Pressable style={styles.back} hitSlop={8}></Pressable>
+        <View style={styles.back} />
 
         <View style={styles.content}>
           <View style={styles.heading}>

@@ -76,17 +76,15 @@ type SocialButtonProps = {
   icon: Provider;
   label: string;
   onPress: () => void;
-  style?: object;
 };
 
 function SocialButton({
   icon,
   label,
   onPress,
-  style,
 }: Readonly<SocialButtonProps>) {
   return (
-    <Pressable style={[styles.socialBtn, style]} onPress={onPress}>
+    <Pressable style={styles.socialBtn} onPress={onPress}>
       <Image
         source={SOCIAL_ICONS[icon]}
         style={styles.socialIcon}
@@ -199,7 +197,6 @@ export function SocialAuth({ onSuccess, onError }: Readonly<SocialAuthProps>) {
         onPress={() => {
           void open("google");
         }}
-        style={styles.googleBtn}
       />
       <SocialButton
         icon="facebook"
@@ -207,7 +204,6 @@ export function SocialAuth({ onSuccess, onError }: Readonly<SocialAuthProps>) {
         onPress={() => {
           void open("facebook");
         }}
-        style={styles.facebookBtn}
       />
     </>
   );
@@ -222,20 +218,11 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.lg,
     borderWidth: 1,
     borderColor: Palette.base700,
-    backgroundColor: Palette.secondaryTint,
+    backgroundColor: Palette.primaryShade1,
     height: 52,
   },
   appleBtn: {
     height: 52,
-  },
-  googleBtn: {
-    backgroundColor: Palette.background,
-    borderColor: Palette.primary,
-  },
-  facebookBtn: {
-    backgroundColor: "transparent",
-    borderColor: Palette.accent,
-    borderWidth: 0.5,
   },
   socialIcon: {
     width: 20,

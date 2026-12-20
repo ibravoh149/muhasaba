@@ -97,7 +97,7 @@ export default function RegisterScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <Pressable style={styles.back} hitSlop={8}></Pressable>
+        <View style={styles.back} />
 
         <View style={styles.content}>
           <ThemedText type="subtitle" style={styles.title}>
