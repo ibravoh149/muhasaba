@@ -1,5 +1,13 @@
-import { useState } from 'react';
-import { Animated, StyleSheet, useWindowDimensions } from 'react-native';
+import { StyleSheet, useWindowDimensions } from 'react-native';
+import type { ReactNode } from 'react';
+import Animated, {
+  Extrapolation,
+  interpolate,
+  type SharedValue,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useSharedValue,
+} from 'react-native-reanimated';
 
 import { ActivityHeatmap } from '@/components/activity-heatmap';
 import { BorderRadius, Palette, Spacing } from '@/constants/theme';
@@ -8,6 +16,27 @@ interface MonthEntry {
   year: number;
   month: number;
   data: Record<string, number>;
+}
+
+function StackCard({
+  scrollY,
+  top,
+  height,
+  children,
+}: Readonly<{
+  scrollY: SharedValue<number>;
+  top: number;
+  height: number;
+  children: ReactNode;
+}>) {
+  // Peek cards appear at 96% scale, growing to 100% as they scroll into focus
+  const scaleStyle = useAnimatedStyle(() => ({
+    transform: [
+      { scale: interpolate(scrollY.value, [top - height, top], [0.96, 1], Extrapolation.CLAMP) },
+    ],
+  }));
+
+  return <Animated.View style={[styles.card, { top, height }, scaleStyle]}>{children}</Animated.View>;
 }
 
 export function MonthCardStack({
@@ -22,16 +51,15 @@ export function MonthCardStack({
   // Leave ~30% of screen for the next card to peek in from the bottom
   const cardHeight = Math.min(440, Math.max(300, windowHeight * 0.68));
 
-  // Stable Animated.Value via useState to satisfy React Compiler
-  const [scrollY] = useState(() => new Animated.Value(0));
+  const scrollY = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((e) => {
+    scrollY.set(e.contentOffset.y);
+  });
 
   return (
     <Animated.ScrollView
       contentContainerStyle={{ height: months.length * cardHeight }}
-      onScroll={Animated.event(
-        [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-        { useNativeDriver: true },
-      )}
+      onScroll={onScroll}
       scrollEventThrottle={16}
       showsVerticalScrollIndicator={false}
     >
@@ -45,21 +73,12 @@ export function MonthCardStack({
         const i = months.length - 1 - reversedIdx;
         const naturalTop = i * cardHeight;
 
-        // Peek cards appear at 96% scale, growing to 100% as they scroll into focus
-        const scale = scrollY.interpolate({
-          inputRange: [naturalTop - cardHeight, naturalTop],
-          outputRange: [0.96, 1],
-          extrapolate: 'clamp',
-        });
-
         return (
-          <Animated.View
+          <StackCard
             key={`${m.year}-${m.month}`}
-            style={[
-              styles.card,
-              { top: naturalTop, height: cardHeight },
-              { transform: [{ scale }] },
-            ]}
+            scrollY={scrollY}
+            top={naturalTop}
+            height={cardHeight}
           >
             <ActivityHeatmap
               data={m.data}
@@ -69,7 +88,7 @@ export function MonthCardStack({
               onCellPress={onCellPress}
               showNavArrows={false}
             />
-          </Animated.View>
+          </StackCard>
         );
       })}
     </Animated.ScrollView>

@@ -1,6 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
-import { Animated, Easing, Modal, Pressable, StyleSheet, View } from "react-native";
+import { Modal, Pressable, StyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
+import Animated, {
+  cancelAnimation,
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from "react-native-reanimated";
 
 import { Ionicons } from "@expo/vector-icons";
 
@@ -170,22 +178,20 @@ export function ActivityHeatmap({
     setMonthPickerVisible(true);
   }
 
-  const [gridOpacityAnim] = useState(() => new Animated.Value(1));
+  const gridOpacity = useSharedValue(1);
 
   useEffect(() => {
     if (isLoading) {
-      Animated.loop(
-        Animated.sequence([
-          Animated.timing(gridOpacityAnim, { toValue: 0.3, duration: 600, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-          Animated.timing(gridOpacityAnim, { toValue: 1, duration: 600, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-        ]),
-      ).start();
+      gridOpacity.set(
+        withRepeat(withTiming(0.3, { duration: 600, easing: Easing.inOut(Easing.ease) }), -1, true),
+      );
     } else {
-      gridOpacityAnim.stopAnimation();
-      Animated.timing(gridOpacityAnim, { toValue: 1, duration: 200, useNativeDriver: true }).start();
+      gridOpacity.set(withTiming(1, { duration: 200 }));
     }
-    return () => gridOpacityAnim.stopAnimation();
-  }, [isLoading, gridOpacityAnim]);
+    return () => cancelAnimation(gridOpacity);
+  }, [isLoading, gridOpacity]);
+
+  const gridOpacityStyle = useAnimatedStyle(() => ({ opacity: gridOpacity.value }));
 
   const dayLabels = useMemo(
     () =>
@@ -308,7 +314,7 @@ export function ActivityHeatmap({
           ))}
         </View>
 
-        <Animated.View style={[styles.grid, { opacity: gridOpacityAnim }]}>
+        <Animated.View style={[styles.grid, gridOpacityStyle]}>
           {weeks.map((week, wi) => {
             const rowKey = week.find((d) => d !== null) ?? `row-${wi}`;
             return (

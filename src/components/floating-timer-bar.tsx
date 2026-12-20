@@ -1,13 +1,16 @@
 import { useEffect, useState } from "react";
-import {
-  Animated,
-  PanResponder,
-  Pressable,
-  StyleSheet,
-  View,
-} from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import Animated, {
+  cancelAnimation,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { scheduleOnRN } from "react-native-worklets";
 
 import { usePathname, useRouter } from "expo-router";
 
@@ -34,41 +37,7 @@ const HIDDEN_TAB_WIDTH = 42;
 // How far the bar must be dragged horizontally from its default position before snapping
 const SNAP_X_THRESHOLD = 120;
 
-// Module-level so the React Compiler never sees ref access during render,
-// and the bar's position persists across screen transitions.
-const pan = new Animated.ValueXY();
-const pulseAnim = new Animated.Value(1);
-
-let currentPanX = 0;
-let currentPanY = 0;
-pan.addListener(({ x, y }) => {
-  currentPanX = x;
-  currentPanY = y;
-});
-
 type HiddenSide = "left" | "right";
-
-const panResponder = PanResponder.create({
-  onStartShouldSetPanResponder: () => false,
-  onStartShouldSetPanResponderCapture: () => false,
-  onMoveShouldSetPanResponder: (_, { dx, dy }) =>
-    Math.abs(dx) > 6 || Math.abs(dy) > 6,
-  onMoveShouldSetPanResponderCapture: (_, { dx, dy }) =>
-    Math.abs(dx) > 6 || Math.abs(dy) > 6,
-  onPanResponderGrant: () => {
-    pan.extractOffset();
-  },
-  onPanResponderMove: Animated.event([null, { dx: pan.x, dy: pan.y }], {
-    useNativeDriver: false,
-  }),
-  // snapCallback is set by the component after mount
-  onPanResponderRelease: () => {
-    pan.flattenOffset();
-    panResponder.__snapCallback?.();
-  },
-}) as ReturnType<typeof PanResponder.create> & {
-  __snapCallback?: () => void;
-};
 
 export function FloatingTimerBar() {
   const { t } = useTranslation();
@@ -94,45 +63,50 @@ export function FloatingTimerBar() {
 
   const topBase = insets.top + NAV_HEADER_HEIGHT + Spacing.xs;
 
-  // Wire snap callback so the module-level pan responder can call setState
-  useEffect(() => {
-    panResponder.__snapCallback = () => {
-      if (currentPanX < -SNAP_X_THRESHOLD) {
-        setHiddenSide("left");
-        setIsHidden(true);
-      } else if (currentPanX > SNAP_X_THRESHOLD) {
-        setHiddenSide("right");
-        setIsHidden(true);
-      }
-    };
-    return () => {
-      panResponder.__snapCallback = undefined;
-    };
-  }, []);
+  // The bar is mounted once in the root layout, so its position survives screen changes.
+  const panX = useSharedValue(0);
+  const panY = useSharedValue(0);
+  const startX = useSharedValue(0);
+  const startY = useSharedValue(0);
+  const pulse = useSharedValue(1);
+
+  function hideTo(side: HiddenSide) {
+    setHiddenSide(side);
+    setIsHidden(true);
+  }
+
+  const dragGesture = Gesture.Pan()
+    .minDistance(6)
+    .onStart(() => {
+      startX.set(panX.get());
+      startY.set(panY.get());
+    })
+    .onUpdate((e) => {
+      panX.set(startX.get() + e.translationX);
+      panY.set(startY.get() + e.translationY);
+    })
+    .onEnd(() => {
+      if (panX.get() < -SNAP_X_THRESHOLD) scheduleOnRN(hideTo, "left");
+      else if (panX.get() > SNAP_X_THRESHOLD) scheduleOnRN(hideTo, "right");
+    });
 
   // Blinking pulse when hidden and running
   useEffect(() => {
     if (isHidden && isRunning) {
-      const loop = Animated.loop(
-        Animated.sequence([
-          Animated.timing(pulseAnim, {
-            toValue: 0.15,
-            duration: 700,
-            useNativeDriver: true,
-          }),
-          Animated.timing(pulseAnim, {
-            toValue: 1,
-            duration: 700,
-            useNativeDriver: true,
-          }),
-        ]),
-      );
-      loop.start();
-      return () => loop.stop();
+      pulse.set(withRepeat(withTiming(0.15, { duration: 700 }), -1, true));
+    } else {
+      pulse.set(1);
     }
-    pulseAnim.setValue(1);
-    return undefined;
-  }, [isHidden, isRunning]);
+    return () => cancelAnimation(pulse);
+  }, [isHidden, isRunning, pulse]);
+
+  const barStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: panX.value }, { translateY: panY.value }],
+  }));
+  const tabStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: panY.value }],
+  }));
+  const pulseStyle = useAnimatedStyle(() => ({ opacity: pulse.value }));
 
   if (!isVisible) return null;
 
@@ -157,7 +131,7 @@ export function FloatingTimerBar() {
 
   function handleExpand() {
     // Reset pan so bar snaps back to its default centered position
-    pan.setValue({ x: 0, y: currentPanY });
+    panX.set(0);
     setIsHidden(false);
   }
 
@@ -165,68 +139,67 @@ export function FloatingTimerBar() {
   if (isHidden) {
     const isLeft = hiddenSide === "left";
     return (
-      <Animated.View
-        style={[
-          styles.hiddenTab,
-          isLeft ? styles.hiddenTabLeft : styles.hiddenTabRight,
-          isStopped && styles.hiddenTabStopped,
-          { top: topBase, transform: [{ translateY: pan.y }] },
-        ]}
-        {...panResponder.panHandlers}
-      >
-        <Pressable style={styles.hiddenTabInner} onPress={handleExpand}>
-          <Ionicons
-            name={isLeft ? "chevron-forward" : "chevron-back"}
-            size={14}
-            color={Palette.base300}
-          />
-          <Animated.View
-            style={[
-              styles.hiddenDot,
-              isRunning ? styles.dotRunning : styles.dotStopped,
-              { opacity: pulseAnim },
-            ]}
-          />
-        </Pressable>
-      </Animated.View>
+      <GestureDetector gesture={dragGesture}>
+        <Animated.View
+          style={[
+            styles.hiddenTab,
+            isLeft ? styles.hiddenTabLeft : styles.hiddenTabRight,
+            isStopped && styles.hiddenTabStopped,
+            { top: topBase },
+            tabStyle,
+          ]}
+        >
+          <Pressable style={styles.hiddenTabInner} onPress={handleExpand}>
+            <Ionicons
+              name={isLeft ? "chevron-forward" : "chevron-back"}
+              size={14}
+              color={Palette.base300}
+            />
+            <Animated.View
+              style={[
+                styles.hiddenDot,
+                isRunning ? styles.dotRunning : styles.dotStopped,
+                pulseStyle,
+              ]}
+            />
+          </Pressable>
+        </Animated.View>
+      </GestureDetector>
     );
   }
 
   return (
-    <Animated.View
-      style={[
-        styles.bar,
-        isStopped && styles.barStopped,
-        { top: topBase, transform: [{ translateX: pan.x }, { translateY: pan.y }] },
-      ]}
-      {...panResponder.panHandlers}
-    >
-      {/* Main tappable area */}
-      <Pressable style={styles.barContent} onPress={handleNavigate}>
-        <View style={[styles.dot, isStopped ? styles.dotStopped : styles.dotRunning]} />
-        <View style={styles.textBlock}>
-          <ThemedText style={styles.label}>{barLabel}</ThemedText>
-          {!isStopped && (
-            <ThemedText style={styles.elapsed}>{formatElapsed(elapsedSeconds)}</ThemedText>
-          )}
-        </View>
-        <ThemedText style={styles.tapHint}>{t("questionnaire.tahajjud.tapToView")}</ThemedText>
-      </Pressable>
-
-      <View style={styles.divider} />
-
-      {/* Hide button */}
-      <Pressable
-        style={styles.hideBtn}
-        onPress={() => {
-          setHiddenSide("right");
-          setIsHidden(true);
-        }}
-        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+    <GestureDetector gesture={dragGesture}>
+      <Animated.View
+        style={[styles.bar, isStopped && styles.barStopped, { top: topBase }, barStyle]}
       >
-        <Ionicons name="chevron-forward" size={16} color={Palette.base400} style={flipInRtl} />
-      </Pressable>
-    </Animated.View>
+        {/* Main tappable area */}
+        <Pressable style={styles.barContent} onPress={handleNavigate}>
+          <View style={[styles.dot, isStopped ? styles.dotStopped : styles.dotRunning]} />
+          <View style={styles.textBlock}>
+            <ThemedText style={styles.label}>{barLabel}</ThemedText>
+            {!isStopped && (
+              <ThemedText style={styles.elapsed}>{formatElapsed(elapsedSeconds)}</ThemedText>
+            )}
+          </View>
+          <ThemedText style={styles.tapHint}>{t("questionnaire.tahajjud.tapToView")}</ThemedText>
+        </Pressable>
+
+        <View style={styles.divider} />
+
+        {/* Hide button */}
+        <Pressable
+          style={styles.hideBtn}
+          onPress={() => {
+            setHiddenSide("right");
+            setIsHidden(true);
+          }}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        >
+          <Ionicons name="chevron-forward" size={16} color={Palette.base400} style={flipInRtl} />
+        </Pressable>
+      </Animated.View>
+    </GestureDetector>
   );
 }
 
