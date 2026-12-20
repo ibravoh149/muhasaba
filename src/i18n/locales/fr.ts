@@ -1046,6 +1046,8 @@ export default {
     dua: 'Qu\'Allah l\'accepte et accorde la constance.',
   },
   challengeCompleted: {
+    endedTitle: "Défi clôturé",
+    endedSubtitle: "« {{title}} » est arrivé à son terme. Tu as enregistré {{hit}} jours sur {{scheduled}}, il en fallait {{required}} pour le réussir.",
     completedBadge: 'Réussi',
     shareMessageNoRank: 'J\'ai réussi le défi « {{title}} » sur Muhasaba : {{hit}} jours sur {{scheduled}} !',
     screenTitle: 'Défi terminé',

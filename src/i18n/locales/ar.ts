@@ -1114,6 +1114,8 @@ export default {
     dua: 'تقبّل الله منك ورزقك الثبات.',
   },
   challengeCompleted: {
+    endedTitle: "انتهى التحدي",
+    endedSubtitle: "انتهى تحدي '{{title}}'. سجّلت {{hit}} من {{scheduled}} يومًا، وكان المطلوب لإتمامه {{required}}.",
     completedBadge: 'مكتمل',
     shareMessageNoRank: 'أتممت تحدي "{{title}}" على محاسبة: {{hit}} من {{scheduled}} يومًا!',
     screenTitle: 'اكتمل التحدي',

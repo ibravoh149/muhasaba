@@ -1046,6 +1046,8 @@ export default {
     dua: 'Möge Allah es annehmen und Standhaftigkeit schenken.',
   },
   challengeCompleted: {
+    endedTitle: "Herausforderung beendet",
+    endedSubtitle: "'{{title}}' ist zu Ende. Du hast {{hit}} von {{scheduled}} Tagen eingetragen, {{required}} wären zum Abschließen nötig gewesen.",
     completedBadge: 'Geschafft',
     shareMessageNoRank: 'Ich habe die Herausforderung \'{{title}}\' auf Muhasaba abgeschlossen: {{hit}} von {{scheduled}} Tagen!',
     screenTitle: 'Herausforderung abgeschlossen',

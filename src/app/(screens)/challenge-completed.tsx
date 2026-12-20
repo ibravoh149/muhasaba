@@ -84,6 +84,7 @@ export default function ChallengeCompletedScreen() {
 
   const progress = challenge.myProgress;
   const daysHit = progress?.days_hit ?? 0;
+  const reached = !!progress?.is_completed && daysHit >= progress.days_required;
   const completionPct = progress?.days_scheduled ? Math.round((daysHit / progress.days_scheduled) * 100) : 0;
   const myEntry = board && board.mode !== 'group' ? board.docs.find((e) => e.user_id === user?.id) : undefined;
   const rank = board?.mode === 'ranked' ? (myEntry?.rank ?? null) : null;
@@ -117,12 +118,27 @@ export default function ChallengeCompletedScreen() {
       >
         {/* ── Trophy header ── */}
         <View style={styles.header}>
-          <Image source={TROPHY_IMAGE} style={styles.trophy} contentFit="contain" />
-          <ThemedText style={styles.completedTitle}>{t('challengeCompleted.title')}</ThemedText>
-          <ThemedText style={styles.completedSubtitle}>
-            {t('challengeCompleted.subtitle', { title: challenge.title })}
+          {reached ? (
+            <Image source={TROPHY_IMAGE} style={styles.trophy} contentFit="contain" />
+          ) : (
+            <View style={styles.endedIcon}>
+              <Ionicons name="flag-outline" size={36} color={Palette.primaryShade3} />
+            </View>
+          )}
+          <ThemedText style={styles.completedTitle}>
+            {t(reached ? 'challengeCompleted.title' : 'challengeCompleted.endedTitle')}
           </ThemedText>
-          {completedAt ? (
+          <ThemedText style={styles.completedSubtitle}>
+            {reached
+              ? t('challengeCompleted.subtitle', { title: challenge.title })
+              : t('challengeCompleted.endedSubtitle', {
+                  title: challenge.title,
+                  hit: daysHit,
+                  scheduled: progress?.days_scheduled ?? 0,
+                  required: progress?.days_required ?? 0,
+                })}
+          </ThemedText>
+          {reached && completedAt ? (
             <View style={styles.datePill}>
               <Ionicons name="calendar-outline" size={14} color={Palette.primaryShade3} />
               <ThemedText style={styles.dateText}>
@@ -134,8 +150,12 @@ export default function ChallengeCompletedScreen() {
 
         {/* ── Rank + stats ── */}
         <View style={styles.statsCard}>
-          <RankBadge rank={rank} />
-          <View style={styles.statsDivider} />
+          {reached || rank != null ? (
+            <>
+              <RankBadge rank={rank} />
+              <View style={styles.statsDivider} />
+            </>
+          ) : null}
           <View style={styles.statsList}>
             <View style={styles.statItem}>
               <ThemedText style={styles.statValue}>{completionPct}%</ThemedText>
@@ -154,7 +174,7 @@ export default function ChallengeCompletedScreen() {
           </View>
         </View>
 
-        {progress?.is_completed ? (
+        {reached && progress ? (
           <View ref={certificateRef} collapsable={false}>
           <ChallengeCertificate
             name={[user?.firstName, user?.lastName].filter(Boolean).join(' ')}
@@ -179,12 +199,14 @@ export default function ChallengeCompletedScreen() {
             onPress={() => router.push({ pathname: '/(screens)/challenge-leaderboard', params: { id: challenge.id } })}
             icon={<Ionicons name="trophy-outline" size={16} color={Palette.white} />}
           />
-          <ThemedButton
-            label={t('challengeCompleted.shareBtn')}
-            onPress={handleShare}
-            variant="secondary"
-            icon={<Ionicons name="share-outline" size={16} color={Palette.primaryShade3} />}
-          />
+          {reached ? (
+            <ThemedButton
+              label={t('challengeCompleted.shareBtn')}
+              onPress={handleShare}
+              variant="secondary"
+              icon={<Ionicons name="share-outline" size={16} color={Palette.primaryShade3} />}
+            />
+          ) : null}
           <ThemedButton
             label={t('challengeCompleted.repeatBtn')}
             onPress={() => router.push({ pathname: '/(screens)/challenge-create', params: { repeatId: challenge.id } })}
@@ -224,6 +246,14 @@ const styles = StyleSheet.create({
   trophy: {
     width: 140,
     height: 140,
+  },
+  endedIcon: {
+    width: 88,
+    height: 88,
+    borderRadius: BorderRadius.full,
+    backgroundColor: Palette.primaryShade1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   completedTitle: {
     fontFamily: Fonts.bold,
