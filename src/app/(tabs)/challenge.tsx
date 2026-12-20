@@ -551,6 +551,8 @@ function CreatedPage({ width, bottomInset }: Readonly<{ width: number; bottomIns
       <PressableScale
         style={[styles.fab, { bottom: bottomInset + Spacing.lg }]}
         onPress={() => router.push('/(screens)/challenge-create')}
+        accessibilityRole="button"
+        accessibilityLabel={t('challenges.createChallengeBtn')}
       >
         <Ionicons name="add" size={26} color={Palette.background} />
       </PressableScale>

@@ -20,7 +20,7 @@ import { api, type TokenResponse } from "@/lib/api";
 import { getApiError } from "@/lib/api-error";
 
 const schema = z.object({
-  email: z.string().trim().pipe(z.email({ message: "validation.invalidEmail" })),
+  email: z.string().trim().min(1, { message: "validation.required" }).pipe(z.email({ message: "validation.invalidEmail" })),
   password: z.string().min(1, { message: "validation.required" }),
 });
 
@@ -64,7 +64,7 @@ export default function LoginScreen() {
       await signIn(data.access_token, data.refresh_token);
       router.replace(data.onboarding_completed ? "/(tabs)" : "/(setup)");
     } catch (e) {
-      Alert.alert(t("common.error"), t(getApiError(e) as never));
+      Alert.alert(t("auth.signInFailedTitle"), t(getApiError(e) as never));
     } finally {
       setIsSubmitting(false);
     }
@@ -136,6 +136,7 @@ export default function LoginScreen() {
                 onPress={() => router.push("/(auth)/forgot-password")}
                 style={styles.forgotRow}
                 hitSlop={8}
+                accessibilityRole="link"
               >
                 <ThemedText style={styles.forgot}>
                   {t("auth.forgotPassword")}
@@ -158,6 +159,7 @@ export default function LoginScreen() {
               <Pressable
                 onPress={() => router.replace("/(auth)/register")}
                 hitSlop={8}
+                accessibilityRole="link"
               >
                 <ThemedText style={styles.link}>{t("auth.signUp")}</ThemedText>
               </Pressable>

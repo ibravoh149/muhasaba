@@ -44,7 +44,13 @@ export function ThemedInput({
           {...rest}
         />
         {secureTextEntry ? (
-          <Pressable onPress={() => setHidden(!hidden)} style={styles.eyeBtn} hitSlop={8}>
+          <Pressable
+            onPress={() => setHidden(!hidden)}
+            style={styles.eyeBtn}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={t(hidden ? 'auth.showPassword' : 'auth.hidePassword')}
+          >
             <Ionicons
               name={hidden ? 'eye-off-outline' : 'eye-outline'}
               size={20}

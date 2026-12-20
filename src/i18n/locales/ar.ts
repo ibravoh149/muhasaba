@@ -16,6 +16,9 @@ export default {
     durationHrMin: '{{h}} س {{m}} د',
   },
   auth: {
+    signInFailedTitle: "تعذّر تسجيل الدخول",
+    showPassword: "إظهار كلمة المرور",
+    hidePassword: "إخفاء كلمة المرور",
     verifyFailedTitle: 'لم يعمل هذا الرابط',
     verifyFailedBody: 'ربما انتهت صلاحية الرابط أو استُخدم من قبل. سجّل الدخول وسنرسل لك رابطًا جديدًا.',
     backToSignIn: 'العودة لتسجيل الدخول',

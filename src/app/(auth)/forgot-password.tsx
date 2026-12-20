@@ -25,7 +25,7 @@ import { getApiError } from "@/lib/api-error";
 import { flipInRtl } from "@/lib/rtl";
 
 const schema = z.object({
-  email: z.string().trim().pipe(z.email({ message: "validation.invalidEmail" })),
+  email: z.string().trim().min(1, { message: "validation.required" }).pipe(z.email({ message: "validation.invalidEmail" })),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -115,7 +115,7 @@ export default function ForgotPasswordScreen() {
               <ThemedText style={styles.linkText}>
                 {t("auth.rememberPassword")}
               </ThemedText>
-              <Pressable onPress={() => router.back()} hitSlop={8}>
+              <Pressable onPress={() => router.back()} hitSlop={8} accessibilityRole="link">
                 <ThemedText style={styles.link}>{t("auth.logIn")}</ThemedText>
               </Pressable>
             </View>

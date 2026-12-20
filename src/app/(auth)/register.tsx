@@ -23,7 +23,7 @@ import { getApiError } from "@/lib/api-error";
 let schema = z.object({
   firstName: z.string().min(1, { message: "validation.required" }),
   lastName: z.string().min(1, { message: "validation.required" }),
-  email: z.string().trim().pipe(z.email({ message: "validation.invalidEmail" })),
+  email: z.string().trim().min(1, { message: "validation.required" }).pipe(z.email({ message: "validation.invalidEmail" })),
   password: z.string().min(8, { message: "validation.passwordTooShort" }),
   confirmPassword: z.string().min(1, { message: "validation.required" }),
 });
@@ -204,6 +204,7 @@ export default function RegisterScreen() {
               <Pressable
                 onPress={() => router.replace("/(auth)/login")}
                 hitSlop={8}
+                accessibilityRole="link"
               >
                 <ThemedText style={styles.link}>{t("auth.logIn")}</ThemedText>
               </Pressable>

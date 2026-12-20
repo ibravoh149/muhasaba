@@ -16,6 +16,9 @@ export default {
     durationHrMin: '{{h}} h {{m}} min',
   },
   auth: {
+    signInFailedTitle: "Connexion impossible",
+    showPassword: "Afficher le mot de passe",
+    hidePassword: "Masquer le mot de passe",
     verifyFailedTitle: 'Ce lien n’a pas fonctionné',
     verifyFailedBody: 'Le lien a peut-être expiré ou déjà été utilisé. Connecte-toi et on t’en enverra un nouveau.',
     backToSignIn: 'Retour à la connexion',

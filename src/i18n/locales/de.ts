@@ -16,6 +16,9 @@ export default {
     durationHrMin: '{{h}} Std. {{m}} Min.',
   },
   auth: {
+    signInFailedTitle: "Anmeldung nicht möglich",
+    showPassword: "Passwort anzeigen",
+    hidePassword: "Passwort verbergen",
     verifyFailedTitle: 'Dieser Link hat nicht funktioniert',
     verifyFailedBody: 'Der Link ist vielleicht abgelaufen oder wurde schon benutzt. Melde dich an, dann schicken wir dir einen neuen.',
     backToSignIn: 'Zurück zur Anmeldung',
