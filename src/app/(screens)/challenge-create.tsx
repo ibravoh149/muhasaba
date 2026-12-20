@@ -199,7 +199,7 @@ export default function ChallengeCreateScreen() {
   // Opened with repeatId from a finished challenge: a new one, prefilled from the old.
   const { editId, repeatId } = useLocalSearchParams<{ editId?: string; repeatId?: string }>();
   const isEdit = !!editId;
-  const { data: source } = useChallenge(editId ?? repeatId);
+  const { data: source, isError: sourceFailed } = useChallenge(editId ?? repeatId);
   const editing = isEdit ? source : undefined;
   // Dates and schedule are fixed once the challenge has started (the server agrees).
   const datesLocked = isEdit && !!editing?.started;
@@ -255,8 +255,11 @@ export default function ChallengeCreateScreen() {
     days,
     leaderboardMode,
   ]);
+  const [blank] = useState(signature);
   const [opened, setOpened] = useState<string | null>(editId || repeatId ? null : signature);
   if (prefillDone && opened === null) setOpened(signature);
+  // The challenge to edit or repeat could not be loaded: the form stays blank, so anything typed is new work.
+  if (sourceFailed && !prefillDone && opened === null) setOpened(blank);
   const [leaving, setLeaving] = useState(false);
   const allowLeave = usePreventRemove(!leaving && opened !== null && signature !== opened, ({ repeat }) => {
     Alert.alert(t(isEdit ? 'challengeCreate.leaveEditTitle' : 'challengeCreate.leaveTitle'), t('challengeCreate.leaveMessage'), [

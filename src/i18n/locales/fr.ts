@@ -870,7 +870,7 @@ export default {
     leaveTitle: "Abandonner ce défi ?",
     leaveEditTitle: "Abandonner tes modifications ?",
     leaveMessage: "Ce que tu as saisi sera perdu.",
-    keepEditing: "Continuer",
+    keepEditing: "Continuer la saisie",
     discard: "Abandonner",
     missingName: "Ajoute un nom pour continuer",
     missingGoal: "Choisis un objectif pour continuer",
