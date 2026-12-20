@@ -18,7 +18,25 @@ type State = {
 };
 
 const STORAGE_KEY = 'library-downloads';
-const dir = () => new Directory(Paths.document, 'library-books');
+// Kept with the app's cached files so the books stay out of the phone's cloud backup.
+// The system may clear them when the phone is very short of space; they can be fetched again.
+const dir = () => new Directory(Paths.cache, 'library-books');
+const oldDir = () => new Directory(Paths.document, 'library-books');
+
+function moveOutOfBackup() {
+  const from = oldDir();
+  if (!from.exists) return;
+  const to = dir();
+  if (!to.exists) to.create({ intermediates: true, idempotent: true });
+  for (const item of from.list()) {
+    if (!(item instanceof File)) continue;
+    const target = new File(to, item.name);
+    if (item.name.endsWith('.pdf') && !target.exists) item.move(target);
+    else item.delete();
+  }
+  from.delete();
+}
+
 
 let state: State = { books: [], progress: {} };
 let loaded: Promise<void> | null = null;
@@ -71,6 +89,7 @@ export function loadDownloads(): Promise<void> {
       const raw = await AsyncStorage.getItem(STORAGE_KEY);
       const parsed: unknown = raw ? JSON.parse(raw) : [];
       const list = Array.isArray(parsed) ? parsed.filter(isDownloaded) : [];
+      moveOutOfBackup();
       const folder = dir();
       // A download cut short by the app being closed leaves its half-written file behind.
       if (folder.exists) {

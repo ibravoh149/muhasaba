@@ -323,8 +323,8 @@ export default function LibraryScreen() {
       return;
     }
     const result = await downloadBook(infoOf(book));
-    if (result === 'no-space') Alert.alert(t('library.downloadNoSpace'));
-    if (result === 'failed') Alert.alert(t('library.downloadFailed'));
+    if (result === 'no-space') Alert.alert(t('library.title'), t('library.downloadNoSpace'));
+    if (result === 'failed') Alert.alert(t('library.title'), t('library.downloadFailed'));
   }
 
   const downloadedBytes = downloads.reduce((sum, b) => sum + b.bytes, 0);
