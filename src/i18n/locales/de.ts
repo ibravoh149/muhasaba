@@ -572,7 +572,7 @@ export default {
     recentDays: "Letzte Tage",
     nothingLogged: "Nichts eingetragen",
     logToday: "Heute eintragen",
-    editConfig: 'Konfiguration bearbeiten',
+    editConfig: 'Ziel bearbeiten',
   },
   questionnaire: {
     learning: {
@@ -777,6 +777,9 @@ export default {
     statusActive: 'Aktiv',
     statusNotStarted: 'Nicht gestartet',
     statusDraft: 'Entwurf',
+    statusEnded: 'Beendet',
+    requestsWaiting_one: '{{count}} Beitrittsanfrage',
+    requestsWaiting_other: '{{count}} Beitrittsanfragen',
     noDiscoverTitle: 'Gerade keine Herausforderungen',
     noDiscoverSubtitle: 'Schau später vorbei — neue Herausforderungen werden regelmäßig hinzugefügt.',
   },

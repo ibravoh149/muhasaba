@@ -572,7 +572,7 @@ export default {
     recentDays: "Derniers jours",
     nothingLogged: "Rien d'enregistré",
     logToday: "Enregistrer aujourd'hui",
-    editConfig: 'Modifier la config',
+    editConfig: 'Modifier l\'objectif',
   },
   questionnaire: {
     learning: {
@@ -777,6 +777,9 @@ export default {
     statusActive: 'Actif',
     statusNotStarted: 'Pas encore commencé',
     statusDraft: 'Brouillon',
+    statusEnded: 'Terminé',
+    requestsWaiting_one: '{{count}} demande pour rejoindre',
+    requestsWaiting_other: '{{count}} demandes pour rejoindre',
     noDiscoverTitle: 'Aucun défi pour le moment',
     noDiscoverSubtitle: 'Reviens plus tard — de nouveaux défis sont ajoutés régulièrement.',
   },

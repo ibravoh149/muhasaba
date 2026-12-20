@@ -584,7 +584,7 @@ export default {
     recentDays: "الأيام الأخيرة",
     nothingLogged: "لا شيء مسجَّل",
     logToday: "سجّل اليوم",
-    editConfig: 'تعديل الإعداد',
+    editConfig: 'تعديل الهدف',
   },
   questionnaire: {
     learning: {
@@ -805,6 +805,13 @@ export default {
     statusActive: 'نشط',
     statusNotStarted: 'لم يبدأ',
     statusDraft: 'مسودة',
+    statusEnded: 'انتهى',
+    requestsWaiting_zero: '{{count}} طلب انضمام',
+    requestsWaiting_one: 'طلب انضمام واحد',
+    requestsWaiting_two: 'طلبا انضمام',
+    requestsWaiting_few: '{{count}} طلبات انضمام',
+    requestsWaiting_many: '{{count}} طلب انضمام',
+    requestsWaiting_other: '{{count}} طلب انضمام',
     noDiscoverTitle: 'لا توجد تحديات الآن',
     noDiscoverSubtitle: 'تحقق لاحقاً — تُضاف تحديات جديدة بانتظام.',
   },
