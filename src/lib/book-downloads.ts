@@ -142,6 +142,11 @@ export function downloadedUri(book: DownloadedBook): string {
   return savedFile(book.file).uri;
 }
 
+// Hands the saved book to the phone's own PDF viewer.
+export function openDownloaded(book: DownloadedBook): Promise<void> {
+  return savedFile(book.file).preview({ title: book.title, mimeType: 'application/pdf' });
+}
+
 export function downloadedFolderUri(book: DownloadedBook): string {
   return savedFile(book.file).parentDirectory.uri;
 }

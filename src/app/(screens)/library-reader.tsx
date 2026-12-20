@@ -14,7 +14,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
 import { useUserDeedConfigs } from '@/hooks/use-deed-configs';
-import { downloadedFolderUri, downloadedUri, useBookDownloads } from '@/lib/book-downloads';
+import { downloadedFolderUri, downloadedUri, openDownloaded, useBookDownloads } from '@/lib/book-downloads';
 import { isGoalSetUp } from '@/lib/challenge-goals';
 import { isBookFileUrl, isIslamHouseUrl } from '@/lib/library';
 import { loadReadingList, notedBook, saveReading } from '@/lib/reading-list';
@@ -85,17 +85,22 @@ export default function LibraryReaderScreen() {
     }
   }
 
+  function shareSaved(uri: string) {
+    try {
+      // Loaded here, not at the top: a build without the sharing module must still start.
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const Sharing = require('expo-sharing') as typeof import('expo-sharing');
+      Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf' }).catch(() => setFailed(true));
+    } catch {
+      setFailed(true);
+    }
+  }
+
   function openOutside() {
-    if (localUri) {
-      try {
-        // Loaded here, not at the top: a build without the sharing module must still start.
-        // eslint-disable-next-line @typescript-eslint/no-require-imports
-        const Sharing = require('expo-sharing') as typeof import('expo-sharing');
-        Sharing.shareAsync(localUri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf' }).catch(() => setFailed(true));
-        return;
-      } catch {
-        // Falls through to the online copy.
-      }
+    if (saved && localUri) {
+      // No PDF app on the phone: the share sheet at least offers printing or sending it on.
+      openDownloaded(saved).catch(() => shareSaved(localUri));
+      return;
     }
     if (url) WebBrowser.openBrowserAsync(url).catch(() => setFailed(true));
   }
