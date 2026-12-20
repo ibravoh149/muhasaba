@@ -171,7 +171,7 @@ export function TodayCard({
                 {t('goals.countOf', { done: logged.length, total: due.length })}
               </ThemedText>
               <ThemedText style={styles.hint}>
-                {logged.length === due.length ? t('checkin.allDone') : t('goals.loggedToday')}
+                {logged.length === due.length ? t('checkin.allDone') : t('goals.dueToday')}
               </ThemedText>
               <View style={styles.flex}>
                 <ProgressBar

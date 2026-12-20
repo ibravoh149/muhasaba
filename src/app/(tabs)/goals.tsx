@@ -190,7 +190,7 @@ export default function GoalsScreen() {
                 <ThemedText style={styles.todayCount}>
                   {t("goals.countOf", { done: loggedToday.length, total: dueToday.length })}
                 </ThemedText>
-                <ThemedText style={styles.muted}>{t("goals.loggedToday")}</ThemedText>
+                <ThemedText style={styles.muted}>{t("goals.dueToday")}</ThemedText>
               </View>
               <View style={styles.flex}>
                 <ProgressBar
