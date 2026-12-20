@@ -144,6 +144,10 @@ export default function GoalDetailScreen() {
     name: t(`goals.${c.category_id.key}`),
   }));
 
+  const loadedThisMonth = year === now.getFullYear() && month === now.getMonth() && !activityLoading;
+  const daysLogged = loadedThisMonth
+    ? Object.values(activityData ?? {}).filter((score) => score > 0).length
+    : null;
   const target = describeTarget(categoryKey, config.config, t, i18n.language);
   const isThisMonth = year === now.getFullYear() && month === now.getMonth();
   const recentDays = isThisMonth && !activityLoading
@@ -209,31 +213,43 @@ export default function GoalDetailScreen() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        <PressableScale style={styles.goalCard} onPress={() => setSwitcherVisible(true)} accessibilityRole="button">
-          {goalImage ? (
-            <Image source={goalImage} style={styles.goalImage} />
-          ) : (
-            <View style={[styles.goalImage, styles.goalImageFallback]} />
-          )}
-          <View style={styles.goalInfo}>
-            <View style={styles.goalTop}>
-              <View>
-                <ThemedText style={styles.bigPct}>{progress}%</ThemedText>
-                <ThemedText style={styles.muted}>{t("goalDetail.thisMonth")}</ThemedText>
+        <View style={styles.goalCard}>
+          <View style={styles.goalHead}>
+            {goalImage ? (
+              <Image source={goalImage} style={styles.goalImage} />
+            ) : (
+              <View style={[styles.goalImage, styles.goalImageFallback]} />
+            )}
+            <PressableScale
+              style={styles.goalInfo}
+              onPress={() => setSwitcherVisible(true)}
+              accessibilityRole="button"
+              accessibilityLabel={t("goalDetail.switchGoal")}
+            >
+              <View style={styles.goalNameRow}>
+                <ThemedText style={styles.goalName} numberOfLines={1}>{t(`goals.${categoryKey}`)}</ThemedText>
+                <Ionicons name="chevron-down" size={16} color={Palette.base400} />
               </View>
-              <Ionicons name="chevron-down" size={18} color={Palette.base400} />
-            </View>
-            <ProgressBar progress={progress} height={6} fillColor={Palette.primaryShade3} />
+              {target ? <ThemedText style={styles.muted} numberOfLines={2}>{target}</ThemedText> : null}
+            </PressableScale>
+            <Pressable onPress={handleEditConfig} hitSlop={10} accessibilityRole="button">
+              <ThemedText style={styles.link}>{t("goalDetail.changeTarget")}</ThemedText>
+            </Pressable>
           </View>
-        </PressableScale>
 
-        <Pressable style={styles.targetRow} onPress={handleEditConfig} accessibilityRole="button">
-          <View style={styles.targetText}>
-            <ThemedText style={styles.muted}>{t("goalDetail.yourTarget")}</ThemedText>
-            {target ? <ThemedText style={styles.targetValue}>{target}</ThemedText> : null}
+          <View style={styles.goalDivider} />
+
+          <View style={styles.goalStats}>
+            <View style={styles.pctRow}>
+              <ThemedText style={styles.bigPct}>{progress}%</ThemedText>
+              <ThemedText style={styles.muted}>{t("goalDetail.thisMonth")}</ThemedText>
+            </View>
+            {daysLogged == null ? null : (
+              <ThemedText style={styles.muted}>{t("stats.daysLogged", { count: daysLogged })}</ThemedText>
+            )}
           </View>
-          <ThemedText style={styles.link}>{t("goalDetail.changeTarget")}</ThemedText>
-        </Pressable>
+          <ProgressBar progress={progress} height={6} fillColor={Palette.primaryShade3} />
+        </View>
 
         <Appear index={1}>
           <ThemedText style={styles.sectionLabel}>{t("goalDetail.days")}</ThemedText>
@@ -317,19 +333,22 @@ export default function GoalDetailScreen() {
 
 const styles = StyleSheet.create({
   goalCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.md,
     backgroundColor: Palette.primaryShade1,
     borderRadius: BorderRadius.xl,
     padding: Spacing.md,
+    gap: Spacing.sm + 4,
   },
-  goalImage: { width: 64, height: 64, borderRadius: BorderRadius.lg },
+  goalHead: { flexDirection: "row", alignItems: "center", gap: Spacing.md },
+  goalImage: { width: 44, height: 44, borderRadius: BorderRadius.full },
   goalImageFallback: { backgroundColor: Palette.secondaryTint },
-  goalInfo: { flex: 1, gap: Spacing.sm },
-  goalTop: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between" },
-  bigPct: { fontFamily: Fonts.bold, fontSize: 32, lineHeight: 38, color: Palette.white },
-  muted: { fontFamily: Fonts.regular, fontSize: FontSizes.xs, color: Palette.base400 },
+  goalInfo: { flex: 1, gap: 2 },
+  goalNameRow: { flexDirection: "row", alignItems: "center", gap: Spacing.xs },
+  goalName: { flexShrink: 1, fontFamily: Fonts.semiBold, fontSize: FontSizes.md, lineHeight: 22, color: Palette.white },
+  goalDivider: { height: StyleSheet.hairlineWidth, backgroundColor: Palette.base700 },
+  goalStats: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: Spacing.sm },
+  pctRow: { flexDirection: "row", alignItems: "baseline", gap: Spacing.sm },
+  bigPct: { fontFamily: Fonts.bold, fontSize: 28, lineHeight: 34, color: Palette.white },
+  muted: { fontFamily: Fonts.regular, fontSize: FontSizes.xs, lineHeight: 16, color: Palette.base400 },
   sectionLabel: {
     fontFamily: Fonts.medium,
     fontSize: FontSizes.xs,
@@ -338,9 +357,6 @@ const styles = StyleSheet.create({
     color: Palette.base400,
     marginBottom: Spacing.sm,
   },
-  targetRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: Spacing.md },
-  targetText: { flex: 1, gap: 2 },
-  targetValue: { fontFamily: Fonts.semiBold, fontSize: FontSizes.sm, color: Palette.white },
   link: { fontFamily: Fonts.medium, fontSize: FontSizes.sm, color: Palette.primaryShade3 },
   dayRow: {
     flexDirection: "row",
