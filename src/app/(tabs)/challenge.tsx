@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  FlatList,
   type ListViewToken,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -14,6 +13,7 @@ import {
   View,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { FlatList, ScrollView as GestureScrollView } from 'react-native-gesture-handler';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -353,7 +353,7 @@ function DiscoverPage({ width, bottomInset }: Readonly<{ width: number; bottomIn
         </View>
 
         {goals.length > 0 ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.goalChips}>
+          <GestureScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.goalChips}>
             {[{ id: null, label: t('challenges.allGoals') }, ...goals.map((g) => ({ id: g.id, label: t(`goals.${g.key}`, { defaultValue: g.name }) }))].map(
               (chip) => (
                 <Pressable
@@ -369,7 +369,7 @@ function DiscoverPage({ width, bottomInset }: Readonly<{ width: number; bottomIn
                 </Pressable>
               ),
             )}
-          </ScrollView>
+          </GestureScrollView>
         ) : null}
 
         {invitations.length > 0 && !trimmed ? (
@@ -560,6 +560,8 @@ export default function ChallengeScreen() {
   const { width } = useWindowDimensions();
   const { bottom: bottomInset } = useSafeAreaInsets();
   const [activeIndex, setActiveIndex] = useState(0);
+  // The pager and the chip row are gesture-handler lists: on Android a plain pager
+  // takes a sideways drag before the chip row inside it can scroll.
   const listRef = useRef<FlatList<TabKey>>(null);
 
   const onViewableItemsChanged = useCallback(
