@@ -348,6 +348,12 @@ export default function ChallengeDetailScreen() {
     });
   }
 
+  // iOS can't open one sheet over another, so the menu has to close first.
+  function afterMenu(open: () => void) {
+    setMoreOptionsVisible(false);
+    setTimeout(open, 700);
+  }
+
   function handleConfirm() {
     if (confirm === 'leave') {
       leave.mutate(challenge!.id, {
@@ -470,7 +476,7 @@ export default function ChallengeDetailScreen() {
                     icon="flag-outline"
                     title={t('challengeDetail.reportChallenge')}
                     description={t('challengeDetail.reportChallengeDesc')}
-                    onPress={() => setReportVisible(true)}
+                    onPress={() => afterMenu(() => setReportVisible(true))}
                   />
                 </>
               )}
@@ -495,7 +501,7 @@ export default function ChallengeDetailScreen() {
                     icon="trash-outline"
                     title={t('challengeDetail.deleteChallenge')}
                     description={t('challengeDetail.deleteChallengeDesc')}
-                    onPress={() => setConfirm('delete')}
+                    onPress={() => afterMenu(() => setConfirm('delete'))}
                     danger
                   />
                 </>
@@ -503,7 +509,7 @@ export default function ChallengeDetailScreen() {
             </View>
 
             {isJoined && !isCreator && !challenge.ended && (
-              <Pressable style={styles.leaveBtn} onPress={() => setConfirm('leave')}>
+              <Pressable style={styles.leaveBtn} onPress={() => afterMenu(() => setConfirm('leave'))}>
                 <ThemedText style={styles.leaveBtnText}>{t('challengeDetail.leaveChallengeBtn')}</ThemedText>
               </Pressable>
             )}
@@ -710,7 +716,7 @@ export default function ChallengeDetailScreen() {
       {/* ── Fixed CTA ── */}
       <View style={styles.ctaContainer}>
         {actionError ? <ThemedText style={styles.errorText}>{t(getApiError(actionError))}</ThemedText> : null}
-        {!isJoined && !isPending && needsGoalSetup && !actionError ? (
+        {!isJoined && !isPending && !isEnded && needsGoalSetup && !actionError ? (
           <ThemedText style={styles.goalHint}>
             {t(goalConfig ? 'challengeDetail.setupGoalHint' : 'challengeDetail.addGoalHint', { goal: goalLabel })}
           </ThemedText>
@@ -736,7 +742,7 @@ export default function ChallengeDetailScreen() {
             loading={publish.isPending}
           />
         )}
-        {!isDraft && !isJoined && !isPending && !canJoinDirectly && (
+        {!isDraft && !isEnded && !isJoined && !isPending && !canJoinDirectly && (
           <ThemedButton
             label={t(joinLabelKey('request'))}
             onPress={handleJoin}
@@ -744,7 +750,7 @@ export default function ChallengeDetailScreen() {
             icon={<Ionicons name="person-add-outline" size={16} color={Palette.white} />}
           />
         )}
-        {!isDraft && !isJoined && !isPending && canJoinDirectly && (
+        {!isDraft && !isEnded && !isJoined && !isPending && canJoinDirectly && (
           <ThemedButton
             label={t(joinLabelKey('join'))}
             onPress={handleJoin}

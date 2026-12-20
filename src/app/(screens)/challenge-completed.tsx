@@ -1,9 +1,10 @@
 import { type ComponentRef, useRef } from 'react';
 import { ActivityIndicator, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Image } from 'expo-image';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, Stack, useLocalSearchParams, useRouter } from 'expo-router';
 
 import { Ionicons } from '@expo/vector-icons';
 
@@ -57,6 +58,7 @@ function RankBadge({ rank }: Readonly<{ rank: number | null }>) {
 export default function ChallengeCompletedScreen() {
   const { t, i18n } = useTranslation();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user } = useAuth();
   const { data: challenge } = useChallenge(id);
@@ -73,6 +75,11 @@ export default function ChallengeCompletedScreen() {
         </View>
       </>
     );
+  }
+
+  // Someone who left or was removed has nothing to celebrate here.
+  if (!challenge.hasJoinedChallenge) {
+    return <Redirect href={{ pathname: '/(screens)/challenge-detail', params: { id: challenge.id } }} />;
   }
 
   const progress = challenge.myProgress;
@@ -104,7 +111,7 @@ export default function ChallengeCompletedScreen() {
       <Stack.Screen options={{ title: t('challengeCompleted.screenTitle'), headerShown: false }} />
 
       <ScrollView
-        style={styles.scroll}
+        style={[styles.scroll, { marginTop: insets.top }]}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
@@ -132,7 +139,7 @@ export default function ChallengeCompletedScreen() {
           <View style={styles.statsList}>
             <View style={styles.statItem}>
               <ThemedText style={styles.statValue}>{completionPct}%</ThemedText>
-              <ThemedText style={styles.statLabel}>{t('challenges.yourProgressLabel')}</ThemedText>
+              <ThemedText style={styles.statLabel}>{t('challengeLeaderboard.yourProgress')}</ThemedText>
             </View>
             <View style={styles.statsVertDivider} />
             <View style={styles.statItem}>
@@ -170,7 +177,7 @@ export default function ChallengeCompletedScreen() {
           <ThemedButton
             label={t('challengeCompleted.viewLeaderboardBtn')}
             onPress={() => router.push({ pathname: '/(screens)/challenge-leaderboard', params: { id: challenge.id } })}
-            icon={<Ionicons name="trophy-outline" size={16} color={Palette.background} />}
+            icon={<Ionicons name="trophy-outline" size={16} color={Palette.white} />}
           />
           <ThemedButton
             label={t('challengeCompleted.shareBtn')}
