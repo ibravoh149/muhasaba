@@ -628,6 +628,7 @@ export default {
     offSalatDesc: 'إذا كانت الإجابة نعم، ستحصلين على الائتمان الكامل لهذا اليوم وسيُسجَّل كيوم عذر.',
     howWasConsistency: "أي الصلوات أدّيتها في وقتها؟",
     choosePerformed: "حدّد كل صلاة أدّيتها في وقتها.",
+    noneOfThem: "لا شيء منها",
     noneOfThemHint: "يحفظ هذا اليوم دون تحديد أي صلاة.",
     prayerSubtitles: {
       fajr: 'قبل شروق الشمس',

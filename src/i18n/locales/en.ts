@@ -616,6 +616,7 @@ export default {
     offSalatDesc: "If yes, you'll still get full credit for today and we'll record it as an excused day.",
     howWasConsistency: "Which prayers did you pray on time?",
     choosePerformed: "Tick each one you prayed within its time.",
+    noneOfThem: "None of them",
     noneOfThemHint: "Saves this day with no prayer ticked.",
     prayerSubtitles: {
       fajr: 'Before sunrise',

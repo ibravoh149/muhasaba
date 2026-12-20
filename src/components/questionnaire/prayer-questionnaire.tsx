@@ -64,6 +64,7 @@ export function PrayerQuestionnaire({
 
   const [isExempt, setIsExempt] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [noneSelected, setNoneSelected] = useState(false);
   const [phase, setPhase] = useState<Phase>("form");
   const [selectedDate, setSelectedDate] = useState(() => {
     const d = new Date();
@@ -78,11 +79,20 @@ export function PrayerQuestionnaire({
 
   useLoggedEntry(dateKey, config?.category_id.id, (entry) => {
     const logged = (entry?.value as { prayers?: string[] } | null | undefined)?.prayers ?? [];
-    setIsExempt(showExemption && entry?.status === "exempt");
-    setSelected(new Set(logged.filter((p) => configuredPrayers.includes(p))));
+    const kept = logged.filter((p) => configuredPrayers.includes(p));
+    const exempt = entry?.status === "exempt";
+    setIsExempt(showExemption && exempt);
+    setSelected(new Set(kept));
+    setNoneSelected(!!entry && !exempt && kept.length === 0);
   });
 
+  function toggleNone() {
+    setSelected(new Set());
+    setNoneSelected((prev) => !prev);
+  }
+
   function togglePrayer(key: string) {
+    setNoneSelected(false);
     setSelected((prev) => {
       const next = new Set(prev);
       if (next.has(key)) next.delete(key);
@@ -168,7 +178,7 @@ export function PrayerQuestionnaire({
       onExemptChange={setIsExempt}
       onSubmit={handleSubmit}
       isPending={isPending}
-      canSubmit={isExempt || selected.size > 0}
+      canSubmit={isExempt || noneSelected || selected.size > 0}
       selectedDate={selectedDate}
       onDateChange={setSelectedDate}
     >
@@ -179,6 +189,8 @@ export function PrayerQuestionnaire({
           prayers={configuredPrayers}
           selected={selected}
           onToggle={togglePrayer}
+          noneSelected={noneSelected}
+          onNoneToggle={toggleNone}
         />
       )}
     </QuestionnaireShell>

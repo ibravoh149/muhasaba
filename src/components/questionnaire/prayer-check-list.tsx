@@ -33,12 +33,16 @@ export function PrayerCheckList({
   prayers,
   selected,
   onToggle,
+  noneSelected,
+  onNoneToggle,
 }: Readonly<{
   sectionTitle?: string;
   sectionSubtitle?: string;
   prayers: readonly string[];
   selected: Set<string>;
   onToggle: (key: string) => void;
+  noneSelected?: boolean;
+  onNoneToggle?: () => void;
 }>) {
   const { t } = useTranslation();
 
@@ -84,6 +88,19 @@ export function PrayerCheckList({
           );
         })}
       </View>
+
+      {onNoneToggle && (
+        <View style={styles.card}>
+          <SelectOption
+            label={t('questionnaire.noneOfThem')}
+            description={t('questionnaire.noneOfThemHint')}
+            selected={!!noneSelected}
+            onPress={onNoneToggle}
+            style={styles.row}
+            multiSelect
+          />
+        </View>
+      )}
     </View>
   );
 }

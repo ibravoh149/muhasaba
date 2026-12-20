@@ -616,6 +616,7 @@ export default {
     offSalatDesc: 'Falls ja, erhältst du die volle Gutschrift für heute und wir zeichnen es als entschuldigten Tag auf.',
     howWasConsistency: "Welche Gebete hast du pünktlich verrichtet?",
     choosePerformed: "Hake jedes Gebet ab, das du in seiner Zeit verrichtet hast.",
+    noneOfThem: "Keines davon",
     noneOfThemHint: "Speichert diesen Tag ohne abgehaktes Gebet.",
     prayerSubtitles: {
       fajr: 'Vor Sonnenaufgang',

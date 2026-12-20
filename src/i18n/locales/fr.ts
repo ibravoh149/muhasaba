@@ -616,6 +616,7 @@ export default {
     offSalatDesc: "Si oui, tu obtiendras le crédit complet pour aujourd'hui et nous l'enregistrerons comme une journée d'excuse.",
     howWasConsistency: "Quelles prières as-tu faites à l'heure ?",
     choosePerformed: "Coche chaque prière accomplie dans son temps.",
+    noneOfThem: "Aucune",
     noneOfThemHint: "Enregistre ce jour sans prière cochée.",
     prayerSubtitles: {
       fajr: 'Avant le lever du soleil',
