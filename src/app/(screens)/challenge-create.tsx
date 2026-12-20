@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Alert,
   Modal,
   Pressable,
   ScrollView,
@@ -11,7 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Image } from 'expo-image';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, usePreventRemove, useRouter } from 'expo-router';
 
 import { Ionicons } from '@expo/vector-icons';
 import { format } from 'date-fns';
@@ -220,6 +221,7 @@ export default function ChallengeCreateScreen() {
   const [endDateReset, setEndDateReset] = useState(false);
 
   const prefilled = useRef(false);
+  const [prefillDone, setPrefillDone] = useState(false);
   useEffect(() => {
     if (!source || prefilled.current) return;
     prefilled.current = true;
@@ -238,7 +240,37 @@ export default function ChallengeCreateScreen() {
     setFrequency(source.schedule?.frequency ?? 'daily');
     setDays((source.schedule?.target_days ?? []) as DayKey[]);
     setLeaderboardMode(source.leaderboard_mode ?? 'unranked');
+    setPrefillDone(true);
   }, [source, isEdit]);
+
+  // What the form holds, compared with how it opened, tells whether leaving would lose work.
+  const signature = JSON.stringify([
+    name,
+    description,
+    categoryId,
+    startDate?.getTime() ?? null,
+    endDate?.getTime() ?? null,
+    visibility,
+    frequency,
+    days,
+    leaderboardMode,
+  ]);
+  const [opened, setOpened] = useState<string | null>(editId || repeatId ? null : signature);
+  if (prefillDone && opened === null) setOpened(signature);
+  const [leaving, setLeaving] = useState(false);
+  const allowLeave = usePreventRemove(!leaving && opened !== null && signature !== opened, ({ repeat }) => {
+    Alert.alert(t(isEdit ? 'challengeCreate.leaveEditTitle' : 'challengeCreate.leaveTitle'), t('challengeCreate.leaveMessage'), [
+      { text: t('challengeCreate.keepEditing'), style: 'cancel' },
+      {
+        text: t('challengeCreate.discard'),
+        style: 'destructive',
+        onPress: () => {
+          setLeaving(true);
+          repeat();
+        },
+      },
+    ]);
+  });
 
   // You can only challenge others on a goal you track, have a target for, and can log.
   const categories = useMemo(
@@ -329,11 +361,13 @@ export default function ChallengeCreateScreen() {
         leaderboard_mode: leaderboardMode,
       },
       {
-        onSuccess: (draft) =>
+        onSuccess: (draft) => {
+          allowLeave();
           router.replace({
             pathname: '/(screens)/challenge-created',
             params: { id: draft.id, title: draft.title, categoryKey: selectedCategory.key },
-          }),
+          });
+        },
       },
     );
   }
@@ -355,7 +389,12 @@ export default function ChallengeCreateScreen() {
           }),
         },
       },
-      { onSuccess: () => router.back() },
+      {
+        onSuccess: () => {
+          allowLeave();
+          router.back();
+        },
+      },
     );
   }
 

@@ -899,6 +899,11 @@ export default {
     challengeSettingsDesc: 'تعديل الاسم والوصف والمدة والمزيد',
   },
   challengeCreate: {
+    leaveTitle: "تجاهل هذا التحدي؟",
+    leaveEditTitle: "تجاهل تغييراتك؟",
+    leaveMessage: "ستفقد ما أدخلته.",
+    keepEditing: "متابعة التعديل",
+    discard: "تجاهل",
     missingName: "أضف اسمًا للمتابعة",
     missingGoal: "اختر هدفًا للمتابعة",
     missingDescription: "أضف وصفًا للمتابعة",

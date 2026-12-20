@@ -863,6 +863,11 @@ export default {
     challengeSettingsDesc: 'Name, Beschreibung, Dauer und mehr bearbeiten',
   },
   challengeCreate: {
+    leaveTitle: "Diese Herausforderung verwerfen?",
+    leaveEditTitle: "Änderungen verwerfen?",
+    leaveMessage: "Deine Eingaben gehen verloren.",
+    keepEditing: "Weiter bearbeiten",
+    discard: "Verwerfen",
     missingName: "Gib einen Namen ein, um fortzufahren",
     missingGoal: "Wähle ein Ziel, um fortzufahren",
     missingDescription: "Füge eine Beschreibung hinzu, um fortzufahren",

@@ -863,6 +863,11 @@ export default {
     challengeSettingsDesc: 'Modifier le nom, la description, la durée et plus',
   },
   challengeCreate: {
+    leaveTitle: "Abandonner ce défi ?",
+    leaveEditTitle: "Abandonner tes modifications ?",
+    leaveMessage: "Ce que tu as saisi sera perdu.",
+    keepEditing: "Continuer",
+    discard: "Abandonner",
     missingName: "Ajoute un nom pour continuer",
     missingGoal: "Choisis un objectif pour continuer",
     missingDescription: "Ajoute une description pour continuer",

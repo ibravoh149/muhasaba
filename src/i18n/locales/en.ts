@@ -863,6 +863,11 @@ export default {
     privateCreatorInfoBody: 'People need the challenge code to find it, and you approve each request to join.',
   },
   challengeCreate: {
+    leaveTitle: "Discard this challenge?",
+    leaveEditTitle: "Discard your changes?",
+    leaveMessage: "What you entered will be lost.",
+    keepEditing: "Keep editing",
+    discard: "Discard",
     missingName: "Add a name to continue",
     missingGoal: "Choose a goal to continue",
     missingDescription: "Add a description to continue",
