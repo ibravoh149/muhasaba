@@ -85,7 +85,7 @@ export function PrayerQuestionnaire({
     const exempt = entry?.status === "exempt";
     setIsExempt(showExemption && exempt);
     setSelected(new Set(kept));
-    setNoneSelected(!!entry && !exempt && kept.length === 0);
+    setNoneSelected(!!entry && !exempt && logged.length === 0);
   });
 
   function toggleNone() {

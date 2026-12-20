@@ -144,10 +144,9 @@ export default function GoalDetailScreen() {
     name: t(`goals.${c.category_id.key}`),
   }));
 
-  const loadedThisMonth = year === now.getFullYear() && month === now.getMonth() && !activityLoading;
-  const daysLogged = loadedThisMonth
-    ? Object.values(activityData ?? {}).filter((score) => score > 0).length
-    : null;
+  // The server's count: days the goal was due this month that have a log, exempt days included,
+  // so a day logged at 0% counts and the number agrees with the percentage beside it.
+  const daysLogged = config.progress ? config.progress.completed + config.progress.exempt : null;
   const target = describeTarget(categoryKey, config.config, t, i18n.language);
   const isThisMonth = year === now.getFullYear() && month === now.getMonth();
   const recentDays = isThisMonth && !activityLoading
