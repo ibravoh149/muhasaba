@@ -40,6 +40,7 @@ import {
   durationDays,
   formatLongDate,
   formatShortDate,
+  hasEnded,
   hasStarted,
   personName,
   scheduleText,
@@ -118,18 +119,36 @@ function useChallengeMappers() {
         currentDay: currentDay(j.start_date, j.end_date),
         totalDays: durationDays(j.start_date, j.end_date),
         progressPct: Math.round((j.completion_rate ?? 0) * 100),
+        daysHit: j.days_hit,
+        daysScheduled: j.days_scheduled,
+        daysLeft: daysLeft(j.end_date),
         completedDate: j.completed_at ? formatLongDate(j.completed_at, lang) : undefined,
         subtitle,
       };
     }
 
     function toCreated(c: CreatedChallenge): CreatedChallengeItem {
+      const started = hasStarted(c.start_date);
+      const ended = hasEnded(c.end_date);
+      let status: CreatedChallengeItem['status'] = 'not_started';
+      if (c.status === 'draft') status = 'draft';
+      else if (ended) status = 'ended';
+      else if (started) status = 'active';
+      const date = formatShortDate(c.start_date, lang);
       return {
         id: c.id,
         image: challengeImage(c.deed_category?.key),
         title: c.title,
-        participants: c.participantCount,
-        status: c.status === 'draft' ? 'draft' : hasStarted(c.start_date) ? 'active' : 'not_started',
+        subtitle: t('challenges.participantsCount', { count: c.participantCount }),
+        meta: [
+          t(started ? 'challengeDetail.startedLabel' : 'challengeDetail.startsInLabel', { label: date }),
+          started && !ended ? t('challenges.daysLeft', { count: daysLeft(c.end_date) }) : null,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        code: c.code,
+        status,
+        requests: c.request_counts ?? 0,
       };
     }
 

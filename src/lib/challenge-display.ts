@@ -40,6 +40,10 @@ export function hasStarted(startIso: string) {
   return dateOnly(startIso) <= today();
 }
 
+export function hasEnded(endIso: string) {
+  return dateOnly(endIso) < today();
+}
+
 export function daysLeft(endIso: string) {
   return Math.max(0, daysBetween(today(), dateOnly(endIso)) + 1);
 }
