@@ -129,7 +129,11 @@ export default function HomeScreen() {
               }}
               onCellPress={setSummaryDate}
               isLoading={activityLoading}
-              label={t("dashboard.thisMonth")}
+              label={
+                activityYear === now.getFullYear() && activityMonth === now.getMonth()
+                  ? t("dashboard.thisMonth")
+                  : t("dashboard.activityTitle")
+              }
               showLegend={Platform.OS === "android"}
             />
           </Appear>

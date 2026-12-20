@@ -337,7 +337,7 @@ export default {
     heatmapLevelHigh: 'Activité élevée',
     heatmapLess: "Moins",
     heatmapMore: "Plus",
-    heatmapInfoExample: "Par ex. Si tu as accompli tous tes objectifs pour un jour, la case de ce jour apparaîtra plus foncée.",
+    heatmapInfoExample: "Par ex. Si tu as accompli tous tes objectifs pour un jour, la case de ce jour apparaîtra plus claire.",
     heatmapInfoTip: 'Appuie sur n\'importe quel jour du calendrier pour voir ton activité et les détails.',
     heatmapGotIt: 'Compris',
     combinedScore: 'Score combiné',

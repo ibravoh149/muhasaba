@@ -337,7 +337,7 @@ export default {
     heatmapLevelHigh: 'Hohe Aktivität',
     heatmapLess: "Weniger",
     heatmapMore: "Mehr",
-    heatmapInfoExample: 'Z.B. Wenn du alle deine Ziele für einen Tag erfüllt hast, erscheint das Feld dieses Tages dunkler.',
+    heatmapInfoExample: 'Z.B. Wenn du alle deine Ziele für einen Tag erfüllt hast, erscheint das Feld dieses Tages heller.',
     heatmapInfoTip: 'Tippe auf einen beliebigen Tag im Kalender, um deine Aktivität und Details anzuzeigen.',
     heatmapGotIt: 'Verstanden',
     combinedScore: 'Gesamtpunktzahl',

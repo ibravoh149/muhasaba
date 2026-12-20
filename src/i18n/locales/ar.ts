@@ -341,7 +341,7 @@ export default {
     heatmapLevelHigh: 'نشاط مرتفع',
     heatmapLess: "أقل",
     heatmapMore: "أكثر",
-    heatmapInfoExample: 'مثال: إذا أتممت جميع أهدافك في يوم ما، سيظهر مربع ذلك اليوم أغمق.',
+    heatmapInfoExample: 'مثال: إذا أتممت جميع أهدافك في يوم ما، سيظهر مربع ذلك اليوم أكثر سطوعًا.',
     heatmapInfoTip: 'اضغط على أي يوم في التقويم لعرض نشاطك وتفاصيله.',
     heatmapGotIt: 'حسناً',
     combinedScore: 'النتيجة الإجمالية',

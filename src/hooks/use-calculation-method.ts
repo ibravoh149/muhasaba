@@ -11,7 +11,7 @@ export const CALCULATION_METHODS = {
   MuslimWorldLeague: 'Muslim World League',
   NorthAmerica: 'North America (ISNA)',
   Egyptian: 'Egyptian General Authority',
-  Karachi: 'Karachi (UISA)',
+  Karachi: 'Karachi',
   UmmAlQura: 'Umm Al-Qura University',
   Dubai: 'Dubai',
   MoonsightingCommittee: 'Moonsighting Committee',

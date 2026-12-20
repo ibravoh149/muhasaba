@@ -645,7 +645,7 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.medium,
     fontSize: FontSizes.sm,
     color: Palette.white,
-    width: 56,
+    width: 68,
   },
   modalLegendDesc: {
     fontFamily: Fonts.regular,
