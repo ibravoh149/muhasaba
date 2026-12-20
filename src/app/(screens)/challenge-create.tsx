@@ -275,6 +275,13 @@ export default function ChallengeCreateScreen() {
     endDate != null &&
     scheduleValid;
 
+  let missingKey: string | null = null;
+  if (name.trim().length === 0) missingKey = 'challengeCreate.missingName';
+  else if (description.trim().length === 0) missingKey = 'challengeCreate.missingDescription';
+  else if (selectedCategory == null) missingKey = 'challengeCreate.missingGoal';
+  else if (startDate == null || endDate == null) missingKey = 'challengeCreate.missingDates';
+  else if (!scheduleValid) missingKey = 'challengeCreate.missingDays';
+
   const durationDays = useMemo(() => {
     if (!startDate || !endDate) return null;
     return Math.round((endDate.getTime() - startDate.getTime()) / 86_400_000) + 1;
@@ -661,6 +668,7 @@ export default function ChallengeCreateScreen() {
         {isEdit && updateChallenge.isError ? (
           <ThemedText style={styles.errorText}>{t(getApiError(updateChallenge.error))}</ThemedText>
         ) : null}
+        {missingKey ? <ThemedText style={styles.missingHint}>{t(missingKey as never)}</ThemedText> : null}
         {isEdit ? (
           <ThemedButton
             label={t('challengeEdit.saveBtn')}
@@ -789,6 +797,13 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.medium,
     fontSize: FontSizes.sm,
     color: Palette.base300,
+  },
+  missingHint: {
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.sm,
+    color: Palette.base400,
+    textAlign: 'center',
+    marginBottom: Spacing.sm,
   },
   fieldHint: {
     fontFamily: Fonts.regular,

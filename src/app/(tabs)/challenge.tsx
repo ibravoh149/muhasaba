@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  FlatList,
   type ListViewToken,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -13,7 +15,7 @@ import {
   View,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { FlatList, ScrollView as GestureScrollView } from 'react-native-gesture-handler';
+import { FlatList as GestureFlatList, ScrollView as GestureScrollView } from 'react-native-gesture-handler';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -84,7 +86,7 @@ function useChallengeMappers() {
         title: c.title,
         description: c.description,
         isPrivate: c.isPrivate,
-        phase: hasStarted(c.start_date) ? 'ongoing' : 'upcoming',
+        phase: hasEnded(c.end_date) ? 'ended' : hasStarted(c.start_date) ? 'ongoing' : 'upcoming',
         participants: 'participantCount' in c ? c.participantCount : 0,
         startsLabel: formatShortDate(c.start_date, lang),
         duration: t('challenges.durationDays', { count: durationDays(c.start_date, c.end_date) }),
@@ -353,7 +355,7 @@ function DiscoverPage({ width, bottomInset }: Readonly<{ width: number; bottomIn
         </View>
 
         {goals.length > 0 ? (
-          <GestureScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.goalChips}>
+          <ChipRow horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.goalChips}>
             {[{ id: null, label: t('challenges.allGoals') }, ...goals.map((g) => ({ id: g.id, label: t(`goals.${g.key}`, { defaultValue: g.name }) }))].map(
               (chip) => (
                 <Pressable
@@ -369,7 +371,7 @@ function DiscoverPage({ width, bottomInset }: Readonly<{ width: number; bottomIn
                 </Pressable>
               ),
             )}
-          </GestureScrollView>
+          </ChipRow>
         ) : null}
 
         {invitations.length > 0 && !trimmed ? (
@@ -388,11 +390,15 @@ function DiscoverPage({ width, bottomInset }: Readonly<{ width: number; bottomIn
             <ThemedText style={styles.emptySubtitle}>{t('challenges.noDiscoverSubtitle')}</ThemedText>
           </View>
         ) : (
-          <ThemedText style={styles.sectionHeader}>{t('challenges.featuredSection')}</ThemedText>
+          <ThemedText style={styles.sectionHeader}>
+            {t(search ? 'challenges.resultsSection' : 'challenges.featuredSection')}
+          </ThemedText>
         )}
 
         {results.length === 0 && !nothingToDiscover && !byCode.isFetching ? (
-          <ThemedText style={styles.noResults}>{t('challenges.noSearchResults')}</ThemedText>
+          <ThemedText style={styles.noResults}>
+            {t(search ? 'challenges.noSearchResults' : 'challenges.noGoalResults')}
+          </ThemedText>
         ) : null}
 
         <View style={styles.cardList}>
@@ -554,14 +560,18 @@ function CreatedPage({ width, bottomInset }: Readonly<{ width: number; bottomIns
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
+// On Android a plain pager takes a sideways drag before the chip row inside it can
+// scroll, so both are gesture-handler lists there. On iOS the plain ones already work,
+// and the gesture-handler pager stops pull-to-refresh on the pages inside it.
+const Pager = (Platform.OS === 'android' ? GestureFlatList : FlatList) as typeof FlatList;
+const ChipRow = (Platform.OS === 'android' ? GestureScrollView : ScrollView) as typeof ScrollView;
+
 export default function ChallengeScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const { width } = useWindowDimensions();
   const { bottom: bottomInset } = useSafeAreaInsets();
   const [activeIndex, setActiveIndex] = useState(0);
-  // The pager and the chip row are gesture-handler lists: on Android a plain pager
-  // takes a sideways drag before the chip row inside it can scroll.
   const listRef = useRef<FlatList<TabKey>>(null);
 
   const onViewableItemsChanged = useCallback(
@@ -625,7 +635,7 @@ export default function ChallengeScreen() {
       />
 
       <View style={styles.listWrap}>
-        <FlatList
+        <Pager
           ref={listRef}
           data={TABS.map((tab) => tab.key)}
           keyExtractor={(item) => item}

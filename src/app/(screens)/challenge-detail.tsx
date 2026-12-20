@@ -293,6 +293,9 @@ export default function ChallengeDetailScreen() {
   const topEntries = leaderboard.data && leaderboard.data.mode !== 'group' ? leaderboard.data.docs.slice(0, 3) : [];
   const participantCount =
     leaderboard.data?.mode === 'group' ? leaderboard.data.summary.participant_count : leaderboard.data?.totalDocs;
+  const canDelete = isCreator && !(challenge.ended && (participantCount ?? 0) > 1);
+  // An ended challenge has nothing to share, invite to or edit, so its menu can be empty.
+  const hasMenu = !challenge.ended || !isCreator || canDelete;
 
   const actionError =
     join.error ?? addGoal.error ?? leave.error ?? remove.error ?? publish.error ?? respond.error ?? cancelRequest.error ?? declineInvite.error;
@@ -424,11 +427,12 @@ export default function ChallengeDetailScreen() {
       <Stack.Screen
         options={{
           title: screenTitle,
-          headerRight: () => (
-            <Pressable hitSlop={12} onPress={() => setMoreOptionsVisible(true)}>
-              <Ionicons name="ellipsis-vertical" size={18} color={Palette.base400} />
-            </Pressable>
-          ),
+          headerRight: () =>
+            hasMenu ? (
+              <Pressable hitSlop={12} onPress={() => setMoreOptionsVisible(true)}>
+                <Ionicons name="ellipsis-vertical" size={18} color={Palette.base400} />
+              </Pressable>
+            ) : null,
         }}
       />
 
@@ -463,15 +467,17 @@ export default function ChallengeDetailScreen() {
                   <View style={styles.sheetDivider} />
                 </>
               )}
-              <SheetMenuItem
-                icon="share-social-outline"
-                title={t('challengeDetail.shareChallenge')}
-                description={t('challengeDetail.shareChallengeDesc')}
-                onPress={handleShare}
-              />
+              {!challenge.ended && (
+                <SheetMenuItem
+                  icon="share-social-outline"
+                  title={t('challengeDetail.shareChallenge')}
+                  description={t('challengeDetail.shareChallengeDesc')}
+                  onPress={handleShare}
+                />
+              )}
               {!isCreator && (
                 <>
-                  <View style={styles.sheetDivider} />
+                  {!challenge.ended && <View style={styles.sheetDivider} />}
                   <SheetMenuItem
                     icon="flag-outline"
                     title={t('challengeDetail.reportChallenge')}
@@ -494,9 +500,9 @@ export default function ChallengeDetailScreen() {
                   />
                 </>
               )}
-              {isCreator && !(challenge.ended && (participantCount ?? 0) > 1) && (
+              {canDelete && (
                 <>
-                  <View style={styles.sheetDivider} />
+                  {!challenge.ended && <View style={styles.sheetDivider} />}
                   <SheetMenuItem
                     icon="trash-outline"
                     title={t('challengeDetail.deleteChallenge')}

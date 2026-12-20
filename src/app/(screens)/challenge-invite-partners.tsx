@@ -21,7 +21,7 @@ export default function ChallengeInvitePartnersScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
-  const { data: partners = [], isPending } = usePreviousPartners();
+  const { data: partners = [], isPending } = usePreviousPartners(id);
 
   const [selected, setSelected] = useState<Set<string>>(new Set());
 

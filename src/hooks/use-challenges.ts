@@ -140,12 +140,16 @@ export function useInvitations() {
   });
 }
 
-export function usePreviousPartners() {
+export function usePreviousPartners(notInChallengeId?: string) {
   return useQuery({
     staleTime: SOCIAL_STALE_TIME,
-    queryKey: ['challenge-partners'],
+    queryKey: ['challenge-partners', notInChallengeId ?? null],
     queryFn: () =>
-      api.get<PersonProfile[]>('/challenges/previous-partners').then((r) => r.data),
+      api
+        .get<PersonProfile[]>('/challenges/previous-partners', {
+          params: notInChallengeId ? { not_in: notInChallengeId } : undefined,
+        })
+        .then((r) => r.data),
   });
 }
 
