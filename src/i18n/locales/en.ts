@@ -1,5 +1,6 @@
 export default {
   common: {
+    close: 'Close',
     appName: 'Muhasaba',
     ok: 'OK',
     cancel: 'Cancel',

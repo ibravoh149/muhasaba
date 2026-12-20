@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -36,6 +37,7 @@ export function BottomSheet({
   dragHeader?: ReactNode;
   maxHeight?: number | `${number}%`;
 }>) {
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const dragY = useSharedValue(0);
 
@@ -106,7 +108,7 @@ export function BottomSheet({
                   <ThemedText style={styles.headerTitle} accessibilityRole="header">
                     {title}
                   </ThemedText>
-                  <Pressable onPress={onClose} hitSlop={8}>
+                  <Pressable onPress={onClose} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('common.close')}>
                     <Ionicons name="close" size={20} color={Palette.white} />
                   </Pressable>
                 </View>
@@ -164,12 +166,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: Spacing.md,
     paddingHorizontal: Spacing.lg,
     paddingBottom: Spacing.md,
     borderBottomWidth: 1,
     borderBottomColor: Palette.secondaryTint,
   },
   headerTitle: {
+    flex: 1,
     fontFamily: Fonts.semiBold,
     fontSize: FontSizes.md,
     color: Palette.white,

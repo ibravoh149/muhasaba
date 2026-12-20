@@ -203,9 +203,15 @@ export async function removeDownload(url: string) {
   await persist();
 }
 
-export function formatBytes(bytes: number): string {
+export function formatBytes(bytes: number, locale: string): string {
   const mb = bytes / (1024 * 1024);
-  if (mb >= 10) return `${Math.round(mb)} MB`;
-  if (mb >= 0.1) return `${mb.toFixed(1)} MB`;
-  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  const [value, unit, digits] =
+    mb >= 10 ? [mb, 'MB', 0] : mb >= 0.1 ? [mb, 'MB', 1] : [Math.max(1, bytes / 1024), 'KB', 0];
+  const number = new Intl.NumberFormat(locale, {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+    numberingSystem: 'latn',
+  }).format(value);
+  // Isolated so "7.0 MB" keeps its order inside right-to-left text.
+  return `\u2066${number} ${unit}\u2069`;
 }

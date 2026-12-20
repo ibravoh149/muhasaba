@@ -35,7 +35,9 @@ const ALL_NAWAFIL_PRAYERS = [
 
 function sortByCanonicalOrder(prayers: string[], canonical: readonly string[]): string[] {
   const rank = new Map(canonical.map((k, i) => [k, i]));
-  return [...prayers].sort((a, b) => (rank.get(a) ?? 999) - (rank.get(b) ?? 999));
+  // Older goals store the noon prayer as "dhuhr".
+  const rankOf = (key: string) => rank.get(key.replace('dhuhr', 'duhr')) ?? 999;
+  return [...prayers].sort((a, b) => rankOf(a) - rankOf(b));
 }
 
 export function PrayerQuestionnaire({

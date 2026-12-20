@@ -159,7 +159,7 @@ function DownloadedRow({
   onRead,
   onRemove,
 }: Readonly<{ book: DownloadedBook; onRead: () => void; onRemove: () => void }>) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   return (
     <View style={styles.savedRow}>
       <Pressable style={({ pressed }) => [styles.savedBook, pressed && styles.cardPressed]} onPress={onRead} accessibilityRole="button">
@@ -172,7 +172,7 @@ function DownloadedRow({
         )}
         <View style={styles.readingText}>
           <ThemedText style={styles.readingTitle} numberOfLines={2}>{book.title}</ThemedText>
-          <ThemedText style={styles.cardAuthor}>{formatBytes(book.bytes)}</ThemedText>
+          <ThemedText style={styles.cardAuthor}>{formatBytes(book.bytes, i18n.language)}</ThemedText>
         </View>
       </Pressable>
       <Pressable
@@ -362,7 +362,7 @@ export default function LibraryScreen() {
             <Ionicons name="arrow-down" size={18} color={Palette.primaryShade3} />
             <ThemedText style={styles.downloadedLabel}>{t('library.downloaded')}</ThemedText>
             <ThemedText style={styles.cardAuthor}>
-              {t('library.downloadedSummary', { count: downloads.length, size: formatBytes(downloadedBytes) })}
+              {t('library.downloadedSummary', { count: downloads.length, size: formatBytes(downloadedBytes, i18n.language) })}
             </ThemedText>
             <Ionicons name="chevron-forward" size={16} color={Palette.base400} style={flipInRtl} />
           </Pressable>
@@ -506,7 +506,7 @@ export default function LibraryScreen() {
         {managing ? (
           <View style={styles.sheet}>
             <ThemedText style={styles.sheetText}>
-              {t('library.removeHint', { size: formatBytes(managing.bytes) })}
+              {t('library.removeHint', { size: formatBytes(managing.bytes, i18n.language) })}
             </ThemedText>
             <ThemedButton
               label={t('library.read')}

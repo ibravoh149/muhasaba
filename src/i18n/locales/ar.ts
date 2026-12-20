@@ -1,5 +1,6 @@
 export default {
   common: {
+    close: 'إغلاق',
     appName: 'محاسبة',
     ok: 'حسناً',
     cancel: 'إلغاء',
