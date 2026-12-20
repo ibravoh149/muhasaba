@@ -25,12 +25,15 @@ export function BottomSheet({
   onClose,
   children,
   title,
+  dragHeader,
   maxHeight,
 }: Readonly<{
   visible: boolean;
   onClose: () => void;
   children: ReactNode;
   title?: string;
+  /** Shown under the handle; the sheet can be dragged by it as well. */
+  dragHeader?: ReactNode;
   maxHeight?: number | `${number}%`;
 }>) {
   const insets = useSafeAreaInsets();
@@ -89,6 +92,7 @@ export function BottomSheet({
           style={[styles.anchor, maxHeight !== undefined ? { height: maxHeight } : undefined]}
         >
           <Animated.View
+            accessibilityViewIsModal
             style={[
               styles.sheet,
               maxHeight !== undefined ? styles.fill : undefined,
@@ -99,14 +103,19 @@ export function BottomSheet({
             <GestureDetector gesture={dragGesture}>
               {title !== undefined ? (
                 <View style={styles.header}>
-                  <ThemedText style={styles.headerTitle}>{title}</ThemedText>
+                  <ThemedText style={styles.headerTitle} accessibilityRole="header">
+                    {title}
+                  </ThemedText>
                   <Pressable onPress={onClose} hitSlop={8}>
                     <Ionicons name="close" size={20} color={Palette.white} />
                   </Pressable>
                 </View>
               ) : (
-                <View style={styles.handleArea}>
-                  <View style={styles.handle} />
+                <View>
+                  <View style={styles.handleArea}>
+                    <View style={styles.handle} />
+                  </View>
+                  {dragHeader}
                 </View>
               )}
             </GestureDetector>

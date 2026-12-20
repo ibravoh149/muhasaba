@@ -18,16 +18,21 @@ function getDayMeta(pct: number | null): DayMeta {
   if (pct === null || pct === 0) {
     return { color: '#1E2C2C', dayKey: 'dashboard.dayNone', msgKey: 'dashboard.msgNone' };
   }
+  // Same bands and words as the calendar's "How this works" legend.
   if (pct <= 25) {
-    return { color: Palette.base400, dayKey: 'dashboard.dayLight', msgKey: 'dashboard.msgLight' };
+    return { color: Palette.base400, dayKey: 'dashboard.heatmapLevelMinimal', msgKey: 'dashboard.msgLight' };
   }
   if (pct <= 50) {
-    return { color: Palette.primaryShade4, dayKey: 'dashboard.dayModerate', msgKey: 'dashboard.msgSome' };
+    return { color: Palette.primaryShade4, dayKey: 'dashboard.heatmapLevelLow', msgKey: 'dashboard.msgSome' };
   }
-  if (pct < 100) {
-    return { color: Palette.primaryShade3, dayKey: 'dashboard.dayStrong', msgKey: 'dashboard.msgModerate' };
+  if (pct <= 75) {
+    return { color: Palette.primaryShade3, dayKey: 'dashboard.heatmapLevelMid', msgKey: 'dashboard.msgModerate' };
   }
-  return { color: Palette.primaryShade3, dayKey: 'dashboard.dayStrong', msgKey: 'dashboard.msgStrong' };
+  return {
+    color: Palette.primaryShade3,
+    dayKey: 'dashboard.heatmapLevelHigh',
+    msgKey: pct < 100 ? 'dashboard.msgModerate' : 'dashboard.msgStrong',
+  };
 }
 
 function formatDetailValue(v: unknown): string {
@@ -282,16 +287,22 @@ export function DailySummarySheet({
     : (data?.categories ?? []).filter(c => c.was_expected);
 
   return (
-    <BottomSheet visible={visible} onClose={onClose} maxHeight={filterCategoryId ? undefined : '88%'}>
+    <BottomSheet
+      visible={visible}
+      onClose={onClose}
+      maxHeight={filterCategoryId ? undefined : '88%'}
+      dragHeader={
+        <View style={styles.dragHeader}>
+          <ThemedText style={styles.dateTitle}>{formattedDate}</ThemedText>
+          {isToday ? <ThemedText style={styles.subtitle}>{t('dashboard.today')}</ThemedText> : null}
+        </View>
+      }
+    >
       <ScrollView showsVerticalScrollIndicator={false} bounces={false}>
         <View style={styles.content}>
 
           {filterCategoryId ? (
             <View style={styles.scoreSection}>
-              <View>
-                <ThemedText style={styles.dateTitle}>{formattedDate}</ThemedText>
-                {isToday ? <ThemedText style={styles.subtitle}>{t('dashboard.today')}</ThemedText> : null}
-              </View>
               {isLoading ? (
                 <ThemedText style={styles.loadingText}>{t('dashboard.loading')}</ThemedText>
               ) : (
@@ -301,10 +312,6 @@ export function DailySummarySheet({
           ) : (
             <>
               <View style={styles.scoreSection}>
-                <View>
-                  <ThemedText style={styles.dateTitle}>{formattedDate}</ThemedText>
-                  {isToday ? <ThemedText style={styles.subtitle}>{t('dashboard.today')}</ThemedText> : null}
-                </View>
                 {isLoading ? (
                   <ThemedText style={styles.loadingText}>{t('dashboard.loading')}</ThemedText>
                 ) : (
@@ -347,6 +354,10 @@ export function DailySummarySheet({
 }
 
 const styles = StyleSheet.create({
+  dragHeader: {
+    paddingHorizontal: Spacing.lg,
+    paddingBottom: Spacing.sm,
+  },
   content: {
     paddingHorizontal: Spacing.lg,
     paddingBottom: Spacing.md,
