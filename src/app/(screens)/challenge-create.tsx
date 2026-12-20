@@ -28,7 +28,7 @@ import { useChallenge, useCreateChallenge, useUpdateChallenge } from '@/hooks/us
 import { useUserDeedConfigs } from '@/hooks/use-deed-configs';
 import { getApiError } from '@/lib/api-error';
 import { dateOnly } from '@/lib/challenge-display';
-import { hasTarget, isChallengeGoal } from '@/lib/challenge-goals';
+import { isChallengeGoal,isGoalSetUp } from '@/lib/challenge-goals';
 import { flipInRtl } from '@/lib/rtl';
 import type { ChallengeFrequency, LeaderboardMode } from '@/types/challenge';
 
@@ -244,7 +244,7 @@ export default function ChallengeCreateScreen() {
   const categories = useMemo(
     () =>
       configs
-        .filter((c) => isChallengeGoal(c.category_id.key) && hasTarget(c))
+        .filter((c) => isChallengeGoal(c.category_id.key) && isGoalSetUp(c))
         .map((c) => ({
           id: c.category_id.id,
           key: c.category_id.key,

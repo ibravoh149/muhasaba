@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 
 import { useUserDeedConfigs } from '@/hooks/use-deed-configs';
-import { hasTarget } from '@/lib/challenge-goals';
+import { isGoalSetUp } from '@/lib/challenge-goals';
 import type { UserDeedConfig } from '@/types/deed';
 
 export function useOpenGoalSetup() {
@@ -27,7 +27,7 @@ export function useOpenChallengeLog() {
   return (category: { id: string; key: string } | undefined) => {
     const config = category && configs.find((c) => c.category_id.id === category.id);
     if (!config || !category) return false;
-    if (hasTarget(config)) {
+    if (isGoalSetUp(config)) {
       router.push(`/(questionnaire)/${config.id}?categoryKey=${category.key}`);
     } else {
       openSetup(config);

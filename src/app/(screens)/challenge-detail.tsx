@@ -48,7 +48,7 @@ import {
   personName,
   scheduleText,
 } from '@/lib/challenge-display';
-import { hasTarget, isChallengeGoal } from '@/lib/challenge-goals';
+import { isChallengeGoal,isGoalSetUp } from '@/lib/challenge-goals';
 import { flipInRtl } from '@/lib/rtl';
 import { challengeShareUrl } from '@/lib/share-link';
 
@@ -177,7 +177,7 @@ export default function ChallengeDetailScreen() {
   const goalCategory = challenge?.deed_category_id;
   const goalConfig = configs?.find((c) => c.category_id.id === goalCategory?.id);
   // Goals the app can't set up yet join as before and let the server decide.
-  const needsGoalSetup = !!goalCategory && isChallengeGoal(goalCategory.key) && !(goalConfig && hasTarget(goalConfig));
+  const needsGoalSetup = !!goalCategory && isChallengeGoal(goalCategory.key) && !(goalConfig && isGoalSetUp(goalConfig));
 
   // The server only sends request_counts to the challenge's creator.
   const isCreator = challenge?.request_counts !== undefined;

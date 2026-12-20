@@ -14,7 +14,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
 import { useUserDeedConfigs } from '@/hooks/use-deed-configs';
-import { hasTarget } from '@/lib/challenge-goals';
+import { isGoalSetUp } from '@/lib/challenge-goals';
 import { isBookFileUrl, isIslamHouseUrl } from '@/lib/library';
 import { loadReadingList, notedBook, saveReading } from '@/lib/reading-list';
 
@@ -38,7 +38,7 @@ export default function LibraryReaderScreen() {
   const url = isIslamHouseUrl(params.url) ? params.url : null;
   const book = notedBook(url);
   const sourceUrl = isIslamHouseUrl(book?.sourceUrl) ? book.sourceUrl : null;
-  const learning = configs.find((c) => c.category_id.key === LEARNING_KEY && hasTarget(c));
+  const learning = configs.find((c) => c.category_id.key === LEARNING_KEY && isGoalSetUp(c));
 
   const userId = user?.id;
   const shown = useRef(!READS_IN_APP);
