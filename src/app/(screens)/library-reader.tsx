@@ -14,6 +14,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
 import { useUserDeedConfigs } from '@/hooks/use-deed-configs';
+import { downloadedUri, downloadsFolderUri, useBookDownloads } from '@/lib/book-downloads';
 import { isGoalSetUp } from '@/lib/challenge-goals';
 import { isBookFileUrl, isIslamHouseUrl } from '@/lib/library';
 import { loadReadingList, notedBook, saveReading } from '@/lib/reading-list';
@@ -37,6 +38,9 @@ export default function LibraryReaderScreen() {
 
   const url = isIslamHouseUrl(params.url) ? params.url : null;
   const book = notedBook(url);
+  const { books: downloads } = useBookDownloads();
+  const saved = downloads.find((b) => b.url === url);
+  const localUri = saved ? downloadedUri(saved) : null;
   const sourceUrl = isIslamHouseUrl(book?.sourceUrl) ? book.sourceUrl : null;
   const learning = configs.find((c) => c.category_id.key === LEARNING_KEY && isGoalSetUp(c));
 
@@ -82,6 +86,17 @@ export default function LibraryReaderScreen() {
   }
 
   function openOutside() {
+    if (localUri) {
+      try {
+        // Loaded here, not at the top: a build without the sharing module must still start.
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const Sharing = require('expo-sharing') as typeof import('expo-sharing');
+        Sharing.shareAsync(localUri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf' }).catch(() => setFailed(true));
+        return;
+      } catch {
+        // Falls through to the online copy.
+      }
+    }
     if (url) WebBrowser.openBrowserAsync(url).catch(() => setFailed(true));
   }
 
@@ -93,13 +108,14 @@ export default function LibraryReaderScreen() {
       <View style={styles.root}>
         {showWebView ? (
           <WebView
-            source={{ uri: url }}
+            source={{ uri: localUri ?? url }}
             style={styles.web}
-            originWhitelist={['https://*']}
+            originWhitelist={['https://*', 'file://*']}
+            allowingReadAccessToURL={localUri ? downloadsFolderUri() : undefined}
             // Scripts are on only so the reader can be scrolled back to the saved place;
             // the view opens nothing but PDF files, which run none.
             javaScriptEnabled
-            onShouldStartLoadWithRequest={(request) => isBookFileUrl(request.url)}
+            onShouldStartLoadWithRequest={(request) => isBookFileUrl(request.url) || (!!localUri && request.url === localUri)}
             ref={webRef}
             onLoadEnd={resume}
             onScroll={trackPlace}

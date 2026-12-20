@@ -1,0 +1,192 @@
+import { useSyncExternalStore } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+import { Directory, File, Paths } from 'expo-file-system';
+
+import { isBookFileUrl, isIslamHouseUrl } from '@/lib/library';
+import type { BookInfo } from '@/lib/reading-list';
+
+// Books kept on the phone so they open without internet. One list per phone, not per
+// account: the files are public and the same for everyone.
+
+export type DownloadedBook = BookInfo & { file: string; bytes: number; savedAt: number };
+
+type State = {
+  books: DownloadedBook[];
+  // url -> fraction done (0 to 1), or -1 when the server gave no total size
+  progress: Record<string, number>;
+};
+
+const STORAGE_KEY = 'library-downloads';
+const dir = () => new Directory(Paths.document, 'library-books');
+
+let state: State = { books: [], progress: {} };
+let loaded: Promise<void> | null = null;
+const listeners = new Set<() => void>();
+const running = new Map<string, AbortController>();
+
+function set(next: Partial<State>) {
+  state = { ...state, ...next };
+  listeners.forEach((l) => l());
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+function isDownloaded(value: unknown): value is DownloadedBook {
+  const b = value as DownloadedBook | null;
+  return (
+    !!b &&
+    isBookFileUrl(b.url) &&
+    typeof b.title === 'string' &&
+    typeof b.file === 'string' &&
+    /^[a-z0-9]+\.pdf$/.test(b.file) &&
+    (b.cover === '' || isIslamHouseUrl(b.cover)) &&
+    typeof b.bytes === 'number'
+  );
+}
+
+function fileNameFor(url: string): string {
+  let a = 5381;
+  let b = 52711;
+  for (let i = 0; i < url.length; i += 1) {
+    const c = url.charCodeAt(i);
+    a = (a * 33) ^ c;
+    b = (b * 33) ^ c;
+  }
+  return `${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}.pdf`;
+}
+
+function persist() {
+  return AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state.books)).catch(() => {});
+}
+
+export function loadDownloads(): Promise<void> {
+  loaded ??= (async () => {
+    try {
+      const raw = await AsyncStorage.getItem(STORAGE_KEY);
+      const parsed: unknown = raw ? JSON.parse(raw) : [];
+      const list = Array.isArray(parsed) ? parsed.filter(isDownloaded) : [];
+      const folder = dir();
+      // A download cut short by the app being closed leaves its half-written file behind.
+      if (folder.exists) {
+        for (const item of folder.list()) {
+          if (item instanceof File && item.name.endsWith('.part')) item.delete();
+        }
+      }
+      // A file removed behind the app's back (or by a restore) is no longer a download.
+      set({
+        books: list
+          .filter((b) => new File(folder, b.file).exists)
+          .map((b) => ({ ...b, bytes: new File(folder, b.file).size || b.bytes })),
+      });
+    } catch {
+      set({ books: [] });
+    }
+  })();
+  return loaded;
+}
+
+export function useBookDownloads(): State {
+  return useSyncExternalStore(subscribe, () => state);
+}
+
+export function downloadedBook(url: string | null): DownloadedBook | null {
+  return (url && state.books.find((b) => b.url === url)) || null;
+}
+
+export function downloadedUri(book: DownloadedBook): string {
+  return new File(dir(), book.file).uri;
+}
+
+export function downloadsFolderUri(): string {
+  return dir().uri;
+}
+
+async function isPdf(file: File): Promise<boolean> {
+  const handle = file.open();
+  try {
+    const head = await handle.readBytes(5);
+    return String.fromCharCode(...head) === '%PDF-';
+  } finally {
+    handle.close();
+  }
+}
+
+export type DownloadResult = 'saved' | 'cancelled' | 'no-space' | 'failed';
+
+// Room the phone must still have after the book is saved.
+const SPARE_BYTES = 50 * 1024 * 1024;
+
+export async function downloadBook(book: BookInfo): Promise<DownloadResult> {
+  await loadDownloads();
+  if (!isBookFileUrl(book.url)) return 'failed';
+  if (downloadedBook(book.url)) return 'saved';
+  if (running.has(book.url)) return 'cancelled';
+  if (Paths.availableDiskSpace < SPARE_BYTES) return 'no-space';
+
+  const controller = new AbortController();
+  running.set(book.url, controller);
+  set({ progress: { ...state.progress, [book.url]: 0 } });
+
+  const folder = dir();
+  const name = fileNameFor(book.url);
+  // Written under another name first, so a download that stops halfway never looks like a book.
+  const part = new File(folder, `${name}.part`);
+  const done = new File(folder, name);
+
+  let written = 0;
+  try {
+    if (!folder.exists) folder.create({ intermediates: true, idempotent: true });
+    await File.downloadFileAsync(book.url, part, {
+      idempotent: true,
+      signal: controller.signal,
+      onProgress: ({ bytesWritten, totalBytes }) => {
+        written = bytesWritten;
+        if (!running.has(book.url)) return;
+        const fraction = totalBytes > 0 ? Math.min(1, bytesWritten / totalBytes) : -1;
+        if (Math.abs(fraction - (state.progress[book.url] ?? 0)) < 0.02) return;
+        set({ progress: { ...state.progress, [book.url]: fraction } });
+      },
+    });
+    // A sign-in page from a hotel or cafe network arrives as a normal answer; it is not a book.
+    if (!(await isPdf(part))) throw new Error('not a pdf');
+    if (done.exists) done.delete();
+    part.move(done);
+    const saved: DownloadedBook = { ...book, file: name, bytes: new File(folder, name).size || written, savedAt: Date.now() };
+    set({ books: [saved, ...state.books.filter((b) => b.url !== book.url)] });
+    await persist();
+    return 'saved';
+  } catch {
+    if (part.exists) part.delete();
+    return controller.signal.aborted ? 'cancelled' : 'failed';
+  } finally {
+    running.delete(book.url);
+    const { [book.url]: _gone, ...rest } = state.progress;
+    set({ progress: rest });
+  }
+}
+
+export function cancelDownload(url: string) {
+  running.get(url)?.abort();
+}
+
+export async function removeDownload(url: string) {
+  const book = downloadedBook(url);
+  if (!book) return;
+  const file = new File(dir(), book.file);
+  if (file.exists) file.delete();
+  set({ books: state.books.filter((b) => b.url !== url) });
+  await persist();
+}
+
+export function formatBytes(bytes: number): string {
+  const mb = bytes / (1024 * 1024);
+  if (mb >= 10) return `${Math.round(mb)} MB`;
+  if (mb >= 0.1) return `${mb.toFixed(1)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
