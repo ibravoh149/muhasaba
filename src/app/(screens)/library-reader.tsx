@@ -14,7 +14,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
 import { useUserDeedConfigs } from '@/hooks/use-deed-configs';
-import { downloadedUri, downloadsFolderUri, useBookDownloads } from '@/lib/book-downloads';
+import { downloadedFolderUri, downloadedUri, useBookDownloads } from '@/lib/book-downloads';
 import { isGoalSetUp } from '@/lib/challenge-goals';
 import { isBookFileUrl, isIslamHouseUrl } from '@/lib/library';
 import { loadReadingList, notedBook, saveReading } from '@/lib/reading-list';
@@ -111,7 +111,7 @@ export default function LibraryReaderScreen() {
             source={{ uri: localUri ?? url }}
             style={styles.web}
             originWhitelist={['https://*', 'file://*']}
-            allowingReadAccessToURL={localUri ? downloadsFolderUri() : undefined}
+            allowingReadAccessToURL={saved ? downloadedFolderUri(saved) : undefined}
             // Scripts are on only so the reader can be scrolled back to the saved place;
             // the view opens nothing but PDF files, which run none.
             javaScriptEnabled

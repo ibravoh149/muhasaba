@@ -23,20 +23,40 @@ const STORAGE_KEY = 'library-downloads';
 const dir = () => new Directory(Paths.cache, 'library-books');
 const oldDir = () => new Directory(Paths.document, 'library-books');
 
-function moveOutOfBackup() {
+// Moving a file finishes later on both platforms, so each move is waited for. A book that
+// could not be moved stays where it is and is tried again on the next start.
+async function moveOutOfBackup() {
   const from = oldDir();
   if (!from.exists) return;
   const to = dir();
   if (!to.exists) to.create({ intermediates: true, idempotent: true });
   for (const item of from.list()) {
     if (!(item instanceof File)) continue;
-    const target = new File(to, item.name);
-    if (item.name.endsWith('.pdf') && !target.exists) item.move(target);
-    else item.delete();
+    const name = item.name;
+    if (!name.endsWith('.pdf')) {
+      item.delete();
+      continue;
+    }
+    if (new File(to, name).exists) {
+      item.delete();
+      continue;
+    }
+    try {
+      await item.move(new File(to, name));
+    } catch {
+      // Left in the old folder.
+    }
   }
-  from.delete();
+  if (from.list().length === 0) from.delete();
 }
 
+// Where a saved book is: its usual place, or the old folder if it could not be moved yet.
+function savedFile(name: string): File {
+  const file = new File(dir(), name);
+  if (file.exists) return file;
+  const old = new File(oldDir(), name);
+  return old.exists ? old : file;
+}
 
 let state: State = { books: [], progress: {} };
 let loaded: Promise<void> | null = null;
@@ -89,7 +109,7 @@ export function loadDownloads(): Promise<void> {
       const raw = await AsyncStorage.getItem(STORAGE_KEY);
       const parsed: unknown = raw ? JSON.parse(raw) : [];
       const list = Array.isArray(parsed) ? parsed.filter(isDownloaded) : [];
-      moveOutOfBackup();
+      await moveOutOfBackup().catch(() => {});
       const folder = dir();
       // A download cut short by the app being closed leaves its half-written file behind.
       if (folder.exists) {
@@ -100,8 +120,8 @@ export function loadDownloads(): Promise<void> {
       // A file removed behind the app's back (or by a restore) is no longer a download.
       set({
         books: list
-          .filter((b) => new File(folder, b.file).exists)
-          .map((b) => ({ ...b, bytes: new File(folder, b.file).size || b.bytes })),
+          .filter((b) => savedFile(b.file).exists)
+          .map((b) => ({ ...b, bytes: savedFile(b.file).size || b.bytes })),
       });
     } catch {
       set({ books: [] });
@@ -119,11 +139,11 @@ export function downloadedBook(url: string | null): DownloadedBook | null {
 }
 
 export function downloadedUri(book: DownloadedBook): string {
-  return new File(dir(), book.file).uri;
+  return savedFile(book.file).uri;
 }
 
-export function downloadsFolderUri(): string {
-  return dir().uri;
+export function downloadedFolderUri(book: DownloadedBook): string {
+  return savedFile(book.file).parentDirectory.uri;
 }
 
 async function isPdf(file: File): Promise<boolean> {
@@ -175,7 +195,7 @@ export async function downloadBook(book: BookInfo): Promise<DownloadResult> {
     // A sign-in page from a hotel or cafe network arrives as a normal answer; it is not a book.
     if (!(await isPdf(part))) throw new Error('not a pdf');
     if (done.exists) done.delete();
-    part.move(done);
+    await part.move(done);
     const saved: DownloadedBook = { ...book, file: name, bytes: new File(folder, name).size || written, savedAt: Date.now() };
     set({ books: [saved, ...state.books.filter((b) => b.url !== book.url)] });
     await persist();
@@ -197,7 +217,7 @@ export function cancelDownload(url: string) {
 export async function removeDownload(url: string) {
   const book = downloadedBook(url);
   if (!book) return;
-  const file = new File(dir(), book.file);
+  const file = savedFile(book.file);
   if (file.exists) file.delete();
   set({ books: state.books.filter((b) => b.url !== url) });
   await persist();
