@@ -7,6 +7,7 @@ import { useRouter } from "expo-router";
 import { ExemptConfirmation } from "@/components/questionnaire/confirmation-screens";
 import { QuestionnaireShell } from "@/components/questionnaire/questionnaire-shell";
 import { SelectOption } from "@/components/select-option";
+import { ThemedButton } from "@/components/themed-button";
 import { ThemedText } from "@/components/themed-text";
 import {
   Fonts,
@@ -118,6 +119,16 @@ export function TahajjudQuestionnaire({
       canSubmit={canSubmit}
       selectedDate={selectedDate}
       onDateChange={setSelectedDate}
+      footer={
+        isExempt ? undefined : (
+          <ThemedButton
+            label={t("setup.continue")}
+            onPress={handleSubmit}
+            disabled={isPending || !canSubmit}
+            fullWidth
+          />
+        )
+      }
     >
       <View style={styles.section}>
         <ThemedText style={styles.sectionTitle}>

@@ -57,8 +57,9 @@ export function NextPrayerCard() {
   );
 
   const calendarType = useCalendarPreference();
-  const now = new Date(nowMs);
-  const hijri = toHijri(now);
+  // The date belongs to the prayer shown: after Isha that is tomorrow's Fajr.
+  const prayerDay = new Date(nextPrayer?.timeMs ?? nowMs);
+  const hijri = toHijri(prayerDay);
 
   function prayerNameLabel(): string {
     if (isLoading || nextPrayer === null) return "—";
@@ -115,7 +116,7 @@ export function NextPrayerCard() {
         <ThemedText style={styles.islamicDate}>
           {calendarType === 'hijri'
             ? `${hijri.day} ${hijri.dayName}`
-            : new Intl.DateTimeFormat(i18n.language, { day: "numeric", month: "short" }).format(now)}
+            : new Intl.DateTimeFormat(i18n.language, { day: "numeric", month: "short" }).format(prayerDay)}
         </ThemedText>
         <Ionicons
           name="chevron-forward"

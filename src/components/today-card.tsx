@@ -80,7 +80,7 @@ function CheckinRow({ date }: Readonly<{ date: string }>) {
             hitSlop={5}
             onPress={() => save.mutate(step)}
             accessibilityRole="radio"
-            accessibilityState={{ selected: level === step }}
+            accessibilityState={{ checked: level === step }}
             accessibilityLabel={t(`checkin.level${step}` as never)}
           >
             <Moon level={step} selected={level === step} />

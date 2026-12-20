@@ -84,7 +84,7 @@ function SocialButton({
   onPress,
 }: Readonly<SocialButtonProps>) {
   return (
-    <Pressable style={styles.socialBtn} onPress={onPress}>
+    <Pressable style={styles.socialBtn} onPress={onPress} accessibilityRole="button">
       <Image
         source={SOCIAL_ICONS[icon]}
         style={styles.socialIcon}
