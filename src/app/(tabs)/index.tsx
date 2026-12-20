@@ -169,6 +169,7 @@ export const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.sm,
     gap: Spacing.md,
   },
   greeting: {
