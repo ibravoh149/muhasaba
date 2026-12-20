@@ -308,6 +308,7 @@ export default {
     changeMethod: 'Change Method',
   },
   dashboard: {
+    openProfile: "Open your profile and settings",
     library: "Library",
     setLocationForPrayers: 'Set your location to see prayer times',
     greeting: 'Assalamualaikum, {{name}}',
@@ -615,6 +616,7 @@ export default {
     offSalatDesc: "If yes, you'll still get full credit for today and we'll record it as an excused day.",
     howWasConsistency: "Which prayers did you pray on time?",
     choosePerformed: "Tick each one you prayed within its time.",
+    noneOfThemHint: "Saves this day with no prayer ticked.",
     prayerSubtitles: {
       fajr: 'Before sunrise',
       duhr: 'After midday',

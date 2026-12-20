@@ -308,6 +308,7 @@ export default {
     changeMethod: 'Changer la méthode',
   },
   dashboard: {
+    openProfile: "Ouvrir ton profil et les réglages",
     library: "Bibliothèque",
     setLocationForPrayers: 'Définis ta position pour voir les heures de prière',
     greeting: 'Assalamualaikum, {{name}}',
@@ -615,6 +616,7 @@ export default {
     offSalatDesc: "Si oui, tu obtiendras le crédit complet pour aujourd'hui et nous l'enregistrerons comme une journée d'excuse.",
     howWasConsistency: "Quelles prières as-tu faites à l'heure ?",
     choosePerformed: "Coche chaque prière accomplie dans son temps.",
+    noneOfThemHint: "Enregistre ce jour sans prière cochée.",
     prayerSubtitles: {
       fajr: 'Avant le lever du soleil',
       duhr: 'Après midi',

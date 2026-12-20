@@ -215,7 +215,13 @@ export function DashboardHeader({ onInfoPress }: Readonly<{ onInfoPress?: () => 
           )}
         </Pressable>
       </View>
-      <View style={styles.avatar}>
+      <Pressable
+        style={styles.avatar}
+        hitSlop={8}
+        onPress={() => router.push("/(tabs)/settings")}
+        accessibilityRole="button"
+        accessibilityLabel={t("dashboard.openProfile")}
+      >
         {showAvatar ? (
           <Image
             source={{ uri: user!.avatar! }}
@@ -226,7 +232,7 @@ export function DashboardHeader({ onInfoPress }: Readonly<{ onInfoPress?: () => 
         ) : (
           <ThemedText style={styles.avatarInitials}>{initials}</ThemedText>
         )}
-      </View>
+      </Pressable>
     </View>
   );
 }

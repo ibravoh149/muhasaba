@@ -312,6 +312,7 @@ export default {
     changeMethod: 'تغيير الطريقة',
   },
   dashboard: {
+    openProfile: "فتح ملفك الشخصي والإعدادات",
     library: "المكتبة",
     setLocationForPrayers: 'حدّد موقعك لرؤية أوقات الصلاة',
     greeting: 'السلام عليكم، {{name}}',
@@ -627,6 +628,7 @@ export default {
     offSalatDesc: 'إذا كانت الإجابة نعم، ستحصلين على الائتمان الكامل لهذا اليوم وسيُسجَّل كيوم عذر.',
     howWasConsistency: "أي الصلوات أدّيتها في وقتها؟",
     choosePerformed: "حدّد كل صلاة أدّيتها في وقتها.",
+    noneOfThemHint: "يحفظ هذا اليوم دون تحديد أي صلاة.",
     prayerSubtitles: {
       fajr: 'قبل شروق الشمس',
       duhr: 'بعد منتصف النهار',
