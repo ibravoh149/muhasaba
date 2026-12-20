@@ -25,7 +25,7 @@ import { getApiError } from "@/lib/api-error";
 import { flipInRtl } from "@/lib/rtl";
 
 const schema = z.object({
-  email: z.email({ message: "validation.invalidEmail" }),
+  email: z.string().trim().pipe(z.email({ message: "validation.invalidEmail" })),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -95,6 +95,8 @@ export default function ForgotPasswordScreen() {
                   onBlur={onBlur}
                   error={errors.email?.message}
                   keyboardType="email-address"
+                  autoCorrect={false}
+                  spellCheck={false}
                   textContentType="emailAddress"
                   containerStyle={{marginTop: Spacing.md}}
                 />

@@ -20,7 +20,7 @@ import { api, type TokenResponse } from "@/lib/api";
 import { getApiError } from "@/lib/api-error";
 
 const schema = z.object({
-  email: z.email({ message: "validation.invalidEmail" }),
+  email: z.string().trim().pipe(z.email({ message: "validation.invalidEmail" })),
   password: z.string().min(1, { message: "validation.required" }),
 });
 
@@ -110,6 +110,8 @@ export default function LoginScreen() {
                   onBlur={onBlur}
                   error={errors.email?.message}
                   keyboardType="email-address"
+                  autoCorrect={false}
+                  spellCheck={false}
                   textContentType="emailAddress"
                 />
               )}
