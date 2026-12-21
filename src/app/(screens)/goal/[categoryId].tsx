@@ -120,7 +120,7 @@ export default function GoalDetailScreen() {
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth());
-  const { data: activityData, isLoading: activityLoading } = useCategoryMonthlyActivity(config?.category_id.id, year, month);
+  const { data: activityData, isLoading: activityLoading, exemptDays } = useCategoryMonthlyActivity(config?.category_id.id, year, month);
   const [switcherVisible, setSwitcherVisible] = useState(false);
   const [summaryDate, setSummaryDate] = useState<string | null>(null);
   const [menuVisible, setMenuVisible] = useState(false);
@@ -157,7 +157,9 @@ export default function GoalDetailScreen() {
           String(date.getMonth() + 1).padStart(2, "0"),
           String(date.getDate()).padStart(2, "0"),
         ].join("-");
+        const logged = !!activityData && key in activityData;
         const score = activityData?.[key] ?? 0;
+        const exempt = !!exemptDays?.includes(key);
         const emptyKey = back === 0 ? "dashboard.groupNotYet" : "goalDetail.nothingLogged";
         return {
           key,
@@ -166,7 +168,11 @@ export default function GoalDetailScreen() {
             back === 0
               ? t("dashboard.today")
               : date.toLocaleDateString(i18n.language, { weekday: "short", month: "short", day: "numeric" }),
-          value: score > 0 ? `${Math.round(score * 100)}%` : t(emptyKey),
+          value: exempt
+            ? t("dashboard.statusExempt")
+            : logged
+              ? `${Math.round(score * 100)}%`
+              : t(emptyKey),
         };
       })
     : [];

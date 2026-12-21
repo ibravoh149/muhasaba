@@ -41,6 +41,7 @@ export type LogDeedPayload = {
 export type HeatmapEntry = {
   date: string; // YYYY-MM-DD
   score: number | null; // null = no categories expected that day
+  exempt?: boolean; // per-goal heatmap only
 };
 
 export type DailySummaryCategory = {

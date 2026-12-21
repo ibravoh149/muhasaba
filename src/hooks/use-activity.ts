@@ -24,6 +24,7 @@ export function useRangeActivity(startDate: string, endDate: string): ActivityRe
 export interface ActivityResult {
   data: Record<string, number>;
   isLoading: boolean;
+  exemptDays?: readonly string[];
 }
 
 function toDateParam(year: number, month: number, day: number): string {
@@ -78,12 +79,16 @@ export function useCategoryMonthlyActivity(
         { params: { startDate, endDate } },
       );
       const record: Record<string, number> = {};
+      const exemptDays: string[] = [];
       for (const entry of entries) {
         if (entry.score !== null) record[entry.date] = entry.score;
+        if (entry.exempt) exemptDays.push(entry.date);
       }
-      return record;
+      return { record, exemptDays };
     },
   });
 
-  return { data: data ?? {}, isLoading };
+  return { data: data?.record ?? NO_ACTIVITY, isLoading, exemptDays: data?.exemptDays };
 }
+
+const NO_ACTIVITY: Record<string, number> = {};
