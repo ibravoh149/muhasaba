@@ -82,13 +82,29 @@ function isDownloaded(value: unknown): value is DownloadedBook {
     isBookFileUrl(b.url) &&
     typeof b.title === 'string' &&
     typeof b.file === 'string' &&
-    /^[a-z0-9]+\.pdf$/.test(b.file) &&
+    isSafeFileName(b.file) &&
     (b.cover === '' || isIslamHouseUrl(b.cover)) &&
     typeof b.bytes === 'number'
   );
 }
 
-function fileNameFor(url: string): string {
+// A plain file name inside the books folder: no path parts, ending in .pdf.
+function isSafeFileName(name: string): boolean {
+  return name.length <= 120 && name.endsWith('.pdf') && !/[\\/:*?"<>|\u0000-\u001f]/.test(name) && !name.startsWith('.');
+}
+
+// Other apps show this name when the book is opened or shared, so it starts with the title.
+function readableName(title: string): string {
+  return title
+    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^\.+/, '')
+    .slice(0, 60)
+    .trim();
+}
+
+function hashOf(url: string): string {
   let a = 5381;
   let b = 52711;
   for (let i = 0; i < url.length; i += 1) {
@@ -96,7 +112,12 @@ function fileNameFor(url: string): string {
     a = (a * 33) ^ c;
     b = (b * 33) ^ c;
   }
-  return `${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}.pdf`;
+  return `${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}`;
+}
+
+function fileNameFor(book: BookInfo): string {
+  const title = readableName(book.title);
+  return title ? `${title} ${hashOf(book.url)}.pdf` : `${hashOf(book.url)}.pdf`;
 }
 
 function persist() {
@@ -178,7 +199,7 @@ export async function downloadBook(book: BookInfo): Promise<DownloadResult> {
   set({ progress: { ...state.progress, [book.url]: 0 } });
 
   const folder = dir();
-  const name = fileNameFor(book.url);
+  const name = fileNameFor(book);
   // Written under another name first, so a download that stops halfway never looks like a book.
   const part = new File(folder, `${name}.part`);
   const done = new File(folder, name);
