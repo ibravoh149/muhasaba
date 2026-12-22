@@ -2,6 +2,7 @@ import { Children, useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { SafeAreaView } from "react-native-safe-area-context";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import Constants from "expo-constants";
 import { useRouter } from "expo-router";
@@ -27,6 +28,7 @@ import {
 import { useAuth } from "@/context/auth";
 import {
   LANGUAGE_LABELS,
+  RETURN_TO_SETTINGS_KEY,
   SUPPORTED_LANGUAGES,
   useLanguage,
 } from "@/context/language";
@@ -170,7 +172,10 @@ export default function SettingsScreen() {
         })
         .catch(() => {});
     }
-    await setLanguage(lang).catch(() => {});
+    // Changing direction reloads the app; this brings the user back here afterwards.
+    await AsyncStorage.setItem(RETURN_TO_SETTINGS_KEY, '1');
+    const reloading = await setLanguage(lang).catch(() => false);
+    if (!reloading) await AsyncStorage.removeItem(RETURN_TO_SETTINGS_KEY);
   }
 
   function handleSignOut() {

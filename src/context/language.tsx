@@ -13,11 +13,13 @@ import i18n, {
 
 const LANGUAGE_KEY = 'app_language';
 const DIRECTION_RELOAD_KEY = 'app_direction_reload';
+export const RETURN_TO_SETTINGS_KEY = 'app_return_to_settings';
 
 type LanguageContextValue = {
   language: SupportedLanguage;
   languageLoaded: boolean;
-  setLanguage: (lang: SupportedLanguage) => Promise<void>;
+  /** Resolves true when the app is reloading to show a new layout direction. */
+  setLanguage: (lang: SupportedLanguage) => Promise<boolean>;
 };
 
 const LanguageContext = createContext<LanguageContextValue | null>(null);
@@ -37,16 +39,17 @@ async function applyLanguage(lang: SupportedLanguage) {
   const shouldBeRTL = RTL_LANGUAGES.includes(lang);
   if (I18nManager.isRTL === shouldBeRTL) {
     await AsyncStorage.removeItem(DIRECTION_RELOAD_KEY);
-    return;
+    return false;
   }
   I18nManager.allowRTL(shouldBeRTL);
   I18nManager.forceRTL(shouldBeRTL);
   // The new direction only shows after a reload. One try per direction, so a phone that
   // does not pick it up on reload cannot loop.
   const wanted = shouldBeRTL ? 'rtl' : 'ltr';
-  if ((await AsyncStorage.getItem(DIRECTION_RELOAD_KEY)) === wanted) return;
+  if ((await AsyncStorage.getItem(DIRECTION_RELOAD_KEY)) === wanted) return false;
   await AsyncStorage.setItem(DIRECTION_RELOAD_KEY, wanted);
   await reloadAppAsync('Layout direction changed');
+  return true;
 }
 
 export function LanguageProvider({ children }: Readonly<{ children: React.ReactNode }>) {
@@ -70,8 +73,9 @@ export function LanguageProvider({ children }: Readonly<{ children: React.ReactN
       languageLoaded,
       setLanguage: async (lang) => {
         await AsyncStorage.setItem(LANGUAGE_KEY, lang);
-        await applyLanguage(lang);
+        const reloading = await applyLanguage(lang);
         setLanguage(lang);
+        return reloading;
       },
     }),
     [language, languageLoaded],
