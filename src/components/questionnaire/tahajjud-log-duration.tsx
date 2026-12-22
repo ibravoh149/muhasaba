@@ -27,18 +27,12 @@ import { useLogActivity } from "@/hooks/use-activity-log";
 import { useCalculationMethod } from "@/hooks/use-calculation-method";
 import { useLoggedEntry } from "@/hooks/use-logged-entry";
 import { usePrayerTimes } from "@/hooks/use-prayer-times";
+import type { SupportedLanguage } from "@/i18n";
+import { formatTime } from "@/i18n/formatter";
 import { formatMinutes } from "@/lib/format-duration";
 import { alertLogNotSaved } from "@/lib/log-error";
 import { flipInRtl } from "@/lib/rtl";
 import type { UserDeedConfig } from "@/types/deed";
-
-function formatTime(date: Date): string {
-  return new Intl.DateTimeFormat(undefined, {
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-  }).format(date);
-}
 
 const DAY_MINUTES = 24 * 60;
 // Longer than any night: a "duration" above this means the times were entered the wrong way round.
@@ -62,7 +56,8 @@ export function TahajjudLogDuration({
   config: UserDeedConfig | undefined;
   initialDate: Date;
 }>) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language as SupportedLanguage;
   const router = useRouter();
   const { mutate: logActivity, isPending } = useLogActivity();
   const { retryRestore, user } = useAuth();
@@ -202,7 +197,7 @@ export function TahajjudLogDuration({
               {t("questionnaire.tahajjud.startTime")}
             </ThemedText>
             <View style={styles.timeRight}>
-              <ThemedText style={styles.timeValue}>{formatTime(startTime)}</ThemedText>
+              <ThemedText style={styles.timeValue}>{formatTime(startTime, lang)}</ThemedText>
               <Ionicons name="chevron-forward" size={16} color={Palette.base500} style={flipInRtl} />
             </View>
           </Pressable>
@@ -214,7 +209,7 @@ export function TahajjudLogDuration({
               {t("questionnaire.tahajjud.endTime")}
             </ThemedText>
             <View style={styles.timeRight}>
-              <ThemedText style={styles.timeValue}>{formatTime(endTime)}</ThemedText>
+              <ThemedText style={styles.timeValue}>{formatTime(endTime, lang)}</ThemedText>
               <Ionicons name="chevron-forward" size={16} color={Palette.base500} style={flipInRtl} />
             </View>
           </Pressable>
