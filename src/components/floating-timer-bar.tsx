@@ -32,10 +32,12 @@ function formatElapsed(seconds: number): string {
   return `${mm}:${ss}`;
 }
 
-const NAV_HEADER_HEIGHT = 44;
-const HIDDEN_TAB_WIDTH = 42;
+// Clear of the bottom tabs, and of nothing important on screens without them.
+const TAB_BAR_HEIGHT = 56;
+const HIDDEN_TAB_WIDTH = 36;
 // How far the bar must be dragged horizontally from its default position before snapping
 const SNAP_X_THRESHOLD = 120;
+const READER_BAR_LIFT = 80;
 
 type HiddenSide = "left" | "right";
 
@@ -61,7 +63,8 @@ export function FloatingTimerBar() {
   const [isHidden, setIsHidden] = useState(false);
   const [hiddenSide, setHiddenSide] = useState<HiddenSide>("right");
 
-  const topBase = insets.top + NAV_HEADER_HEIGHT + Spacing.xs;
+  const overReader = pathname.includes("library-reader");
+  const bottomBase = insets.bottom + TAB_BAR_HEIGHT + Spacing.md + (overReader ? READER_BAR_LIFT : 0);
 
   // The bar is mounted once in the root layout, so its position survives screen changes.
   const panX = useSharedValue(0);
@@ -141,7 +144,9 @@ export function FloatingTimerBar() {
     setIsHidden(false);
   }
 
-  // Hidden: half-pill tab pinned to left or right edge, vertically positioned with pan.y
+  const tint = isStopped ? styles.tintStopped : styles.tintRunning;
+
+  // Tucked away: a small moon tab on the edge, at the height the pill was left at.
   if (isHidden) {
     const isLeft = hiddenSide === "left";
     return (
@@ -150,25 +155,20 @@ export function FloatingTimerBar() {
           style={[
             styles.hiddenTab,
             isLeft ? styles.hiddenTabLeft : styles.hiddenTabRight,
-            isStopped && styles.hiddenTabStopped,
-            { top: topBase },
+            tint,
+            { bottom: bottomBase },
             tabStyle,
           ]}
         >
-          <Pressable style={styles.hiddenTabInner} onPress={handleExpand}>
-            <Ionicons
-              name={isLeft ? "chevron-forward" : "chevron-back"}
-              size={14}
-              color={Palette.base300}
-              style={flipInRtl}
-            />
-            <Animated.View
-              style={[
-                styles.hiddenDot,
-                isRunning ? styles.dotRunning : styles.dotStopped,
-                pulseStyle,
-              ]}
-            />
+          <Pressable
+            style={styles.hiddenTabInner}
+            onPress={handleExpand}
+            accessibilityRole="button"
+            accessibilityLabel={barLabel}
+          >
+            <Animated.View style={pulseStyle}>
+              <Ionicons name="moon" size={18} color={Palette.background} />
+            </Animated.View>
           </Pressable>
         </Animated.View>
       </GestureDetector>
@@ -176,156 +176,141 @@ export function FloatingTimerBar() {
   }
 
   return (
-    <GestureDetector gesture={dragGesture}>
-      <Animated.View
-        style={[styles.bar, isStopped && styles.barStopped, { top: topBase }, barStyle]}
-      >
-        {/* Main tappable area */}
-        <Pressable style={styles.barContent} onPress={handleNavigate}>
-          <View style={[styles.dot, isStopped ? styles.dotStopped : styles.dotRunning]} />
-          <View style={styles.textBlock}>
-            <ThemedText style={styles.label}>{barLabel}</ThemedText>
-            {!isStopped && (
-              <ThemedText style={styles.elapsed}>{formatElapsed(elapsedSeconds)}</ThemedText>
-            )}
-          </View>
-          <ThemedText style={styles.tapHint}>{t("questionnaire.tahajjud.tapToView")}</ThemedText>
-        </Pressable>
-
-        <View style={styles.divider} />
-
-        {/* Hide button */}
-        <Pressable
-          style={styles.hideBtn}
-          onPress={() => {
-            setHiddenSide("right");
-            setIsHidden(true);
-          }}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        >
-          <Ionicons name="chevron-forward" size={16} color={Palette.base400} style={flipInRtl} />
-        </Pressable>
-      </Animated.View>
-    </GestureDetector>
+    <View style={[styles.row, { bottom: bottomBase }]} pointerEvents="box-none">
+      <GestureDetector gesture={dragGesture}>
+        <Animated.View style={[styles.pill, isStopped && styles.pillStopped, barStyle]}>
+          <Pressable
+            style={styles.pillContent}
+            onPress={handleNavigate}
+            accessibilityRole="button"
+            accessibilityLabel={isStopped ? barLabel : `${barLabel}, ${formatElapsed(elapsedSeconds)}`}
+            accessibilityHint={t("questionnaire.tahajjud.tapToView")}
+          >
+            <View style={[styles.moon, tint]}>
+              <Ionicons name="moon" size={18} color={Palette.background} />
+            </View>
+            <View>
+              {isStopped ? (
+                <ThemedText style={styles.stoppedLabel}>{barLabel}</ThemedText>
+              ) : (
+                <ThemedText style={styles.elapsed}>{formatElapsed(elapsedSeconds)}</ThemedText>
+              )}
+              <ThemedText style={styles.label}>
+                {isStopped ? t("questionnaire.tahajjud.tapToView") : barLabel}
+              </ThemedText>
+            </View>
+          </Pressable>
+          <Pressable
+            style={styles.tuck}
+            onPress={() => {
+              setHiddenSide("right");
+              setIsHidden(true);
+            }}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={t("questionnaire.tahajjud.hideTimer")}
+          >
+            <Ionicons name="chevron-forward" size={16} color={Palette.base400} style={flipInRtl} />
+          </Pressable>
+        </Animated.View>
+      </GestureDetector>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  bar: {
+  row: {
     position: "absolute",
-    left: Spacing.md,
-    right: Spacing.md,
-    flexDirection: "row",
+    left: 0,
+    right: 0,
     alignItems: "center",
-    backgroundColor: Palette.primaryShade1,
-    borderRadius: BorderRadius.xl,
-    borderWidth: 1,
-    borderColor: Palette.primary,
-    overflow: "hidden",
-    elevation: 6,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
     zIndex: 999,
   },
-  barStopped: {
-    borderColor: Palette.warm,
-  },
-  barContent: {
-    flex: 1,
+  pill: {
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.sm,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 10,
+    padding: 7,
+    backgroundColor: Palette.primaryShade1,
+    borderRadius: BorderRadius.full,
+    borderWidth: 1,
+    borderColor: "rgba(63,163,158,0.35)",
+    elevation: 8,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.45,
+    shadowRadius: 12,
   },
-  divider: {
-    width: 1,
-    height: 28,
-    backgroundColor: Palette.base700,
+  pillStopped: {
+    borderColor: Palette.warm,
   },
-  hideBtn: {
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 10,
+  pillContent: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  moon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: "center",
     justifyContent: "center",
   },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    flexShrink: 0,
+  tintRunning: {
+    backgroundColor: Palette.primaryShade3,
   },
-  dotRunning: {
-    backgroundColor: "#4CAF50",
-  },
-  dotStopped: {
+  tintStopped: {
     backgroundColor: Palette.warm,
-  },
-  textBlock: {
-    flex: 1,
-    gap: 1,
-  },
-  label: {
-    fontFamily: Fonts.semiBold,
-    fontSize: FontSizes.xs,
-    color: Palette.white,
   },
   elapsed: {
     fontFamily: Fonts.digital,
-    fontSize: FontSizes.xs,
+    fontSize: FontSizes.lg,
+    lineHeight: FontSizes.lg * 1.15,
     fontVariant: ["tabular-nums"],
-    color: Palette.base300,
+    color: Palette.white,
   },
-  tapHint: {
+  stoppedLabel: {
+    fontFamily: Fonts.semiBold,
+    fontSize: FontSizes.sm,
+    color: Palette.white,
+  },
+  label: {
     fontFamily: Fonts.regular,
     fontSize: FontSizes.xxs,
     color: Palette.base400,
   },
-  // Hidden tab
+  tuck: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: Palette.background,
+  },
   hiddenTab: {
     position: "absolute",
     width: HIDDEN_TAB_WIDTH,
-    backgroundColor: Palette.primaryShade1,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: Palette.primary,
-    elevation: 6,
+    elevation: 8,
     shadowColor: "#000",
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
+    shadowOpacity: 0.4,
+    shadowRadius: 8,
     zIndex: 999,
   },
   hiddenTabLeft: {
     left: 0,
-    borderRightWidth: 1,
-    borderLeftWidth: 0,
-    borderTopRightRadius: HIDDEN_TAB_WIDTH / 2,
-    borderBottomRightRadius: HIDDEN_TAB_WIDTH / 2,
-    shadowOffset: { width: 2, height: 2 },
+    borderTopRightRadius: 14,
+    borderBottomRightRadius: 14,
+    shadowOffset: { width: 2, height: 4 },
   },
   hiddenTabRight: {
     right: 0,
-    borderLeftWidth: 1,
-    borderRightWidth: 0,
-    borderTopLeftRadius: HIDDEN_TAB_WIDTH / 2,
-    borderBottomLeftRadius: HIDDEN_TAB_WIDTH / 2,
-    shadowOffset: { width: -2, height: 2 },
-  },
-  hiddenTabStopped: {
-    borderColor: Palette.warm,
+    borderTopLeftRadius: 14,
+    borderBottomLeftRadius: 14,
+    shadowOffset: { width: -2, height: 4 },
   },
   hiddenTabInner: {
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
-    paddingVertical: 12,
-    paddingHorizontal: 6,
-  },
-  hiddenDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+    paddingVertical: 11,
   },
 });
