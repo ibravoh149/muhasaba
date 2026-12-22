@@ -1,6 +1,8 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import {
+  Alert,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   View,
@@ -38,6 +40,7 @@ import {
   useSetDeedCategoryPaused,
   useUserDeedConfigs,
 } from "@/hooks/use-deed-configs";
+import { usePullRefresh } from "@/hooks/use-pull-refresh";
 import { CONFIGURABLE_GOALS, describeTarget } from "@/lib/goal-target";
 import { toHijri } from "@/lib/hijri";
 import { alertChangeNotSaved } from "@/lib/log-error";
@@ -52,7 +55,7 @@ export default function GoalsScreen() {
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const { data: configs = [], isLoading, isError, refetch } = useUserDeedConfigs();
-  const { data: summary } = useDailySummary(todayKey());
+  const { data: summary, refetch: refetchSummary } = useDailySummary(todayKey());
   const { data: allCategories = [] } = useDeedCategories();
 
   const removeMutation = useRemoveDeedCategory();
@@ -65,7 +68,13 @@ export default function GoalsScreen() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   const activeIds = new Set(configs.map((c) => c.category_id.id));
-  const { data: runningChallenges = [] } = useJoinedChallenges("in_progress");
+  const { data: runningChallenges = [], refetch: refetchChallenges } = useJoinedChallenges("in_progress");
+  const pull = usePullRefresh(
+    useCallback(
+      () => Promise.all([refetch(), refetchSummary(), refetchChallenges()]),
+      [refetch, refetchSummary, refetchChallenges],
+    ),
+  );
   const challengeTitles = runningChallenges
     .filter((c) => c.deed_category.id === managing?.category_id.id)
     .map((c) => c.title);
@@ -117,7 +126,23 @@ export default function GoalsScreen() {
     }
   }
 
-  async function handleTogglePause() {
+  function handleTogglePause() {
+    if (!managing) return;
+    if (managing.paused_at || challengeTitles.length === 0) {
+      togglePause();
+      return;
+    }
+    Alert.alert(
+      t("goals.pauseGoalTitle"),
+      t("goals.pauseGoalChallenge", { titles: challengeTitles.join(", ") }),
+      [
+        { text: t("common.cancel"), style: "cancel" },
+        { text: t("goals.pauseGoal"), onPress: togglePause },
+      ],
+    );
+  }
+
+  async function togglePause() {
     if (!managing) return;
     try {
       await pauseMutation.mutateAsync({
@@ -190,6 +215,7 @@ export default function GoalsScreen() {
             { paddingBottom: BottomTabInset + Spacing.xl },
           ]}
           showsVerticalScrollIndicator={false}
+          refreshControl={<RefreshControl {...pull} tintColor={Palette.white} />}
         >
           {isError && configs.length === 0 ? (
             <View style={styles.notice}>
