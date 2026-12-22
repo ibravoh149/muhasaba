@@ -126,7 +126,7 @@ export function ChallengeCard({ challenge, onJoin, onRequestJoin, onViewChalleng
   const isOngoing = phase === "ongoing";
   const isJoined = joinStatus === "joined";
   const isPending = joinStatus === "pending";
-  const hideCode = !isJoined && (isPending || isPrivate);
+  const hideCode = !isJoined && isPrivate;
 
   const when =
     phase === "ended"

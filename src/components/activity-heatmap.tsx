@@ -307,8 +307,8 @@ export function ActivityHeatmap({
 
       <View style={styles.gridSection}>
         <View style={styles.row}>
-          {dayLabels.map((label) => (
-            <View key={label} style={styles.dayLabelCell}>
+          {dayLabels.map((label, index) => (
+            <View key={`${index}-${label}`} style={styles.dayLabelCell}>
               <ThemedText style={styles.dayLabel}>{label}</ThemedText>
             </View>
           ))}

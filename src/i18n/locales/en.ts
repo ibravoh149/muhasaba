@@ -789,7 +789,7 @@ export default {
     askToJoinShort: "Ask to join",
     pendingShort: "Pending",
     joinBtn: 'Join Challenge',
-    requestJoinBtn: 'Request to Join',
+    requestJoinBtn: 'Ask to Join',
     requestPendingBtn: 'Request Pending',
     viewLeaderboardBtn: 'View Leaderboard',
     updateBtn: 'Update',
@@ -1162,6 +1162,7 @@ export default {
     logPages_other: "Log {{count}} pages",
     continueReading: "Continue reading",
     readSoFar: "{{pct}}% read",
+    readPage: "Page {{page}} of {{pages}}",
   },
   goalTarget: {
     allFard: "All five prayers, every day",

@@ -1247,6 +1247,7 @@ export default {
     logPages_other: "سجّل {{count}} صفحة",
     continueReading: "تابع القراءة",
     readSoFar: "قرأت {{pct}}٪",
+    readPage: "الصفحة {{page}} من {{pages}}",
   },
   goalTarget: {
     allFard: "الصلوات الخمس، كل يوم",

@@ -262,7 +262,8 @@ export default function ChallengeDetailScreen() {
 
   const showApprovalBadge = isPending;
   const showPrivateBadge = !isPending && isPrivate && !isJoined;
-  const showCodeBadge = !showApprovalBadge && !showPrivateBadge;
+  // A listed challenge's code is no secret, so it stays while a request is waiting.
+  const showCodeBadge = !showPrivateBadge && (!showApprovalBadge || !isPrivate);
 
   const startsLabel = formatShortDate(challenge.start_date, lang);
   const goalLabel = category ? t(`goals.${category.key}`, { defaultValue: category.name }) : '';

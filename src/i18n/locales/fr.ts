@@ -1162,6 +1162,7 @@ export default {
     logPages_other: "Enregistrer {{count}} pages",
     continueReading: "Continuer la lecture",
     readSoFar: "{{pct}} % lu",
+    readPage: "Page {{page}} sur {{pages}}",
   },
   goalTarget: {
     allFard: "Les cinq prières, chaque jour",

@@ -1162,6 +1162,7 @@ export default {
     logPages_other: "{{count}} Seiten eintragen",
     continueReading: "Weiterlesen",
     readSoFar: "{{pct}} % gelesen",
+    readPage: "Seite {{page}} von {{pages}}",
   },
   goalTarget: {
     allFard: "Alle fünf Gebete, jeden Tag",
