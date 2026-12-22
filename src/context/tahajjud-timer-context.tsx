@@ -4,6 +4,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import * as Notifications from "expo-notifications";
 
+import i18n from "@/i18n";
+
 const STORAGE_KEY = "@tahajjud_active_timer";
 const BG_NOTIF_ID = "tahajjud-bg-running";
 const FAJR_NOTIF_ID = "tahajjud-fajr-stop";
@@ -194,8 +196,8 @@ export function TahajjudTimerProvider({
           await Notifications.scheduleNotificationAsync({
             identifier: BG_NOTIF_ID,
             content: {
-              title: "Tahajjud timer running",
-              body: "Tap to return to your session",
+              title: i18n.t("questionnaire.tahajjud.timerRunning"),
+              body: i18n.t("questionnaire.tahajjud.notifReturn"),
             },
             trigger: null,
           }).catch(() => {});
@@ -242,8 +244,8 @@ export function TahajjudTimerProvider({
       await Notifications.scheduleNotificationAsync({
         identifier: FAJR_NOTIF_ID,
         content: {
-          title: "Tahajjud session ended at Fajr",
-          body: "Tap to log your time",
+          title: i18n.t("questionnaire.tahajjud.notifEndedAtFajr"),
+          body: i18n.t("questionnaire.tahajjud.notifLogTime"),
         },
         trigger: {
           type: Notifications.SchedulableTriggerInputTypes.DATE,
