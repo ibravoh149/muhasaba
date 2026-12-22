@@ -26,12 +26,12 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { ChallengeCard, type ChallengeData } from '@/components/challenge-card';
 import { type ActiveChallengeItem, ChallengeListItem, type CreatedChallengeItem, CreatedChallengeListItem } from '@/components/challenge-list-item';
+import { InvitationRow } from '@/components/invitation-row';
 import { PressableScale } from '@/components/motion';
-import { PersonAvatar } from '@/components/person-avatar';
 import { ThemedButton } from '@/components/themed-button';
 import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, BottomTabInset, Fonts, FontSizes, LineHeights, Palette, Spacing } from '@/constants/theme';
-import { useChallengeByCode, useCreatedChallenges, useDeclineInvite, useDiscoverChallenges, useInvitations, useJoinedChallenges } from '@/hooks/use-challenges';
+import { useChallengeByCode, useCreatedChallenges, useDiscoverChallenges, useInvitations, useJoinedChallenges } from '@/hooks/use-challenges';
 import { useDeedCategories } from '@/hooks/use-deed-categories';
 import { useUnreadCount } from '@/hooks/use-inbox';
 import { usePullRefresh } from '@/hooks/use-pull-refresh';
@@ -49,7 +49,7 @@ import {
 } from '@/lib/challenge-display';
 import { isChallengeGoal } from '@/lib/challenge-goals';
 import { toJoinCode } from '@/lib/join-code';
-import type { ChallengeByCode, ChallengeDetail, ChallengeInvitation, CreatedChallenge, DiscoverChallenge, JoinedChallenge } from '@/types/challenge';
+import type { ChallengeByCode, ChallengeDetail, CreatedChallenge, DiscoverChallenge, JoinedChallenge } from '@/types/challenge';
 
 type TabKey = 'discover' | 'active' | 'created';
 
@@ -86,6 +86,7 @@ function useChallengeMappers() {
         title: c.title,
         description: c.description,
         isPrivate: c.isPrivate,
+        needsApproval: !!c.requires_approval,
         phase: hasEnded(c.end_date) ? 'ended' : hasStarted(c.start_date) ? 'ongoing' : 'upcoming',
         participants: 'participantCount' in c ? c.participantCount : 0,
         startsLabel: formatShortDate(c.start_date, lang),
@@ -239,38 +240,6 @@ function TabBar({
   );
 }
 
-// ─── Invitations ──────────────────────────────────────────────────────────────
-
-function InvitationRow({ invite, onPress }: Readonly<{ invite: ChallengeInvitation; onPress: () => void }>) {
-  const { t } = useTranslation();
-  const decline = useDeclineInvite();
-  const inviter = personName(invite.invited_by);
-  return (
-    <PressableScale style={styles.inviteRow} onPress={onPress}>
-      <PersonAvatar uri={invite.invited_by?.avatar} name={inviter} size={40} />
-      <View style={styles.inviteText}>
-        <ThemedText style={styles.inviteBy} numberOfLines={1}>
-          {t('challengeInvite.invitedBy', { name: inviter })}
-        </ThemedText>
-        <ThemedText style={styles.inviteTitle} numberOfLines={1}>{invite.title}</ThemedText>
-        {invite.invite_message ? (
-          <ThemedText style={styles.inviteMessage} numberOfLines={2}>{`“${invite.invite_message}”`}</ThemedText>
-        ) : null}
-      </View>
-      <Image source={challengeImage(invite.deed_category?.key)} style={styles.inviteThumb} contentFit="cover" />
-      <Pressable
-        hitSlop={10}
-        disabled={decline.isPending}
-        onPress={() => decline.mutate(invite.id)}
-        accessibilityRole="button"
-        accessibilityLabel={t('challengeInvite.declineInvite')}
-      >
-        <Ionicons name="close" size={18} color={Palette.base400} />
-      </Pressable>
-    </PressableScale>
-  );
-}
-
 // ─── Tab pages ────────────────────────────────────────────────────────────────
 
 function DiscoverPage({ width, bottomInset }: Readonly<{ width: number; bottomInset: number }>) {
@@ -287,13 +256,22 @@ function DiscoverPage({ width, bottomInset }: Readonly<{ width: number; bottomIn
   }, [trimmed]);
   const list = useDiscoverChallenges(search, goalId);
   const goals = (useDeedCategories().data ?? []).filter((c) => isChallengeGoal(c.key));
-  const pull = usePullRefresh(list.refetch);
-  const { data: invitations = [] } = useInvitations();
+  const invites = useInvitations();
+  const invitations = invites.data ?? [];
+  const refetchList = list.refetch;
+  const refetchInvites = invites.refetch;
+  const pull = usePullRefresh(useCallback(() => Promise.all([refetchList(), refetchInvites()]), [refetchList, refetchInvites]));
   const byCode = useChallengeByCode(toJoinCode(trimmed));
   const { toCard } = useChallengeMappers();
   const onScroll = useLoadMore(list);
 
   const openDetail = (id: string) => router.push({ pathname: '/(screens)/challenge-detail', params: { id } });
+
+  // Someone who came in through an invitation has seen Discover; no intro once it is gone.
+  const invited = invitations.length > 0;
+  useEffect(() => {
+    if (seen === false && invited) markSeen();
+  }, [seen, invited, markSeen]);
 
   // Still reading from storage — render blank to avoid flash
   if (seen === null) return <View style={{ width, flex: 1 }} />;
@@ -340,7 +318,7 @@ function DiscoverPage({ width, bottomInset }: Readonly<{ width: number; bottomIn
         keyboardShouldPersistTaps="handled"
         onScroll={onScroll}
         scrollEventThrottle={200}
-        refreshControl={<RefreshControl {...pull} tintColor={Palette.primary} />}
+        refreshControl={<RefreshControl {...pull} tintColor={Palette.white} />}
       >
         <View style={styles.searchBar}>
           <Ionicons name="search-outline" size={18} color={Palette.base500} />
@@ -377,10 +355,21 @@ function DiscoverPage({ width, bottomInset }: Readonly<{ width: number; bottomIn
 
         {invitations.length > 0 && !trimmed ? (
           <View style={styles.section}>
-            <ThemedText style={styles.sectionHeader}>{t('challengeInvite.invitationsSection')}</ThemedText>
-            {invitations.map((invite) => (
-              <InvitationRow key={invite.id} invite={invite} onPress={() => openDetail(invite.id)} />
-            ))}
+            <View style={styles.sectionTop}>
+              <ThemedText style={styles.sectionHeader}>{t('challengeInvite.invitationsSection')}</ThemedText>
+              {invitations.length > 1 ? (
+                <Pressable
+                  hitSlop={10}
+                  onPress={() => router.push('/(screens)/challenge-invitations')}
+                  accessibilityRole="button"
+                >
+                  <ThemedText style={styles.seeAll}>
+                    {t('challengeInvite.seeAllInvitations', { count: invitations.length })}
+                  </ThemedText>
+                </Pressable>
+              ) : null}
+            </View>
+            <InvitationRow invite={invitations[0]} onPress={() => openDetail(invitations[0].id)} />
           </View>
         ) : null}
 
@@ -443,12 +432,17 @@ function ActivePage({
 
   if (all.length === 0) {
     return (
-      <View style={[styles.emptyPage, { width }]}>
+      <ScrollView
+        style={{ width }}
+        contentContainerStyle={styles.emptyPageScroll}
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl {...pull} tintColor={Palette.white} />}
+      >
         <Image source={require('@/assets/images/clipboard.png')} style={styles.illustrationImage} contentFit="contain" />
         <ThemedText style={styles.emptyTitle}>{t('challenges.noActiveChallengesTitle')}</ThemedText>
         <ThemedText style={styles.emptySubtitle}>{t('challenges.noActiveChallengesSubtitle')}</ThemedText>
         <ThemedButton label={t('challenges.discoverBtn')} onPress={onGoDiscover} style={styles.emptyBtn} />
-      </View>
+      </ScrollView>
     );
   }
 
@@ -465,7 +459,7 @@ function ActivePage({
         showsVerticalScrollIndicator={false}
         onScroll={onScroll}
         scrollEventThrottle={200}
-        refreshControl={<RefreshControl {...pull} tintColor={Palette.primary} />}
+        refreshControl={<RefreshControl {...pull} tintColor={Palette.white} />}
       >
         {sections
           .filter((section) => section.items.length > 0)
@@ -507,7 +501,12 @@ function CreatedPage({ width, bottomInset }: Readonly<{ width: number; bottomIns
 
   if (all.length === 0) {
     return (
-      <View style={[styles.emptyPage, { width }]}>
+      <ScrollView
+        style={{ width }}
+        contentContainerStyle={styles.emptyPageScroll}
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl {...pull} tintColor={Palette.white} />}
+      >
         <Image source={require('@/assets/images/golden-cup.png')} style={styles.illustrationImage} contentFit="contain" />
         <ThemedText style={styles.emptyTitle}>{t('challenges.noCreatedTitle')}</ThemedText>
         <ThemedText style={styles.emptySubtitle}>{t('challenges.noCreatedSubtitle')}</ThemedText>
@@ -516,7 +515,7 @@ function CreatedPage({ width, bottomInset }: Readonly<{ width: number; bottomIns
           onPress={() => router.push('/(screens)/challenge-create')}
           style={styles.emptyBtn}
         />
-      </View>
+      </ScrollView>
     );
   }
 
@@ -528,7 +527,7 @@ function CreatedPage({ width, bottomInset }: Readonly<{ width: number; bottomIns
         keyboardShouldPersistTaps="handled"
         onScroll={onScroll}
         scrollEventThrottle={200}
-        refreshControl={<RefreshControl {...pull} tintColor={Palette.primary} />}
+        refreshControl={<RefreshControl {...pull} tintColor={Palette.white} />}
       >
         <View style={styles.searchBar}>
           <Ionicons name="search-outline" size={18} color={Palette.base500} />
@@ -716,40 +715,16 @@ const styles = StyleSheet.create({
   section: {
     gap: Spacing.md,
   },
-  inviteRow: {
+  sectionTop: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.sm + 4,
-    backgroundColor: Palette.primaryShade1,
-    borderRadius: BorderRadius.lg,
-    borderWidth: 1,
-    borderColor: Palette.primaryShade3,
-    padding: Spacing.sm + 4,
+    justifyContent: 'space-between',
   },
-  inviteText: {
-    flex: 1,
-    gap: 2,
-  },
-  inviteBy: {
+  seeAll: {
     fontFamily: Fonts.medium,
     fontSize: FontSizes.xs,
     color: Palette.primaryShade3,
-  },
-  inviteTitle: {
-    fontFamily: Fonts.semiBold,
-    fontSize: FontSizes.sm,
-    color: Palette.white,
-  },
-  inviteMessage: {
-    fontFamily: Fonts.regular,
-    fontSize: FontSizes.xs,
-    color: Palette.base400,
-    fontStyle: 'italic',
-  },
-  inviteThumb: {
-    width: 44,
-    height: 44,
-    borderRadius: BorderRadius.md,
+    marginTop: Spacing.xs,
   },
   noResults: {
     fontFamily: Fonts.regular,
@@ -881,6 +856,13 @@ const styles = StyleSheet.create({
   },
 
   // ── Empty state ──
+  emptyPageScroll: {
+    flexGrow: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.xl,
+    gap: Spacing.md,
+  },
   emptyPage: {
     flex: 1,
     alignItems: 'center',

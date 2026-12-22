@@ -120,7 +120,7 @@ export default function InboxScreen() {
           keyExtractor={(item) => item.id}
           contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.xl }]}
           refreshControl={
-            <RefreshControl {...pull} tintColor={Palette.primary} />
+            <RefreshControl {...pull} tintColor={Palette.white} />
           }
           onEndReached={() => {
             if (inbox.hasNextPage && !inbox.isFetchingNextPage) void inbox.fetchNextPage();

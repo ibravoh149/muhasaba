@@ -35,6 +35,7 @@ import {
   useLeaveChallenge,
   usePublishChallenge,
   useRespondToJoinRequest,
+  useSentInvites,
 } from '@/hooks/use-challenges';
 import { useAddDeedCategories, useUserDeedConfigs } from '@/hooks/use-deed-configs';
 import { getApiError, isNotFoundError } from '@/lib/api-error';
@@ -54,6 +55,8 @@ import { challengeShareUrl } from '@/lib/share-link';
 
 // ─── Info boxes ───────────────────────────────────────────────────────────────
 
+const SENT_INVITES_SHOWN = 3;
+
 function PendingInfoBox() {
   const { t } = useTranslation();
   return (
@@ -69,16 +72,16 @@ function PendingInfoBox() {
   );
 }
 
-function ApprovalInfoBox() {
+function ApprovalInfoBox({ isPrivate }: Readonly<{ isPrivate: boolean }>) {
   const { t } = useTranslation();
   return (
     <View style={styles.infoBox}>
       <View style={styles.infoBoxIcon}>
-        <Ionicons name="lock-closed-outline" size={18} color={Palette.warm} />
+        <Ionicons name={isPrivate ? 'lock-closed-outline' : 'person-add-outline'} size={18} color={Palette.warm} />
       </View>
       <View style={styles.infoBoxText}>
         <ThemedText style={styles.infoBoxTitle}>{t('challengeDetail.approvalInfoTitle')}</ThemedText>
-        <ThemedText style={styles.infoBoxBody}>{t('challengeDetail.approvalInfoBody')}</ThemedText>
+        <ThemedText style={styles.infoBoxBody}>{t(isPrivate ? 'challengeDetail.approvalInfoBody' : 'challengeDetail.approvalInfoBodyListed')}</ThemedText>
       </View>
     </View>
   );
@@ -184,7 +187,12 @@ export default function ChallengeDetailScreen() {
   const isJoined = !!challenge?.hasJoinedChallenge;
   const canSeeParticipants = isJoined || isCreator;
   const leaderboard = useChallengeLeaderboard(canSeeParticipants ? id : undefined);
-  const requests = useJoinRequests(id, isCreator && !!challenge?.isPrivate);
+  const requests = useJoinRequests(id, isCreator && (!!challenge?.isPrivate || !!challenge?.requires_approval));
+  const sentInvites = useSentInvites(
+    id,
+    !!challenge && challenge.status !== 'draft' && !challenge.ended && (isCreator || !!challenge.hasJoinedChallenge),
+  );
+  const [allInvitesShown, setAllInvitesShown] = useState(false);
 
   // Back from goal setup: join as soon as the refreshed goal has a target. If you backed
   // out without one, this stays pending and the button still offers setup.
@@ -192,7 +200,10 @@ export default function ChallengeDetailScreen() {
     useCallback(() => {
       if (!joinAfterSetup || !challenge || needsGoalSetup) return;
       setJoinAfterSetup(false);
-      const direct = (!challenge.isPrivate && !challenge.removed) || isCreator || !!challenge.invitedByCreator;
+      const direct =
+        (!challenge.isPrivate && !challenge.requires_approval && !challenge.removed) ||
+        isCreator ||
+        !!challenge.invitedByCreator;
       join.mutate(challenge.id, {
         onSuccess: () => {
           if (direct) router.push({ pathname: '/(screens)/challenge-joined', params: { id: challenge.id } });
@@ -241,7 +252,8 @@ export default function ChallengeDetailScreen() {
   const phase = isEnded ? 'ended' : isOngoing ? 'ongoing' : 'upcoming';
   const isPending = !isJoined && challenge.hasPendingRequest;
   // Public, the creator, or invited by the creator: joining needs no approval.
-  const canJoinDirectly = (!isPrivate && !challenge.removed) || isCreator || !!challenge.invitedByCreator;
+  const needsApproval = isPrivate || !!challenge.requires_approval;
+  const canJoinDirectly = (!needsApproval && !challenge.removed) || isCreator || !!challenge.invitedByCreator;
   const hasEnded =
     isEnded ||
     myProgress?.state === 'completed' ||
@@ -646,19 +658,19 @@ export default function ChallengeDetailScreen() {
           ))}
         </View>
 
-        {isPrivate && isCreator && (
+        {needsApproval && isCreator && (
           <View style={styles.creatorPrivateBox}>
             <View style={styles.creatorPrivateIcon}>
-              <Ionicons name="lock-closed" size={16} color={Palette.white} />
+              <Ionicons name={isPrivate ? 'lock-closed' : 'person-add'} size={16} color={Palette.white} />
             </View>
             <View style={styles.creatorPrivateText}>
-              <ThemedText style={styles.creatorPrivateTitle}>{t('challengeDetail.privateCreatorInfoTitle')}</ThemedText>
-              <ThemedText style={styles.creatorPrivateBody}>{t('challengeDetail.privateCreatorInfoBody')}</ThemedText>
+              <ThemedText style={styles.creatorPrivateTitle}>{t(isPrivate ? 'challengeDetail.privateCreatorInfoTitle' : 'challengeDetail.approvalCreatorInfoTitle')}</ThemedText>
+              <ThemedText style={styles.creatorPrivateBody}>{t(isPrivate ? 'challengeDetail.privateCreatorInfoBody' : 'challengeDetail.approvalCreatorInfoBody')}</ThemedText>
             </View>
           </View>
         )}
 
-        {isCreator && isPrivate && (requests.data?.length ?? 0) > 0 && (
+        {isCreator && needsApproval && (requests.data?.length ?? 0) > 0 && (
           <View style={styles.requests}>
             <ThemedText style={styles.sectionLabel}>
               {t('challengeDetail.joinRequestsHeader', { count: requests.data!.length })}
@@ -686,7 +698,33 @@ export default function ChallengeDetailScreen() {
           </View>
         )}
 
-        {!canJoinDirectly && !isJoined && !isPending && <ApprovalInfoBox />}
+        {(sentInvites.data?.length ?? 0) > 0 && (
+          <View style={styles.requests}>
+            <ThemedText style={styles.sectionLabel}>
+              {t('challengeDetail.sentInvitesHeader', { count: sentInvites.data!.length })}
+            </ThemedText>
+            {(allInvitesShown ? sentInvites.data! : sentInvites.data!.slice(0, SENT_INVITES_SHOWN)).map((invite, index) => (
+              <View key={`${invite.user.user_id}-${index}`} style={styles.requestRow}>
+                <PersonAvatar uri={invite.user.avatar} name={personName(invite.user)} size={36} />
+                <ThemedText style={styles.requestName} numberOfLines={1}>{personName(invite.user)}</ThemedText>
+                <ThemedText style={[styles.inviteState, invite.status === 'declined' && styles.inviteStateDeclined]}>
+                  {t(invite.status === 'declined' ? 'challengeDetail.inviteDeclined' : 'challengeDetail.invitePending')}
+                </ThemedText>
+              </View>
+            ))}
+            {sentInvites.data!.length > SENT_INVITES_SHOWN ? (
+              <Pressable hitSlop={8} onPress={() => setAllInvitesShown((shown) => !shown)} accessibilityRole="button">
+                <ThemedText style={styles.inviteToggle}>
+                  {allInvitesShown
+                    ? t('challengeDetail.showFewerInvites')
+                    : t('challengeDetail.showAllInvites', { count: sentInvites.data!.length })}
+                </ThemedText>
+              </Pressable>
+            ) : null}
+          </View>
+        )}
+
+        {!canJoinDirectly && !isJoined && !isPending && <ApprovalInfoBox isPrivate={isPrivate} />}
 
         {canSeeParticipants && participantCount != null && participantCount > 0 && (
           <View>
@@ -889,6 +927,17 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.full,
     borderWidth: 1,
     borderColor: Palette.base600,
+  },
+  inviteState: {
+    fontFamily: Fonts.medium,
+    fontSize: FontSizes.xs,
+    color: Palette.accent,
+  },
+  inviteStateDeclined: { color: Palette.base400 },
+  inviteToggle: {
+    fontFamily: Fonts.medium,
+    fontSize: FontSizes.xs,
+    color: Palette.primaryShade3,
   },
   requestDeclineText: {
     fontFamily: Fonts.medium,

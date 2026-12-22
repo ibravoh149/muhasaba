@@ -24,6 +24,7 @@ import type {
   Leaderboard,
   PersonProfile,
   ProgressCalendar,
+  SentInvite,
   UpdateChallengeBody,
 } from '@/types/challenge';
 
@@ -127,6 +128,15 @@ export function useJoinRequests(id: string | undefined, enabled = true) {
     queryKey: [...CHALLENGE_KEY, id, 'requests'],
     queryFn: () =>
       api.get<PersonProfile[]>(`/challenges/${id}/get-join-requests`).then((r) => r.data),
+    enabled: !!id && enabled,
+  });
+}
+
+export function useSentInvites(id: string | undefined, enabled = true) {
+  return useQuery({
+    staleTime: SOCIAL_STALE_TIME,
+    queryKey: [...CHALLENGE_KEY, id, 'invites'],
+    queryFn: () => api.get<SentInvite[]>(`/challenges/${id}/invites`).then((r) => r.data),
     enabled: !!id && enabled,
   });
 }

@@ -45,6 +45,7 @@ type ChallengeBase = {
   createdAt: string;
   code: string;
   isPrivate: boolean;
+  requires_approval?: boolean;
   schedule?: ChallengeSchedule;
   leaderboard_mode?: LeaderboardMode;
 };
@@ -203,6 +204,7 @@ export type CreateChallengeBody = {
   start_date: string;
   end_date: string;
   isPrivate: boolean;
+  requires_approval?: boolean;
   schedule?: ChallengeSchedule;
   leaderboard_mode?: LeaderboardMode;
 };
@@ -222,12 +224,22 @@ export type ChallengeInvitation = ChallengeBase & {
   invited_at: string;
 };
 
+// GET /challenges/:id/invites: invitations sent for a challenge. The creator gets all of
+// them, a participant the ones they sent.
+export type SentInvite = {
+  user: Omit<PersonProfile, 'id'>;
+  invited_by: Omit<PersonProfile, 'id'>;
+  status: 'pending' | 'declined';
+  invited_at: string | null;
+  declined_at: string | null;
+};
+
 export type InviteResult = { invited: number; skipped: number };
 
 export type UpdateChallengeBody = Partial<
   Pick<
     CreateChallengeBody,
-    'title' | 'description' | 'isPrivate' | 'leaderboard_mode' | 'start_date' | 'end_date' | 'schedule'
+    'title' | 'description' | 'isPrivate' | 'requires_approval' | 'leaderboard_mode' | 'start_date' | 'end_date' | 'schedule'
   >
 >;
 
