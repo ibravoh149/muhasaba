@@ -29,6 +29,7 @@ import {
   Palette,
   Spacing,
 } from "@/constants/theme";
+import { useJoinedChallenges } from "@/hooks/use-challenges";
 import { useDailySummary } from "@/hooks/use-daily-summary";
 import { useDeedCategories } from "@/hooks/use-deed-categories";
 import {
@@ -62,6 +63,10 @@ export default function GoalsScreen() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   const activeIds = new Set(configs.map((c) => c.category_id.id));
+  const { data: runningChallenges = [] } = useJoinedChallenges("in_progress");
+  const challengeTitles = runningChallenges
+    .filter((c) => c.deed_category.id === managing?.category_id.id)
+    .map((c) => c.title);
 
   function openManage(config: UserDeedConfig) {
     setManaging(config);
@@ -146,7 +151,7 @@ export default function GoalsScreen() {
         <View>
           <ThemedText style={styles.headerTitle}>{t("goals.title")}</ThemedText>
           <ThemedText style={styles.muted}>
-            {weekday} · {hijri.day} {hijri.monthName} {hijri.year}
+            {weekday} · {hijri.day} {t(`calendar.hijriMonths.${hijri.month}`)} {hijri.year}
           </ThemedText>
         </View>
         <Pressable onPress={openAddGoal} hitSlop={8} style={styles.addBtn} accessibilityRole="button" accessibilityLabel={t("goals.addGoal")}>
@@ -300,6 +305,7 @@ export default function GoalsScreen() {
         onClose={closeAll}
         onRemove={handleRemove}
         isPending={removeMutation.isPending}
+        challengeTitles={challengeTitles}
       />
 
       <AddGoalSheet

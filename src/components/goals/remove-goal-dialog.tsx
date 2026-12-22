@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, BottomTabInset, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
+import { isolated } from '@/lib/rtl';
 
 const ERROR_COLOR = '#E05252';
 
@@ -13,13 +14,19 @@ export function RemoveGoalDialog({
   onClose,
   onRemove,
   isPending,
+  challengeTitles = [],
 }: Readonly<{
   visible: boolean;
   onClose: () => void;
   onRemove: () => void;
   isPending: boolean;
+  challengeTitles?: string[];
 }>) {
   const { t } = useTranslation();
+  const challengeNote =
+    challengeTitles.length === 1
+      ? t('goals.removeGoalChallenge', { title: isolated(challengeTitles[0]) })
+      : t('goals.removeGoalChallenges', { count: challengeTitles.length });
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
@@ -30,6 +37,12 @@ export function RemoveGoalDialog({
         </Pressable>
         <ThemedText style={styles.dialogTitle}>{t('goals.removeGoalTitle')}</ThemedText>
         <ThemedText style={styles.dialogMessage}>{t('goals.removeGoalMessage')}</ThemedText>
+        {challengeTitles.length > 0 && (
+          <View style={styles.challengeNote}>
+            <Ionicons name="trophy-outline" size={18} color={Palette.white} />
+            <ThemedText style={styles.challengeNoteText}>{challengeNote}</ThemedText>
+          </View>
+        )}
         <Pressable style={styles.keepBtn} onPress={onClose}>
           <ThemedText style={styles.keepBtnText}>{t('goals.keepGoal')}</ThemedText>
         </Pressable>
@@ -78,6 +91,21 @@ const styles = StyleSheet.create({
     fontSize: FontSizes.sm,
     color: Palette.base400,
     textAlign: 'center',
+  },
+  challengeNote: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.sm,
+    width: '100%',
+    padding: Spacing.md,
+    borderRadius: BorderRadius.md,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+  },
+  challengeNoteText: {
+    flex: 1,
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.sm,
+    color: Palette.white,
   },
   keepBtn: {
     width: '100%',
