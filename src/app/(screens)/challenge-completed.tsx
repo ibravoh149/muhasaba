@@ -22,6 +22,7 @@ import {
 import { useAuth } from '@/context/auth';
 import { useChallenge, useChallengeLeaderboard, useJoinedChallenges } from '@/hooks/use-challenges';
 import { formatLongDate } from '@/lib/challenge-display';
+import { isolated } from '@/lib/rtl';
 import { shareViewAsImage } from '@/lib/share-view';
 
 const TROPHY_IMAGE = require('@/assets/images/golden-cup.png');
@@ -99,11 +100,11 @@ export default function ChallengeCompletedScreen() {
       message:
         rank == null
           ? t('challengeCompleted.shareMessageNoRank', {
-              title: challenge.title,
+              title: isolated(challenge.title),
               hit: daysHit,
               scheduled: progress?.days_scheduled ?? 0,
             })
-          : t('challengeCompleted.shareMessage', { title: challenge.title, rank, total: participants }),
+          : t('challengeCompleted.shareMessage', { title: isolated(challenge.title), rank, total: participants }),
     });
   }
 
@@ -130,9 +131,9 @@ export default function ChallengeCompletedScreen() {
           </ThemedText>
           <ThemedText style={styles.completedSubtitle}>
             {reached
-              ? t('challengeCompleted.subtitle', { title: challenge.title })
+              ? t('challengeCompleted.subtitle', { title: isolated(challenge.title) })
               : t('challengeCompleted.endedSubtitle', {
-                  title: challenge.title,
+                  title: isolated(challenge.title),
                   hit: daysHit,
                   scheduled: progress?.days_scheduled ?? 0,
                   required: progress?.days_required ?? 0,

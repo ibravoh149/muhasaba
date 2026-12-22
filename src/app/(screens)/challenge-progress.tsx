@@ -98,7 +98,7 @@ export default function ChallengeProgressScreen() {
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: challenge, error: challengeError } = useChallenge(id);
-  const { data: calendar, isPending } = useProgressCalendar(id);
+  const { data: calendar, isPending, isError, refetch, isRefetching } = useProgressCalendar(id);
   const { data: configs = [] } = useUserDeedConfigs();
   const openLog = useOpenChallengeLog();
 
@@ -116,6 +116,18 @@ export default function ChallengeProgressScreen() {
       <>
         <Stack.Screen options={{ title: '' }} />
         <ChallengeNotFound title={t('challengeGone.title')} body={t('challengeGone.body')} />
+      </>
+    );
+  }
+
+  if (isError && !calendar) {
+    return (
+      <>
+        <Stack.Screen options={{ title: challenge?.title ?? '' }} />
+        <View style={styles.centered}>
+          <ThemedText style={styles.muted}>{t('common.error')}</ThemedText>
+          <ThemedButton label={t('common.retry')} onPress={() => refetch()} loading={isRefetching} />
+        </View>
       </>
     );
   }
@@ -160,7 +172,7 @@ export default function ChallengeProgressScreen() {
           <ProgressBar progress={progressPct} height={6} fillColor={Palette.primaryShade3} />
           <View style={styles.progressBottom}>
             <ThemedText style={styles.muted}>
-              {calendar.state === 'completed'
+              {calendar.state === 'completed' && calendar.days_hit >= calendar.days_required
                 ? t('challengeProgress.completed')
                 : t('challengeDetail.neededToComplete', { count: calendar.days_required })}
             </ThemedText>
@@ -245,7 +257,7 @@ export default function ChallengeProgressScreen() {
 
 const styles = StyleSheet.create({
   scroll: { flex: 1 },
-  centered: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  centered: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.md, padding: Spacing.lg },
   gridCellUpcoming: {
     borderWidth: 1,
     borderColor: Palette.base700,

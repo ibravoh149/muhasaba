@@ -107,17 +107,18 @@ function useChallengeMappers() {
     }
 
     function toActive(j: JoinedChallenge): ActiveChallengeItem {
+      const reached = j.state === 'completed' && j.days_hit >= j.days_required;
       let subtitle: string | undefined;
       if (!hasStarted(j.start_date)) {
         subtitle = t('challenges.startsOnLabel', { date: formatShortDate(j.start_date, lang) });
-      } else if (j.state === 'not_completed') {
+      } else if (j.state === 'not_completed' || (j.state === 'completed' && !reached)) {
         subtitle = t('challenges.hitOfNeededLabel', { hit: j.days_hit, needed: j.days_required });
       }
       return {
         id: j.challenge_id,
         image: challengeImage(j.deed_category?.key),
         title: j.title,
-        completed: j.state === 'completed',
+        completed: reached,
         currentDay: currentDay(j.start_date, j.end_date),
         totalDays: durationDays(j.start_date, j.end_date),
         progressPct: Math.round((j.completion_rate ?? 0) * 100),
@@ -435,8 +436,10 @@ function ActivePage({
 
   const all = list.data ?? [];
   const inProgress = all.filter((j) => j.state !== 'completed' && j.state !== 'not_completed');
-  const completed = all.filter((j) => j.state === 'completed');
-  const notCompleted = all.filter((j) => j.state === 'not_completed');
+  const ended = all.filter((j) => j.state === 'completed' || j.state === 'not_completed');
+  const reached = (j: JoinedChallenge) => j.state === 'completed' && j.days_hit >= j.days_required;
+  const completed = ended.filter(reached);
+  const notCompleted = ended.filter((j) => !reached(j));
 
   if (all.length === 0) {
     return (
