@@ -148,15 +148,16 @@ export function FeedbackSheet({ visible, onClose }: SheetProps) {
   const [description, setDescription] = useState('');
   const keyboardInset = useKeyboardInset();
 
-  function close() {
+  // Closing by mistake keeps what was typed; only a sent message clears it.
+  function sent() {
     setTitle('');
     setDescription('');
     onClose();
   }
-  const { saving, submit } = useSubmit(close);
+  const { saving, submit } = useSubmit(sent);
 
   return (
-    <BottomSheet visible={visible} onClose={close} title={t('account.feedback')}>
+    <BottomSheet visible={visible} onClose={onClose} title={t('account.feedback')}>
       <View style={[styles.content, keyboardInset > 0 && { paddingBottom: keyboardInset }]}>
         <ThemedText style={styles.body}>{t('account.feedbackIntro')}</ThemedText>
         <ThemedInput label={t('account.feedbackTitle')} value={title} onChangeText={setTitle} maxLength={120} />
@@ -184,7 +185,7 @@ export function FeedbackSheet({ visible, onClose }: SheetProps) {
           loading={saving}
           disabled={title.trim().length === 0 || description.trim().length === 0}
         />
-        <ThemedButton label={t('common.cancel')} variant="ghost" onPress={close} disabled={saving} />
+        <ThemedButton label={t('common.cancel')} variant="ghost" onPress={onClose} disabled={saving} />
       </View>
     </BottomSheet>
   );
