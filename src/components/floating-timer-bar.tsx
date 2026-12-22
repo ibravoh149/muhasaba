@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { I18nManager, Pressable, StyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
@@ -75,6 +75,12 @@ export function FloatingTimerBar() {
     setIsHidden(true);
   }
 
+  // The tab's left/right styles are mirrored in a right-to-left layout, a drag is not.
+  function hideToEdge(edge: HiddenSide) {
+    const mirrored: HiddenSide = edge === "left" ? "right" : "left";
+    hideTo(I18nManager.isRTL ? mirrored : edge);
+  }
+
   const dragGesture = Gesture.Pan()
     .minDistance(6)
     .onStart(() => {
@@ -86,8 +92,8 @@ export function FloatingTimerBar() {
       panY.set(startY.get() + e.translationY);
     })
     .onEnd(() => {
-      if (panX.get() < -SNAP_X_THRESHOLD) scheduleOnRN(hideTo, "left");
-      else if (panX.get() > SNAP_X_THRESHOLD) scheduleOnRN(hideTo, "right");
+      if (panX.get() < -SNAP_X_THRESHOLD) scheduleOnRN(hideToEdge, "left");
+      else if (panX.get() > SNAP_X_THRESHOLD) scheduleOnRN(hideToEdge, "right");
     });
 
   // Blinking pulse when hidden and running
@@ -154,6 +160,7 @@ export function FloatingTimerBar() {
               name={isLeft ? "chevron-forward" : "chevron-back"}
               size={14}
               color={Palette.base300}
+              style={flipInRtl}
             />
             <Animated.View
               style={[

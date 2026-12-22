@@ -254,6 +254,7 @@ export default function SettingsScreen() {
         <ThemedText style={styles.version}>
           {t("settings.version", { version: Constants.expoConfig?.version ?? "" })}
         </ThemedText>
+        <ThemedText style={styles.version}>{t("settings.cityDataCredit")}</ThemedText>
       </ScrollView>
 
       <LocationSheet visible={showLocationSheet} onClose={() => setShowLocationSheet(false)} />

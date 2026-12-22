@@ -95,13 +95,14 @@ function isSafeFileName(name: string): boolean {
 
 // Other apps show this name when the book is opened or shared, so it starts with the title.
 function readableName(title: string): string {
-  return title
-    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ')
+  const cleaned = title
+    .replace(/[\\/:*?"<>|\u0000-\u001f\u0085]/g, ' ')
+    .replace(/[\u0080-\u009f\u00ad\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]|\udb40[\udc00-\udc7f]/g, '')
     .replace(/\s+/g, ' ')
     .trim()
-    .replace(/^\.+/, '')
-    .slice(0, 60)
-    .trim();
+    .replace(/^\.+/, '');
+  // Cut by whole characters, so an emoji at the end is never left in half.
+  return Array.from(cleaned).slice(0, 60).join('').trim();
 }
 
 function hashOf(url: string): string {

@@ -175,6 +175,7 @@ export const styles = StyleSheet.create({
   greeting: {
     gap: Spacing.xs,
     paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.sm,
     paddingBottom: Spacing.sm,
   },
   greetingText: {
