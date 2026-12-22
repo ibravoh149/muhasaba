@@ -33,7 +33,17 @@ import { isChallengeGoal,isGoalSetUp } from '@/lib/challenge-goals';
 import { flipInRtl } from '@/lib/rtl';
 import type { ChallengeFrequency, LeaderboardMode } from '@/types/challenge';
 
-type Visibility = 'public' | 'private';
+type Visibility = 'public' | 'approval' | 'private';
+
+const VISIBILITY: Record<Visibility, { label: string; description: string; icon: keyof typeof Ionicons.glyphMap }> = {
+  public: { label: 'challengeCreate.publicOption', description: 'challengeCreate.publicOptionDesc', icon: 'globe-outline' },
+  approval: {
+    label: 'challengeCreate.approvalOption',
+    description: 'challengeCreate.approvalOptionDesc',
+    icon: 'person-add-outline',
+  },
+  private: { label: 'challengeCreate.privateOption', description: 'challengeCreate.privateOptionDesc', icon: 'lock-closed-outline' },
+};
 
 const LEADERBOARD_MODES: LeaderboardMode[] = ['unranked', 'ranked', 'group'];
 
@@ -236,7 +246,7 @@ export default function ChallengeCreateScreen() {
     const lengthDays = Math.round((end.getTime() - start.getTime()) / 86_400_000);
     setStartDate(isEdit ? start : today);
     setEndDate(isEdit ? end : addDays(today, lengthDays));
-    setVisibility(source.isPrivate ? 'private' : 'public');
+    setVisibility(source.isPrivate ? 'private' : source.requires_approval ? 'approval' : 'public');
     setFrequency(source.schedule?.frequency ?? 'daily');
     setDays((source.schedule?.target_days ?? []) as DayKey[]);
     setLeaderboardMode(source.leaderboard_mode ?? 'unranked');
@@ -360,6 +370,7 @@ export default function ChallengeCreateScreen() {
         start_date: format(startDate, 'yyyy-MM-dd'),
         end_date: format(endDate, 'yyyy-MM-dd'),
         isPrivate: visibility === 'private',
+        requires_approval: visibility === 'approval',
         schedule: { frequency, target_days: frequency === 'weekly' ? days : [] },
         leaderboard_mode: leaderboardMode,
       },
@@ -384,6 +395,7 @@ export default function ChallengeCreateScreen() {
           title: name.trim(),
           description: description.trim(),
           isPrivate: visibility === 'private',
+          requires_approval: visibility === 'approval',
           leaderboard_mode: leaderboardMode,
           ...(!datesLocked && {
             start_date: format(startDate, 'yyyy-MM-dd'),
@@ -439,14 +451,14 @@ export default function ChallengeCreateScreen() {
         onClose={() => setSheet(null)}
         footer={<ThemedButton label={t('challengeCreate.continueBtn')} onPress={() => setSheet(null)} />}
       >
-        {(['public', 'private'] as Visibility[]).map((opt) => (
+        {(['public', 'approval', 'private'] as Visibility[]).map((opt) => (
           <SelectOption
             key={opt}
-            label={t(opt === 'public' ? 'challengeCreate.publicOption' : 'challengeCreate.privateOption')}
-            description={t(opt === 'public' ? 'challengeCreate.publicOptionDesc' : 'challengeCreate.privateOptionDesc')}
+            label={t(VISIBILITY[opt].label)}
+            description={t(VISIBILITY[opt].description)}
             icon={
               <Ionicons
-                name={opt === 'public' ? 'globe-outline' : 'lock-closed-outline'}
+                name={VISIBILITY[opt].icon}
                 size={18}
                 color={visibility === opt ? Palette.primaryShade3 : Palette.base400}
               />
@@ -532,7 +544,7 @@ export default function ChallengeCreateScreen() {
       { label: t('challengeCreate.reviewScheduleLabel'), value: scheduleLabel() },
       {
         label: t('challengeCreate.reviewVisibilityLabel'),
-        value: t(visibility === 'public' ? 'challengeCreate.publicOption' : 'challengeCreate.privateOption'),
+        value: t(VISIBILITY[visibility].label),
       },
       { label: t('challengeCreate.reviewLeaderboardLabel'), value: t(`challengeCreate.leaderboard_${leaderboardMode}`) },
     ];
@@ -691,9 +703,9 @@ export default function ChallengeCreateScreen() {
             onPress={fridayOnly || datesLocked ? undefined : () => setSheet('schedule')}
           />
           <SettingRow
-            icon={visibility === 'public' ? 'globe-outline' : 'lock-closed-outline'}
+            icon={VISIBILITY[visibility].icon}
             label={t('challengeCreate.visibilityLabel')}
-            value={t(visibility === 'public' ? 'challengeCreate.publicOption' : 'challengeCreate.privateOption')}
+            value={t(VISIBILITY[visibility].label)}
             onPress={() => setSheet('visibility')}
           />
           <SettingRow

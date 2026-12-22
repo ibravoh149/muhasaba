@@ -40,6 +40,7 @@ export interface ChallengeData {
   title: string;
   description: string;
   isPrivate: boolean;
+  needsApproval?: boolean;
   phase: ChallengePhase;
   participants: number;
   startsLabel: string;
@@ -141,7 +142,7 @@ export function ChallengeCard({ challenge, onJoin, onRequestJoin, onViewChalleng
 
   let action: { label: string; onPress?: () => void } | null = null;
   if (!isJoined && !isPending) {
-    action = isPrivate
+    action = isPrivate || challenge.needsApproval
       ? { label: t("challenges.askToJoinShort"), onPress: onRequestJoin }
       : { label: t("challenges.joinShort"), onPress: onJoin };
   }
