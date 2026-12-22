@@ -500,7 +500,12 @@ export default function LibraryScreen() {
                 setListOpen(false);
                 read(book);
               }}
-              onRemove={() => removeDownload(book.url)}
+              onRemove={() =>
+                Alert.alert(t('library.removeAskTitle'), `${book.title}\n\n${t('library.removeAsk')}`, [
+                  { text: t('common.cancel'), style: 'cancel' },
+                  { text: t('library.removeDownload'), style: 'destructive', onPress: () => removeDownload(book.url) },
+                ])
+              }
             />
           ))}
         </ScrollView>
