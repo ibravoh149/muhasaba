@@ -19,6 +19,19 @@ type State = {
 };
 
 const STORAGE_KEY = 'library-downloads';
+// The in-app viewer keeps a copy of each book it streams, named by a hash of its address.
+const STREAMED_COPY = /^[0-9a-f]{40}\.pdf$/;
+
+/** Removes the viewer's copies of streamed books, so one account's reading does not stay on the phone for the next. */
+export function clearStreamedBooks() {
+  try {
+    for (const entry of new Directory(Paths.cache).list()) {
+      if (entry instanceof File && STREAMED_COPY.test(entry.name)) entry.delete();
+    }
+  } catch {
+    // Best effort: the system clears this folder by itself when space runs short.
+  }
+}
 // Kept with the app's cached files so the books stay out of the phone's cloud backup.
 // The system may clear them when the phone is very short of space; they can be fetched again.
 const dir = () => new Directory(Paths.cache, 'library-books');

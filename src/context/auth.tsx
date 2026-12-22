@@ -9,6 +9,7 @@ import { isAxiosError } from 'axios';
 import { useLanguage } from '@/context/language';
 import { isSupportedLanguage, SupportedLanguage } from '@/i18n';
 import { api, isSessionRejected, PENDING_ACCESS_TOKEN, REFRESH_TOKEN_KEY, refreshTokens, setAccessToken, setOnUnauthorized } from '@/lib/api';
+import { clearStreamedBooks } from '@/lib/book-downloads';
 import { setReachable } from '@/lib/connection';
 import { unregisterPushToken } from '@/lib/notifications';
 import { clearPendingCheckins } from '@/lib/pending-checkins';
@@ -108,6 +109,7 @@ async function loadSnapshot(): Promise<SessionSnapshot | null> {
 
 export async function clearLocalData() {
   queryClient.clear();
+  clearStreamedBooks();
   await Promise.all([
     AsyncStorage.removeItem(SESSION_KEY),
     // Removed directly as well: the saver only writes the emptied cache a moment later.
