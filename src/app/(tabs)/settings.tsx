@@ -157,9 +157,12 @@ export default function SettingsScreen() {
     updateProfile({ is_discoverable: !discoverable });
   }
 
-  function handleSelectLanguage(lang: (typeof SUPPORTED_LANGUAGES)[number]) {
+  async function handleSelectLanguage(lang: (typeof SUPPORTED_LANGUAGES)[number]) {
+    setShowLangSheet(false);
+    // Saved to the account first: switching to or from Arabic reloads the app, and on the
+    // way back in the account's language wins over the one kept on the phone.
     if (accessToken && user) {
-      api
+      await api
         .patch("/users/profile", {
           first_name: user.firstName,
           last_name: user.lastName,
@@ -167,8 +170,7 @@ export default function SettingsScreen() {
         })
         .catch(() => {});
     }
-    setLanguage(lang).catch(() => {});
-    setShowLangSheet(false);
+    await setLanguage(lang).catch(() => {});
   }
 
   function handleSignOut() {
