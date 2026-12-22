@@ -80,7 +80,7 @@ function MethodPickerSheet({
             );
           })}
           <ThemedText style={styles.sheetSection}>{t('prayerTimes.method')}</ThemedText>
-          {(Object.entries(CALCULATION_METHODS) as [CalculationMethodKey, string][]).map(([key, name]) => {
+          {(Object.keys(CALCULATION_METHODS) as CalculationMethodKey[]).map((key) => {
             const isActive = key === current;
             return (
               <Pressable
@@ -89,7 +89,7 @@ function MethodPickerSheet({
                 onPress={() => { onSelect(key); onClose(); }}
               >
                 <ThemedText style={[styles.sheetRowLabel, isActive && styles.sheetRowLabelActive]}>
-                  {name}
+                  {t(`prayerTimes.methods.${key}`)}
                 </ThemedText>
                 {isActive && <Ionicons name="checkmark" size={18} color={Palette.primary} />}
               </Pressable>
@@ -222,7 +222,7 @@ export default function PrayerTimesScreen() {
           })}
           <View style={styles.methodRow}>
             <ThemedText style={[styles.muted, styles.flexText]} numberOfLines={1}>
-              {CALCULATION_METHODS[methodKey]} · {t(madhab === 'hanafi' ? 'prayerTimes.asrHanafiShort' : 'prayerTimes.asrStandardShort')}
+              {t(`prayerTimes.methods.${methodKey}`)} · {t(madhab === 'hanafi' ? 'prayerTimes.asrHanafiShort' : 'prayerTimes.asrStandardShort')}
             </ThemedText>
             <Pressable onPress={() => setMethodPickerVisible(true)} hitSlop={10} accessibilityRole="button">
               <ThemedText style={styles.link}>{t('prayerTimes.change')}</ThemedText>
