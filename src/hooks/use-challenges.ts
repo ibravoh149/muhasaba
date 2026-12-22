@@ -272,7 +272,8 @@ export function useRespondToJoinRequest() {
       api.patch(
         `/challenges/${challengeId}/${accept ? 'accept' : 'reject'}-requests/${userId}`,
       ),
-    onSuccess: invalidate,
+    // Also after a refusal: the request may be gone, and the list should say so.
+    onSettled: invalidate,
   });
 }
 

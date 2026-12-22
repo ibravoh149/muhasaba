@@ -230,6 +230,8 @@ export default {
     missingPermissions: 'Il te manque les permissions requises.',
     insufficientPermissions: "Tu n'as pas les permissions suffisantes.",
     deedNotTracked: 'Tu ne suis pas cet acte actuellement.',
+    requesterNotTracking: 'Cette personne ne suit plus cet objectif.',
+    joinRequestNotFound: "Cette personne n'a aucune demande en attente pour rejoindre.",
     challengeNotFound: 'Défi introuvable.',
     challengeNotJoinable: 'Ce défi est terminé ou tu ne peux plus le rejoindre.',
     challengeNothingLeftToSchedule: 'Il ne reste plus de jours prévus dans ce défi.',

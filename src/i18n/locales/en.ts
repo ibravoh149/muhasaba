@@ -230,6 +230,8 @@ export default {
     missingPermissions: 'You are missing the required permissions.',
     insufficientPermissions: 'You do not have sufficient permissions.',
     deedNotTracked: 'You are not currently tracking this deed.',
+    requesterNotTracking: 'This person is not tracking this goal any more.',
+    joinRequestNotFound: 'This person has no open request to join.',
     challengeNotFound: 'Challenge not found.',
     challengeNotJoinable: 'This challenge has ended or is no longer open to join.',
     challengeNothingLeftToSchedule: 'There are no scheduled days left in this challenge.',

@@ -238,6 +238,8 @@ export default {
     missingPermissions: 'تفتقر إلى الأذونات المطلوبة.',
     insufficientPermissions: 'لا تملك صلاحيات كافية.',
     deedNotTracked: 'أنت لا تتابع هذا العمل حالياً.',
+    requesterNotTracking: 'هذا الشخص لم يعد يتابع هذا الهدف.',
+    joinRequestNotFound: 'لا يوجد طلب انضمام مفتوح لهذا الشخص.',
     challengeNotFound: 'التحدي غير موجود.',
     challengeNotJoinable: 'انتهى هذا التحدي أو لم يعد متاحًا للانضمام.',
     challengeNothingLeftToSchedule: 'لم يتبقَّ أي أيام مجدولة في هذا التحدي.',

@@ -19,6 +19,8 @@ const ERROR_MAP: Record<string, string> = {
   'missing-permissions': 'errors.missingPermissions',
   'insufficient-permissions': 'errors.insufficientPermissions',
   'deed-not-tracked': 'errors.deedNotTracked',
+  'requester-not-tracking': 'errors.requesterNotTracking',
+  'join-request-not-found': 'errors.joinRequestNotFound',
   'deed-not-configured': 'errors.deedNotConfigured',
   'challenge-goal-not-supported': 'errors.challengeGoalNotSupported',
   'challenge-not-found': 'errors.challengeNotFound',
