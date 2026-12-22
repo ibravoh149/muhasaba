@@ -250,7 +250,7 @@ export default function PrayerTimesScreen() {
           <View style={styles.flexText}>
             <ThemedText style={styles.dateMain}>{gregorianDate}</ThemedText>
             <ThemedText style={styles.muted}>
-              {hijri.day} {hijri.monthName} {hijri.year} {t('prayerTimes.ah')}
+              {hijri.day} {t(`calendar.hijriMonths.${hijri.month}`)} {hijri.year} {t('prayerTimes.ah')}
             </ThemedText>
           </View>
           <Pressable

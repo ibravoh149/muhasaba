@@ -25,7 +25,7 @@ import {
 } from "@/constants/theme";
 import { useCalendarPreference } from "@/hooks/use-calendar-preference";
 import i18n from "@/i18n";
-import { HIJRI_MONTHS, toHijri } from "@/lib/hijri";
+import { toHijri } from "@/lib/hijri";
 
 function formatChipDate(
   date: Date,
@@ -33,7 +33,7 @@ function formatChipDate(
 ): string {
   if (calendarType === "hijri") {
     const h = toHijri(date);
-    return `${h.day} ${HIJRI_MONTHS[h.month - 1]} ${h.year}`;
+    return `${h.day} ${i18n.t(`calendar.hijriMonths.${h.month}`)} ${h.year}`;
   }
   return new Intl.DateTimeFormat(i18n.language, {
     weekday: "short",

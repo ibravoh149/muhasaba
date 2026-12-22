@@ -115,7 +115,7 @@ export function NextPrayerCard() {
       <View style={styles.prayerRight}>
         <ThemedText style={styles.islamicDate}>
           {calendarType === 'hijri'
-            ? `${hijri.day} ${hijri.dayName}`
+            ? `${hijri.day} ${t(`calendar.hijriMonths.${hijri.month}`)}`
             : new Intl.DateTimeFormat(i18n.language, { day: "numeric", month: "short" }).format(prayerDay)}
         </ThemedText>
         <Ionicons
