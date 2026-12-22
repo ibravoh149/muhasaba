@@ -101,7 +101,8 @@ export async function rescheduleAdhanNotifications(
     });
   }
 
-  const MAX_SLOTS = Platform.OS === 'ios' ? 63 : 49;
+  // iOS keeps 64 pending alerts in all; the rest are for the daily reminder and the Tahajjud timer.
+  const MAX_SLOTS = Platform.OS === 'ios' ? 60 : 49;
   const days = Math.floor(MAX_SLOTS / enabledPrayers.length);
   const adhanCoords = new Coordinates(coords.latitude, coords.longitude);
   const { methodKey, madhab } = await loadPrayerSettings();
