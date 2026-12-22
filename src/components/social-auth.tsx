@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Image, Platform, Pressable, StyleSheet } from "react-native";
+import { ActivityIndicator, Image, Platform, Pressable, StyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import * as Linking from "expo-linking";
@@ -76,20 +76,34 @@ type SocialButtonProps = {
   icon: Provider;
   label: string;
   onPress: () => void;
+  loading: boolean;
+  disabled: boolean;
 };
 
 function SocialButton({
   icon,
   label,
   onPress,
+  loading,
+  disabled,
 }: Readonly<SocialButtonProps>) {
   return (
-    <Pressable style={styles.socialBtn} onPress={onPress} accessibilityRole="button">
-      <Image
-        source={SOCIAL_ICONS[icon]}
-        style={styles.socialIcon}
-        resizeMode="contain"
-      />
+    <Pressable
+      style={[styles.socialBtn, disabled && !loading && styles.dimmed]}
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityState={{ disabled, busy: loading }}
+    >
+      {loading ? (
+        <ActivityIndicator size="small" color={Palette.white} style={styles.socialIcon} />
+      ) : (
+        <Image
+          source={SOCIAL_ICONS[icon]}
+          style={styles.socialIcon}
+          resizeMode="contain"
+        />
+      )}
       <ThemedText style={styles.socialLabel}>{label}</ThemedText>
     </Pressable>
   );
@@ -98,6 +112,19 @@ function SocialButton({
 export function SocialAuth({ onSuccess, onError }: Readonly<SocialAuthProps>) {
   const { t } = useTranslation();
   const apple = useAppleSignIn();
+  const [busy, setBusy] = useState<Provider | "apple" | null>(null);
+
+  async function run(who: Provider | "apple", work: () => Promise<void>) {
+    if (busy) return;
+    setBusy(who);
+    try {
+      await work();
+    } catch {
+      onError?.("common.error");
+    } finally {
+      setBusy(null);
+    }
+  }
 
   async function signInWithApple({ Apple, Crypto }: AppleModules) {
     try {
@@ -181,29 +208,38 @@ export function SocialAuth({ onSuccess, onError }: Readonly<SocialAuthProps>) {
   return (
     <>
       {apple ? (
-        <apple.Apple.AppleAuthenticationButton
-          buttonType={apple.Apple.AppleAuthenticationButtonType.CONTINUE}
-          buttonStyle={apple.Apple.AppleAuthenticationButtonStyle.WHITE}
-          cornerRadius={BorderRadius.lg}
-          style={styles.appleBtn}
-          onPress={() => {
-            void signInWithApple(apple);
-          }}
-        />
+        <View
+          style={busy ? styles.dimmed : null}
+          pointerEvents={busy ? "none" : "auto"}
+        >
+          <apple.Apple.AppleAuthenticationButton
+            buttonType={apple.Apple.AppleAuthenticationButtonType.CONTINUE}
+            buttonStyle={apple.Apple.AppleAuthenticationButtonStyle.WHITE}
+            cornerRadius={BorderRadius.lg}
+            style={styles.appleBtn}
+            onPress={() => {
+              void run("apple", () => signInWithApple(apple));
+            }}
+          />
+        </View>
       ) : null}
       <SocialButton
         icon="google"
         label={t("auth.continueWithGoogle")}
         onPress={() => {
-          void open("google");
+          void run("google", () => open("google"));
         }}
+        loading={busy === "google"}
+        disabled={busy !== null}
       />
       <SocialButton
         icon="facebook"
         label={t("auth.continueWithFacebook")}
         onPress={() => {
-          void open("facebook");
+          void run("facebook", () => open("facebook"));
         }}
+        loading={busy === "facebook"}
+        disabled={busy !== null}
       />
     </>
   );
@@ -223,6 +259,9 @@ const styles = StyleSheet.create({
   },
   appleBtn: {
     height: 52,
+  },
+  dimmed: {
+    opacity: 0.5,
   },
   socialIcon: {
     width: 20,
