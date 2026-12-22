@@ -21,6 +21,9 @@ type Phase = "form" | "exempt" | "success" | "reflection";
 
 const FARD_PRAYERS = ["fajr", "duhr", "asr", "maghrib", "isha"] as const;
 
+// Older goals and logs spell the noon prayer "dhuhr".
+const noonName = (prayer: string) => (prayer === "dhuhr" ? "duhr" : prayer);
+
 const ALL_NAWAFIL_PRAYERS = [
   "sunnah_fajr",
   "sunnah_duhr_before",
@@ -81,7 +84,7 @@ export function PrayerQuestionnaire({
 
   useLoggedEntry(dateKey, config?.category_id.id, (entry) => {
     const logged = (entry?.value as { prayers?: string[] } | null | undefined)?.prayers ?? [];
-    const kept = logged.filter((p) => configuredPrayers.includes(p));
+    const kept = configuredPrayers.filter((p) => logged.map(noonName).includes(noonName(p)));
     const exempt = entry?.status === "exempt";
     setIsExempt(showExemption && exempt);
     setSelected(new Set(kept));

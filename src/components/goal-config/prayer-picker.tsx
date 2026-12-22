@@ -29,7 +29,7 @@ export function PrayerPickerConfig({
 
   const [selectedPrayers, setSelectedPrayers] = useState<Set<AnyPrayer>>(() => {
     const saved = (existingConfig as { prayers?: string[] } | undefined)?.prayers;
-    return new Set((saved ?? []) as AnyPrayer[]);
+    return new Set((saved ?? []).map((p) => (p === 'dhuhr' ? 'duhr' : p)) as AnyPrayer[]);
   });
   const [showSuccess, setShowSuccess] = useState(false);
 
