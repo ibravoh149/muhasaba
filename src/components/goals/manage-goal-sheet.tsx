@@ -12,11 +12,17 @@ export function ManageGoalSheet({
   onClose,
   onEdit,
   onRequestRemove,
+  paused,
+  onTogglePause,
+  isPausePending,
 }: Readonly<{
   visible: boolean;
   onClose: () => void;
   onEdit: () => void;
   onRequestRemove: () => void;
+  paused?: boolean;
+  onTogglePause?: () => void;
+  isPausePending?: boolean;
 }>) {
   const { t } = useTranslation();
 
@@ -27,6 +33,25 @@ export function ManageGoalSheet({
       </Pressable>
 
       <View style={styles.sheetDivider} />
+
+      {onTogglePause ? (
+        <>
+          <Pressable
+            style={[styles.sheetOption, isPausePending && styles.sheetOptionBusy]}
+            onPress={onTogglePause}
+            disabled={isPausePending}
+          >
+            <ThemedText style={styles.sheetOptionText}>
+              {t(paused ? 'goals.resumeGoal' : 'goals.pauseGoal')}
+            </ThemedText>
+            <ThemedText style={styles.sheetOptionHint}>
+              {t(paused ? 'goals.resumeGoalHint' : 'goals.pauseGoalHint')}
+            </ThemedText>
+          </Pressable>
+
+          <View style={styles.sheetDivider} />
+        </>
+      ) : null}
 
       <Pressable style={styles.sheetOption} onPress={onRequestRemove}>
         <ThemedText style={[styles.sheetOptionText, styles.sheetOptionDanger]}>
@@ -51,6 +76,15 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.regular,
     fontSize: FontSizes.md,
     color: Palette.white,
+  },
+  sheetOptionHint: {
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.sm,
+    color: Palette.base500,
+    marginTop: 2,
+  },
+  sheetOptionBusy: {
+    opacity: 0.5,
   },
   sheetOptionDanger: {
     color: ERROR_COLOR,

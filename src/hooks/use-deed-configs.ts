@@ -75,6 +75,20 @@ export function useUpdateDeedCategory() {
   });
 }
 
+export function useSetDeedCategoryPaused() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ categoryId, paused }: { categoryId: string; paused: boolean }) =>
+      api.patch(`/users-deeds-config/${paused ? 'pause' : 'resume'}-category/${categoryId}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['user-deed-configs'] });
+      queryClient.invalidateQueries({ queryKey: ['daily-summary'] });
+      queryClient.invalidateQueries({ queryKey: ['heatmap'] });
+    },
+  });
+}
+
 export function useRemoveDeedCategory() {
   const queryClient = useQueryClient();
 

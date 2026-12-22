@@ -76,7 +76,7 @@ export default function LibraryReaderScreen() {
   const saved = downloads.find((b) => b.url === url);
   const localUri = saved ? downloadedUri(saved) : null;
   const sourceUrl = isIslamHouseUrl(book?.sourceUrl) ? book.sourceUrl : null;
-  const learning = configs.find((c) => c.category_id.key === LEARNING_KEY && isGoalSetUp(c));
+  const learning = configs.find((c) => c.category_id.key === LEARNING_KEY && isGoalSetUp(c) && !c.paused_at);
 
   const userId = user?.id;
   useEffect(() => {

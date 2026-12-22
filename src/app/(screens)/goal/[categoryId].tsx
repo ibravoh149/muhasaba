@@ -30,8 +30,9 @@ import {
   Spacing,
 } from "@/constants/theme";
 import { useCategoryMonthlyActivity } from "@/hooks/use-activity";
-import { useUserDeedConfigs } from "@/hooks/use-deed-configs";
+import { useSetDeedCategoryPaused, useUserDeedConfigs } from "@/hooks/use-deed-configs";
 import { describeTarget } from "@/lib/goal-target";
+import { alertChangeNotSaved } from "@/lib/log-error";
 
 
 function GoalSwitcherSheet({
@@ -116,6 +117,7 @@ export default function GoalDetailScreen() {
 
   const { data: configs } = useUserDeedConfigs();
   const config = configs?.find((c) => c.id === categoryId);
+  const pauseMutation = useSetDeedCategoryPaused();
 
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
@@ -292,15 +294,32 @@ export default function GoalDetailScreen() {
 
       {/* Sticky footer */}
       <View style={styles.footer}>
-        <ThemedButton
-          label={t("goalDetail.logToday")}
-          onPress={() =>
-            router.push(
-              `/(questionnaire)/${categoryId}?categoryKey=${categoryKey}`,
-            )
-          }
-          fullWidth
-        />
+        {config.paused_at ? (
+          <>
+            <ThemedText style={styles.pausedNote}>{t("goals.pausedNotice")}</ThemedText>
+            <ThemedButton
+              label={t("goals.resumeGoal")}
+              loading={pauseMutation.isPending}
+              onPress={() =>
+                pauseMutation.mutate(
+                  { categoryId: config.category_id.id, paused: false },
+                  { onError: alertChangeNotSaved },
+                )
+              }
+              fullWidth
+            />
+          </>
+        ) : (
+          <ThemedButton
+            label={t("goalDetail.logToday")}
+            onPress={() =>
+              router.push(
+                `/(questionnaire)/${categoryId}?categoryKey=${categoryKey}`,
+              )
+            }
+            fullWidth
+          />
+        )}
       </View>
 
       <DailySummarySheet
@@ -385,6 +404,7 @@ const styles = StyleSheet.create({
 
 
 
+  pausedNote: { fontFamily: Fonts.regular, fontSize: FontSizes.sm, color: Palette.base500, textAlign: "center", marginBottom: Spacing.sm },
   footer: {
     padding: Spacing.lg,
     backgroundColor: Palette.background,

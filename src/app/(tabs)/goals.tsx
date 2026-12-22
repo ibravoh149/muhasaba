@@ -35,6 +35,7 @@ import { useDeedCategories } from "@/hooks/use-deed-categories";
 import {
   useAddDeedCategories,
   useRemoveDeedCategory,
+  useSetDeedCategoryPaused,
   useUserDeedConfigs,
 } from "@/hooks/use-deed-configs";
 import { CONFIGURABLE_GOALS, describeTarget } from "@/lib/goal-target";
@@ -56,6 +57,7 @@ export default function GoalsScreen() {
 
   const removeMutation = useRemoveDeedCategory();
   const addMutation = useAddDeedCategories();
+  const pauseMutation = useSetDeedCategoryPaused();
 
   const [managing, setManaging] = useState<UserDeedConfig | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -115,6 +117,19 @@ export default function GoalsScreen() {
     }
   }
 
+  async function handleTogglePause() {
+    if (!managing) return;
+    try {
+      await pauseMutation.mutateAsync({
+        categoryId: managing.category_id.id,
+        paused: !managing.paused_at,
+      });
+      closeAll();
+    } catch (error) {
+      alertChangeNotSaved(error);
+    }
+  }
+
   async function handleAddGoals() {
     if (selectedIds.size === 0) return;
     try {
@@ -142,7 +157,7 @@ export default function GoalsScreen() {
   const todayByGoal = new Map((summary?.categories ?? []).map((c) => [c.category.id, c]));
   const active = configs.filter((c) => c.isConfigured);
   const pending = configs.filter((c) => !c.isConfigured);
-  const dueToday = active.filter((c) => todayByGoal.get(c.category_id.id)?.was_expected);
+  const dueToday = active.filter((c) => !c.paused_at && todayByGoal.get(c.category_id.id)?.was_expected);
   const loggedToday = dueToday.filter((c) => todayByGoal.get(c.category_id.id)?.status != null);
 
   return (
@@ -214,7 +229,8 @@ export default function GoalsScreen() {
                 const key = config.category_id.key;
                 const day = todayByGoal.get(config.category_id.id);
                 const logged = day?.status != null;
-                const notDue = !!day && !day.was_expected && !logged;
+                const paused = !!config.paused_at;
+                const notDue = paused || (!!day && !day.was_expected && !logged);
                 const pct = config.progress?.percentage ?? 0;
                 const target = describeTarget(key, config.config, t, i18n.language);
                 return (
@@ -229,7 +245,7 @@ export default function GoalsScreen() {
                     <View style={styles.rowMain}>
                       <ThemedText style={styles.rowName} numberOfLines={1}>{t(`goals.${key}`)}</ThemedText>
                       <ThemedText style={styles.muted} numberOfLines={1}>
-                        {[target, notDue ? t("goals.notDueToday") : null].filter(Boolean).join(" · ")}
+                        {[target, paused ? t("goals.paused") : notDue ? t("goals.notDueToday") : null].filter(Boolean).join(" · ")}
                       </ThemedText>
                       <View style={styles.rowProgress}>
                         <View style={styles.flex}>
@@ -238,7 +254,7 @@ export default function GoalsScreen() {
                         <ThemedText style={styles.rowPct}>{pct}%</ThemedText>
                       </View>
                     </View>
-                    {logged ? (
+                    {logged && !paused ? (
                       <View style={[styles.pill, styles.pillDone]}>
                         <Ionicons name="checkmark" size={12} color={Palette.primaryShade3} />
                         <ThemedText style={styles.pillDoneText}>{t("dashboard.today")}</ThemedText>
@@ -298,6 +314,9 @@ export default function GoalsScreen() {
         onClose={closeAll}
         onEdit={handleEdit}
         onRequestRemove={() => setConfirming(true)}
+        paused={!!managing?.paused_at}
+        onTogglePause={managing?.isConfigured ? handleTogglePause : undefined}
+        isPausePending={pauseMutation.isPending}
       />
 
       <RemoveGoalDialog
