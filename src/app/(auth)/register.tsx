@@ -72,7 +72,7 @@ export default function RegisterScreen() {
   }: FormValues) {
     setIsSubmitting(true);
     try {
-      await api.post("/auth/register", {
+      const { data } = await api.post<{ email_sent?: boolean }>("/auth/register", {
         email,
         password,
         first_name: firstName,
@@ -81,7 +81,11 @@ export default function RegisterScreen() {
       });
       router.replace({
         pathname: "/(auth)/email-sent",
-        params: { email, type: "verify" },
+        params: {
+          email,
+          type: "verify",
+          ...(data?.email_sent === false && { sent: "0" }),
+        },
       });
     } catch (e) {
       Alert.alert(t("common.error"), t(getApiError(e) as never));

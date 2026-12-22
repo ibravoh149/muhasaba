@@ -25,8 +25,13 @@ const RESEND_WAIT_S = 60;
 export default function EmailSentScreen() {
   const router = useRouter();
   const { t } = useTranslation();
-  const { email, type } = useLocalSearchParams<{ email: string; type: 'verify' | 'reset' }>();
+  const { email, type, sent } = useLocalSearchParams<{
+    email: string;
+    type: 'verify' | 'reset';
+    sent?: string;
+  }>();
   const isVerify = type === 'verify';
+  const [notSent, setNotSent] = useState(isVerify && sent === '0');
   const [sending, setSending] = useState(false);
   const [waitLeft, setWaitLeft] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
@@ -43,6 +48,7 @@ export default function EmailSentScreen() {
     try {
       await api.post(isVerify ? "/auth/resend-token" : "/auth/request-password-reset", { email });
       setNotice(t("auth.emailResent"));
+      setNotSent(false);
       setWaitLeft(RESEND_WAIT_S);
     } catch (e) {
       setNotice(t(getApiError(e) as never));
@@ -55,7 +61,7 @@ export default function EmailSentScreen() {
     <AuthBackground variant="center">
       <View style={styles.inner}>
         <Pressable
-          onPress={() => router.back()}
+          onPress={() => (router.canGoBack() ? router.back() : router.replace("/(auth)/login"))}
           style={styles.back}
           hitSlop={8}
         >
@@ -65,33 +71,35 @@ export default function EmailSentScreen() {
         <View style={styles.content}>
           <View style={styles.heading}>
             <ThemedText type="subtitle" style={styles.title}>
-              {t("auth.checkYourEmail")}
+              {t(notSent ? "auth.emailNotSentTitle" : "auth.checkYourEmail")}
             </ThemedText>
             <ThemedText style={styles.subtitle}>
-              {t(isVerify ? "auth.verificationEmailSentTo" : "auth.emailSentTo")}
+              {t(notSent ? "auth.emailNotSentTo" : isVerify ? "auth.verificationEmailSentTo" : "auth.emailSentTo")}
             </ThemedText>
             {email ? (
               <ThemedText style={styles.emailDisplay}>{email}</ThemedText>
             ) : null}
           </View>
           <ThemedText style={styles.subtitle}>
-            {t(isVerify ? "auth.verificationInstructions" : "auth.emailSentInstructions")}
+            {t(notSent ? "auth.emailNotSentInstructions" : isVerify ? "auth.verificationInstructions" : "auth.emailSentInstructions")}
           </ThemedText>
 
           <View style={styles.heading}>
-            <ThemedText style={styles.hint}>{t("auth.didntReceive")}</ThemedText>
+            {notSent ? null : <ThemedText style={styles.hint}>{t("auth.didntReceive")}</ThemedText>}
             {notice ? <ThemedText style={styles.notice}>{notice}</ThemedText> : null}
           </View>
 
           <View style={styles.actions}>
             <View style={styles.actions}>
-              <ThemedButton
-                label={t("auth.openEmailApp")}
-                onPress={() => Linking.openURL("mailto:")}
-              />
+              {notSent ? null : (
+                <ThemedButton
+                  label={t("auth.openEmailApp")}
+                  onPress={() => Linking.openURL("mailto:")}
+                />
+              )}
               {email ? (
                 <ThemedButton
-                  variant="secondary"
+                  variant={notSent ? "primary" : "secondary"}
                   label={waitLeft > 0 ? t("auth.resendIn", { seconds: waitLeft }) : t("auth.resendEmail")}
                   onPress={resend}
                   loading={sending}

@@ -4,6 +4,7 @@ const ERROR_MAP: Record<string, string> = {
   'invalid-credentials': 'auth.invalidCredentials',
   'account-not-verified': 'auth.emailNotVerified',
   'email-already-exists': 'auth.emailAlreadyExists',
+  'email-not-sent': 'auth.emailNotSentRetry',
   'wrong-auth-method': 'errors.wrongAuthMethod',
   'invalid-verification-token': 'errors.invalidVerificationToken',
   'invalid-refresh-token': 'errors.invalidRefreshToken',
@@ -46,6 +47,8 @@ const ERROR_MAP: Record<string, string> = {
 
 export function getApiError(error: unknown): string {
   if (isAxiosError(error)) {
+    if (error.response?.status === 429) return 'errors.tooManyRequests';
+
     const code: string =
       (error.response?.data?.code as string | undefined) ??
       (error.response?.data?.error as string | undefined) ??
