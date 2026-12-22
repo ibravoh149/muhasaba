@@ -262,8 +262,8 @@ export default function LibraryScreen() {
   const [listOpen, setListOpen] = useState(false);
 
   useEffect(() => {
-    loadDownloads();
-  }, []);
+    if (userId) loadDownloads(userId);
+  }, [userId]);
 
   useFocusEffect(
     useCallback(() => {

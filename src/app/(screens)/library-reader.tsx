@@ -18,7 +18,13 @@ import { Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
 import { useBookReadingTimer } from '@/hooks/use-book-reading-timer';
 import { useUserDeedConfigs } from '@/hooks/use-deed-configs';
-import { downloadedFolderUri, downloadedUri, openDownloaded, useBookDownloads } from '@/lib/book-downloads';
+import {
+  downloadedFolderUri,
+  downloadedUri,
+  loadDownloads,
+  openDownloaded,
+  useBookDownloads,
+} from '@/lib/book-downloads';
 import { isGoalSetUp } from '@/lib/challenge-goals';
 import { isBookFileUrl, isIslamHouseUrl } from '@/lib/library';
 import { alertLogNotSaved } from '@/lib/log-error';
@@ -73,6 +79,9 @@ export default function LibraryReaderScreen() {
   const learning = configs.find((c) => c.category_id.key === LEARNING_KEY && isGoalSetUp(c));
 
   const userId = user?.id;
+  useEffect(() => {
+    if (userId) loadDownloads(userId);
+  }, [userId]);
   const shown = useRef(!READS_IN_APP && !BookPdf);
 
   useEffect(() => {

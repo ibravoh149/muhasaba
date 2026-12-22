@@ -6,8 +6,9 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { isBookFileUrl, isIslamHouseUrl } from '@/lib/library';
 import type { BookInfo } from '@/lib/reading-list';
 
-// Books kept on the phone so they open without internet. One list per phone, not per
-// account: the files are public and the same for everyone.
+// Books kept on the phone so they open without internet. The files are public and shared
+// on the phone, but each account has its own list: what one person saved is not shown to
+// the next person who signs in.
 
 export type DownloadedBook = BookInfo & { file: string; bytes: number; savedAt: number };
 
@@ -58,7 +59,11 @@ function savedFile(name: string): File {
   return old.exists ? old : file;
 }
 
+type Stored = DownloadedBook & { owners: string[] };
+
 let state: State = { books: [], progress: {} };
+let all: Stored[] = [];
+let currentUser: string | null = null;
 let loaded: Promise<void> | null = null;
 const listeners = new Set<() => void>();
 const running = new Map<string, AbortController>();
@@ -122,10 +127,38 @@ function fileNameFor(book: BookInfo): string {
 }
 
 function persist() {
-  return AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state.books)).catch(() => {});
+  return AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(all)).catch(() => {});
 }
 
-export function loadDownloads(): Promise<void> {
+const ownersOf = (value: unknown): string[] => {
+  const owners = (value as { owners?: unknown }).owners;
+  return Array.isArray(owners) ? owners.filter((o): o is string => typeof o === 'string') : [];
+};
+
+function showMine() {
+  set({
+    books: all.filter((b) => !!currentUser && b.owners.includes(currentUser)).map(({ owners: _owners, ...book }) => book),
+  });
+}
+
+// Switches the list to this account. Books saved before lists were per account have no
+// owner yet; they go to the first account that opens the library on this phone.
+async function showFor(userId: string) {
+  currentUser = userId;
+  const unowned = all.some((b) => b.owners.length === 0);
+  if (unowned) {
+    all = all.map((b) => (b.owners.length === 0 ? { ...b, owners: [userId] } : b));
+    await persist();
+  }
+  showMine();
+}
+
+export async function loadDownloads(userId: string): Promise<void> {
+  await loadAll();
+  if (userId !== currentUser || all.some((b) => b.owners.length === 0)) await showFor(userId);
+}
+
+function loadAll(): Promise<void> {
   loaded ??= (async () => {
     try {
       const raw = await AsyncStorage.getItem(STORAGE_KEY);
@@ -140,13 +173,11 @@ export function loadDownloads(): Promise<void> {
         }
       }
       // A file removed behind the app's back (or by a restore) is no longer a download.
-      set({
-        books: list
-          .filter((b) => savedFile(b.file).exists)
-          .map((b) => ({ ...b, bytes: savedFile(b.file).size || b.bytes })),
-      });
+      all = list
+        .filter((b) => savedFile(b.file).exists)
+        .map((b) => ({ ...b, bytes: savedFile(b.file).size || b.bytes, owners: ownersOf(b) }));
     } catch {
-      set({ books: [] });
+      all = [];
     }
   })();
   return loaded;
@@ -189,9 +220,18 @@ export type DownloadResult = 'saved' | 'cancelled' | 'no-space' | 'failed';
 const SPARE_BYTES = 50 * 1024 * 1024;
 
 export async function downloadBook(book: BookInfo): Promise<DownloadResult> {
-  await loadDownloads();
-  if (!isBookFileUrl(book.url)) return 'failed';
+  await loadAll();
+  const userId = currentUser;
+  if (!userId || !isBookFileUrl(book.url)) return 'failed';
   if (downloadedBook(book.url)) return 'saved';
+  // Already on the phone from another account: it joins this account's list at once.
+  const onPhone = all.find((b) => b.url === book.url);
+  if (onPhone && savedFile(onPhone.file).exists) {
+    all = all.map((b) => (b.url === book.url ? { ...b, owners: [...b.owners, userId] } : b));
+    await persist();
+    showMine();
+    return 'saved';
+  }
   if (running.has(book.url)) return 'cancelled';
   if (Paths.availableDiskSpace < SPARE_BYTES) return 'no-space';
 
@@ -223,9 +263,16 @@ export async function downloadBook(book: BookInfo): Promise<DownloadResult> {
     if (!(await isPdf(part))) throw new Error('not a pdf');
     if (done.exists) done.delete();
     await part.move(done);
-    const saved: DownloadedBook = { ...book, file: name, bytes: new File(folder, name).size || written, savedAt: Date.now() };
-    set({ books: [saved, ...state.books.filter((b) => b.url !== book.url)] });
+    const saved: Stored = {
+      ...book,
+      file: name,
+      bytes: new File(folder, name).size || written,
+      savedAt: Date.now(),
+      owners: [userId],
+    };
+    all = [saved, ...all.filter((b) => b.url !== book.url)];
     await persist();
+    showMine();
     return 'saved';
   } catch {
     if (part.exists) part.delete();
@@ -243,11 +290,19 @@ export function cancelDownload(url: string) {
 
 export async function removeDownload(url: string) {
   const book = downloadedBook(url);
-  if (!book) return;
-  const file = savedFile(book.file);
-  if (file.exists) file.delete();
-  set({ books: state.books.filter((b) => b.url !== url) });
+  const userId = currentUser;
+  if (!book || !userId) return;
+  const others = (all.find((b) => b.url === url)?.owners ?? []).filter((o) => o !== userId);
+  // The file goes only when no other account on this phone still has the book.
+  if (others.length === 0) {
+    const file = savedFile(book.file);
+    if (file.exists) file.delete();
+    all = all.filter((b) => b.url !== url);
+  } else {
+    all = all.map((b) => (b.url === url ? { ...b, owners: others } : b));
+  }
   await persist();
+  showMine();
 }
 
 export function formatBytes(bytes: number, locale: string): string {
