@@ -4,6 +4,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import * as Notifications from "expo-notifications";
 
+import { useAuth } from "@/context/auth";
 import i18n from "@/i18n";
 
 const STORAGE_KEY = "@tahajjud_active_timer";
@@ -100,6 +101,20 @@ export function TahajjudTimerProvider({
   useEffect(() => {
     timerStatusRef.current = timerStatus;
   });
+
+  // A timer belongs to whoever started it: signing out ends it, so it neither sits on the
+  // sign-in screen nor turns up in the next account.
+  // Starting with no connection also has no token yet, and is not a sign-out.
+  const { accessToken, isLoading, isOffline } = useAuth();
+  const signedOut = !isLoading && !isOffline && !accessToken;
+  const active = timerStatus.status !== "idle";
+  useEffect(() => {
+    if (!signedOut || !active) return;
+    clearNotifications();
+    AsyncStorage.removeItem(STORAGE_KEY)
+      .catch(() => {})
+      .finally(() => setTimerStatus({ status: "idle" }));
+  }, [signedOut, active]);
 
   // Load persisted timer on mount
   useEffect(() => {

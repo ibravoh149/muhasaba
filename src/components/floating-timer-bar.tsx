@@ -6,6 +6,7 @@ import Animated, {
   cancelAnimation,
   useAnimatedStyle,
   useSharedValue,
+  withDelay,
   withRepeat,
   withTiming,
 } from "react-native-reanimated";
@@ -38,6 +39,8 @@ const HIDDEN_TAB_WIDTH = 36;
 // How far the bar must be dragged horizontally from its default position before snapping
 const SNAP_X_THRESHOLD = 120;
 const READER_BAR_LIFT = 80;
+const DRAG_HOLD_MS = 180;
+const DRAG_SLOP = 6;
 
 type HiddenSide = "left" | "right";
 
@@ -71,6 +74,9 @@ export function FloatingTimerBar() {
   const panY = useSharedValue(0);
   const startX = useSharedValue(0);
   const startY = useSharedValue(0);
+  const held = useSharedValue(0);
+  const downX = useSharedValue(0);
+  const downY = useSharedValue(0);
   const pulse = useSharedValue(1);
 
   function hideTo(side: HiddenSide) {
@@ -84,8 +90,26 @@ export function FloatingTimerBar() {
     hideTo(I18nManager.isRTL ? mirrored : edge);
   }
 
+  // Held first, then dragged: a quick swipe that happens to start on the pill leaves it where
+  // it is. Only movement after the hold starts the drag, so a press of any length is still a tap.
   const dragGesture = Gesture.Pan()
-    .minDistance(6)
+    .manualActivation(true)
+    .onTouchesDown((e) => {
+      const touch = e.allTouches[0];
+      if (!touch) return;
+      held.set(0);
+      held.set(withDelay(DRAG_HOLD_MS, withTiming(1, { duration: 0 })));
+      downX.set(touch.absoluteX);
+      downY.set(touch.absoluteY);
+    })
+    .onTouchesMove((e, state) => {
+      const touch = e.allTouches[0];
+      if (!touch) return;
+      const moved = Math.hypot(touch.absoluteX - downX.get(), touch.absoluteY - downY.get());
+      if (moved < DRAG_SLOP) return;
+      if (held.get() === 1) state.activate();
+      else state.fail();
+    })
     .onStart(() => {
       startX.set(panX.get());
       startY.set(panY.get());
