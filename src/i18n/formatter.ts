@@ -2,7 +2,8 @@ import { SupportedLanguage } from './index';
 
 const LOCALE_MAP: Record<SupportedLanguage, string> = {
   en: 'en-US',
-  ar: 'ar-SA',
+  // Latin digits and the Gregorian calendar, like every other number and date in the app.
+  ar: 'ar-SA-u-nu-latn-ca-gregory',
   de: 'de-DE',
   fr: 'fr-FR',
   ha: 'en-US',
