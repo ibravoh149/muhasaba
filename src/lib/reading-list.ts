@@ -14,6 +14,9 @@ export type ReadingEntry = {
   cover: string;
   offset: number;
   fraction: number;
+  // Set by the viewer that knows pages; older entries have only the scroll position.
+  page?: number;
+  pages?: number;
   openedAt: number;
 };
 

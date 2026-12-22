@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import { AmountPicker } from '@/components/amount-picker';
 import { SuccessConfirmation } from '@/components/questionnaire/confirmation-screens';
@@ -37,7 +37,10 @@ export function LearningQuestionnaire({
   const unit = goal?.unit === 'minutes' ? 'minutes' : 'pages';
   const target = typeof goal?.target === 'number' ? goal.target : null;
 
-  const [amount, setAmount] = useState<number | null>(null);
+  // Minutes handed over by the book reader, added to what the day already has.
+  const params = useLocalSearchParams<{ prefill?: string }>();
+  const extra = unit === 'minutes' ? Math.max(0, Math.round(Number(params.prefill) || 0)) : 0;
+  const [amount, setAmount] = useState<number | null>(extra || null);
   const [kind, setKind] = useState<Kind | null>(null);
   const [note, setNote] = useState('');
   const [done, setDone] = useState(false);
@@ -55,7 +58,7 @@ export function LearningQuestionnaire({
   useLoggedEntry(dateKey, config?.category_id.id, (entry) => {
     const logged = entry?.value as { pages?: unknown; duration?: unknown; kind?: unknown; note?: unknown } | null;
     const saved = unit === 'minutes' ? logged?.duration : logged?.pages;
-    setAmount(typeof saved === 'number' ? saved : null);
+    setAmount(typeof saved === 'number' ? saved + extra : extra || null);
     setKind(KINDS.includes(logged?.kind as Kind) ? (logged?.kind as Kind) : null);
     setNote(typeof logged?.note === 'string' ? logged.note : '');
   });

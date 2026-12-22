@@ -3,6 +3,8 @@
   "main": "expo-router/entry",
   "version": "1.0.0",
   "dependencies": {
+    "@config-plugins/react-native-blob-util": "^14.0.2",
+    "@config-plugins/react-native-pdf": "^14.0.2",
     "@expo-google-fonts/dm-sans": "^0.4.2",
     "@expo-google-fonts/madimi-one": "^0.4.0",
     "@expo-google-fonts/orbitron": "^0.4.2",
@@ -47,7 +49,9 @@
     "react-hook-form": "^7.80.0",
     "react-i18next": "^17.0.8",
     "react-native": "0.88.1",
+    "react-native-blob-util": "^1.2.0",
     "react-native-gesture-handler": "~3.3.0",
+    "react-native-pdf": "^7.0.5",
     "react-native-reanimated": "4.7.1",
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.30.1",
