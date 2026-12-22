@@ -108,13 +108,24 @@ export default function LibraryReaderScreen() {
     };
   }, [userId, book]);
 
+  // The source page opens over the reader, which stays the focused screen: reading stops
+  // counting until it is closed.
+  const [atSource, setAtSource] = useState(false);
+  function openSource() {
+    if (!sourceUrl) return;
+    setAtSource(true);
+    WebBrowser.openBrowserAsync(sourceUrl)
+      .catch(() => {})
+      .finally(() => setAtSource(false));
+  }
+
   const showPdf = !!BookPdf && isBookFileUrl(url) && !failed;
   const showWebView = !showPdf && READS_IN_APP && isBookFileUrl(url) && !failed;
   const inApp = showPdf || showWebView;
   const timer = useBookReadingTimer({
     userId,
     config: learning,
-    reading: inApp && !loading,
+    reading: inApp && !loading && !atSource,
     countsPages: showPdf,
   });
   const logPath = learning ? `/(questionnaire)/${learning.id}?categoryKey=${LEARNING_KEY}` : null;
@@ -320,7 +331,7 @@ export default function LibraryReaderScreen() {
           <Pressable
             hitSlop={8}
             disabled={!sourceUrl}
-            onPress={() => sourceUrl && WebBrowser.openBrowserAsync(sourceUrl).catch(() => {})}
+            onPress={openSource}
             accessibilityRole="link"
           >
             <ThemedText style={styles.source}>{t('library.source')}</ThemedText>

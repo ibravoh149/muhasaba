@@ -201,7 +201,11 @@ function ReadingCard({ entry, onPress }: Readonly<{ entry: ReadingEntry; onPress
       <View style={styles.readingText}>
         <ThemedText style={styles.readingTitle} numberOfLines={2}>{entry.title}</ThemedText>
         <ProgressBar progress={readPercent(entry.fraction)} height={4} fillColor={Palette.primaryShade3} />
-        <ThemedText style={styles.cardAuthor}>{t('library.readSoFar', { pct: readPercent(entry.fraction) })}</ThemedText>
+        <ThemedText style={styles.cardAuthor}>
+          {entry.page && entry.pages
+            ? t('library.readPage', { page: entry.page, pages: entry.pages })
+            : t('library.readSoFar', { pct: readPercent(entry.fraction) })}
+        </ThemedText>
       </View>
     </Pressable>
   );
