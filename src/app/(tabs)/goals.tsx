@@ -41,21 +41,17 @@ import {
   useUserDeedConfigs,
 } from "@/hooks/use-deed-configs";
 import { usePullRefresh } from "@/hooks/use-pull-refresh";
+import { useToday } from "@/hooks/use-today";
 import { CONFIGURABLE_GOALS, describeTarget } from "@/lib/goal-target";
 import { toHijri } from "@/lib/hijri";
 import { alertChangeNotSaved } from "@/lib/log-error";
 import type { UserDeedConfig } from "@/types/deed";
 
-function todayKey() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
 export default function GoalsScreen() {
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const { data: configs = [], isLoading, isError, refetch } = useUserDeedConfigs();
-  const { data: summary, refetch: refetchSummary } = useDailySummary(todayKey());
+  const { data: summary, refetch: refetchSummary } = useDailySummary(useToday());
   const { data: allCategories = [] } = useDeedCategories();
 
   const removeMutation = useRemoveDeedCategory();

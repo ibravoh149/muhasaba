@@ -31,6 +31,7 @@ import {
 import { useAuth } from "@/context/auth";
 import { useMonthlyActivity } from "@/hooks/use-activity";
 import { useUserDeedConfigs } from "@/hooks/use-deed-configs";
+import { useToday } from "@/hooks/use-today";
 import type { UserDeedConfig } from "@/types/deed";
 
 export default function HomeScreen() {
@@ -45,9 +46,20 @@ export default function HomeScreen() {
   const [heatmapInfoVisible, setHeatmapInfoVisible] = useState(false);
   const [summaryDate, setSummaryDate] = useState<string | null>(null);
   const { data: configs = [], isLoading } = useUserDeedConfigs();
+  const today = useToday();
   const now = new Date();
   const [activityYear, setActivityYear] = useState(now.getFullYear());
   const [activityMonth, setActivityMonth] = useState(now.getMonth());
+  const [shownDay, setShownDay] = useState(today);
+  if (shownDay !== today) {
+    // A calendar left on the month that was current follows the day into the new month.
+    const [year, month] = shownDay.split("-").map(Number);
+    if (activityYear === year && activityMonth === month - 1) {
+      setActivityYear(now.getFullYear());
+      setActivityMonth(now.getMonth());
+    }
+    setShownDay(today);
+  }
   const { data: activityData, isLoading: activityLoading } = useMonthlyActivity(
     activityYear,
     activityMonth,

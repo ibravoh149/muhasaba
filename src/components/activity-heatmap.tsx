@@ -21,6 +21,7 @@ import {
   Palette,
   Spacing,
 } from "@/constants/theme";
+import { useToday } from "@/hooks/use-today";
 import { flipInRtl } from "@/lib/rtl";
 
 const HEAT_LEVELS = [
@@ -153,6 +154,7 @@ export function ActivityHeatmap({
   showNavBackground?: boolean;
 }>) {
   const { i18n, t } = useTranslation();
+  useToday();
   const now = new Date();
   const todayKey = [
     now.getFullYear(),
