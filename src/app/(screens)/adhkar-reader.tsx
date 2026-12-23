@@ -35,12 +35,14 @@ const SHORT_TEXT = 60;
 // mark, with the space it follows, is drawn in the body font instead.
 const PAUSE_MARK = /( ?[\u06D6-\u06DC])/;
 
+const TANWEEN_SIGN = /\u06ED|\u06E2(?!\s*\u0628)/g;
+
 function ArabicText({ text, short, own }: Readonly<{ text: string; short: boolean; own: boolean }>) {
   // The user's own text may be in any language, so it keeps the body font and its own direction.
   if (own) return <ThemedText style={styles.ownText}>{text}</ThemedText>;
   return (
     <ThemedText style={[styles.arabic, short && styles.arabicShort]}>
-      {text.replaceAll(' \u06DD', '\u00A0\u06DD').split(PAUSE_MARK).map((part, index) =>
+      {text.replace(TANWEEN_SIGN, '').replaceAll(' \u06DD', '\u00A0\u06DD').split(PAUSE_MARK).map((part, index) =>
         index % 2 === 1 ? (
            
           <ThemedText key={index} style={styles.pauseMark}>
@@ -202,6 +204,7 @@ function Reading({ set, items }: Readonly<{ set: string; items: AdhkarItem[] }>)
         contentContainerStyle={styles.text}
         showsVerticalScrollIndicator={false}
       >
+        {item.note ? <ThemedText style={styles.note}>{item.note}</ThemedText> : null}
         <ArabicText text={item.arabic} short={item.arabic.length < SHORT_TEXT} own={set === OWN_SET} />
         {item.translation ? <ThemedText style={styles.translation}>{item.translation}</ThemedText> : null}
         {item.source ? <ThemedText style={styles.source}>{item.source}</ThemedText> : null}
@@ -324,6 +327,19 @@ const styles = StyleSheet.create({
     lineHeight: 24,
     color: Palette.base300,
     textAlign: 'center',
+  },
+  note: {
+    alignSelf: 'center',
+    fontFamily: Fonts.medium,
+    fontSize: FontSizes.md,
+    lineHeight: 24,
+    color: Palette.primaryShade3,
+    textAlign: 'center',
+    backgroundColor: Palette.base800,
+    borderRadius: 12,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    overflow: 'hidden',
   },
   source: { fontFamily: Fonts.regular, fontSize: FontSizes.xs, color: Palette.base500, textAlign: 'center' },
   bottom: {

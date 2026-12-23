@@ -8,6 +8,7 @@ export type AdhkarItem = {
   translation: string | null;
   count: number;
   source: string;
+  note?: string | null;
 };
 
 type AdhkarContent = {
