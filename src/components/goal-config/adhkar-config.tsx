@@ -1,18 +1,27 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { useRouter } from 'expo-router';
 
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
+import { TimePickerSheet } from '@/components/questionnaire/time-picker-sheet';
 import { SelectOption } from '@/components/select-option';
 import { ThemedButton } from '@/components/themed-button';
 import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
 import { useUpdateDeedCategory } from '@/hooks/use-deed-configs';
 import i18n from '@/i18n';
-import { ADHKAR_ICONS, ADHKAR_SETS, type AdhkarSetKey, chosenSets } from '@/lib/adhkar';
+import {
+  ADHKAR_ICONS,
+  ADHKAR_SETS,
+  type AdhkarSetKey,
+  chosenSets,
+  REMINDER_DEFAULTS,
+  type ReminderTime,
+} from '@/lib/adhkar';
+import { registerForPushNotifications, requestNotificationPermission } from '@/lib/notifications';
 import { DeedFrequency } from '@/types/deed';
 
 import { GoalConfigShell } from './goal-config-shell';
@@ -21,7 +30,14 @@ import { SuccessModal } from './success-modal';
 const WEEK = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
 const DEFAULT_SETS: AdhkarSetKey[] = ['morning', 'evening'];
 
-type SavedAdhkar = { frequency?: string; target_days?: string[] };
+type Reminders = Partial<Record<AdhkarSetKey, ReminderTime>>;
+type SavedAdhkar = { frequency?: string; target_days?: string[]; reminders?: Reminders | null };
+
+function timeLabel(time: ReminderTime): string {
+  return new Intl.DateTimeFormat(i18n.language, { hour: 'numeric', minute: '2-digit' }).format(
+    new Date(2023, 0, 1, time.hour, time.minute),
+  );
+}
 
 function dayLabel(index: number): string {
   // 1 Jan 2023 was a Sunday, so index 0 is Sunday.
@@ -44,7 +60,21 @@ export function AdhkarConfig({
   });
   const [custom, setCustom] = useState(savedCustom);
   const [days, setDays] = useState<Set<string>>(() => new Set(savedCustom ? saved?.target_days : []));
+  const [reminders, setReminders] = useState<Reminders>(() => ({ ...saved?.reminders }));
+  const [pickerFor, setPickerFor] = useState<AdhkarSetKey | null>(null);
   const [showSuccess, setShowSuccess] = useState(false);
+
+  const remindable = ADHKAR_SETS.filter((key) => sets.has(key) && REMINDER_DEFAULTS[key]);
+  const pickerTime = (pickerFor && (reminders[pickerFor] ?? REMINDER_DEFAULTS[pickerFor])) || { hour: 6, minute: 30 };
+
+  function toggleReminder(key: AdhkarSetKey) {
+    setReminders((prev) => {
+      const next = { ...prev };
+      if (next[key]) delete next[key];
+      else next[key] = REMINDER_DEFAULTS[key];
+      return next;
+    });
+  }
 
   const canSubmit = sets.size > 0 && (!custom || days.size > 0);
 
@@ -58,6 +88,7 @@ export function AdhkarConfig({
   }
 
   async function handleSubmit() {
+    const chosenReminders = Object.fromEntries(remindable.map((key) => [key, reminders[key] ?? null]));
     await updateMutation.mutateAsync({
       user_deed_config_id: configId,
       key: 'adhkar',
@@ -65,8 +96,20 @@ export function AdhkarConfig({
         sets: ADHKAR_SETS.filter((key) => sets.has(key)),
         frequency: custom ? DeedFrequency.Weekly : DeedFrequency.Daily,
         target_days: custom ? WEEK.filter((d) => days.has(d)) : [...WEEK],
+        reminders: chosenReminders,
       },
     });
+    if (remindable.some((key) => reminders[key])) {
+      // The reminder is a push from the server, so this phone has to be allowed and known.
+      const granted = await requestNotificationPermission().catch(() => false);
+      if (granted) void registerForPushNotifications().catch(() => {});
+      else {
+        Alert.alert(t('goalConfig.adhkarSetup.notificationsOffTitle'), t('goalConfig.adhkarSetup.notificationsOffBody'), [
+          { text: t('common.ok'), onPress: () => setShowSuccess(true) },
+        ]);
+        return;
+      }
+    }
     setShowSuccess(true);
   }
 
@@ -146,7 +189,49 @@ export function AdhkarConfig({
             </>
           ) : null}
         </View>
+
+        {remindable.length > 0 ? (
+          <View style={styles.section}>
+            <ThemedText style={styles.sectionLabel}>{t('goalConfig.adhkarSetup.remindersTitle')}</ThemedText>
+            <ThemedText style={styles.subtitle}>{t('goalConfig.adhkarSetup.remindersHint')}</ThemedText>
+            <View style={styles.list}>
+              {remindable.map((key) => {
+                const time = reminders[key];
+                return (
+                  <View key={key} style={styles.reminder}>
+                    <SelectOption
+                      multiSelect
+                      label={t(`adhkar.sets.${key}`)}
+                      description={time ? undefined : t('goalConfig.adhkarSetup.noReminder')}
+                      selected={!!time}
+                      onPress={() => toggleReminder(key)}
+                    />
+                    {time ? (
+                      <Pressable style={styles.timeRow} onPress={() => setPickerFor(key)} accessibilityRole="button">
+                        <ThemedText style={styles.timeLabel}>{t('goalConfig.fastingSetup.sahurTime')}</ThemedText>
+                        <ThemedText style={styles.timeValue}>{timeLabel(time)}</ThemedText>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+        ) : null}
+
+        <View style={styles.section}>
+          <ThemedText style={styles.credit}>{t('goalConfig.adhkarSetup.credit')}</ThemedText>
+        </View>
       </GoalConfigShell>
+
+      <TimePickerSheet
+        visible={pickerFor !== null}
+        onClose={() => setPickerFor(null)}
+        value={new Date(2023, 0, 1, pickerTime.hour, pickerTime.minute)}
+        onChange={(date) => {
+          if (pickerFor) setReminders((prev) => ({ ...prev, [pickerFor]: { hour: date.getHours(), minute: date.getMinutes() } }));
+        }}
+      />
 
       <SuccessModal
         visible={showSuccess}
@@ -176,5 +261,20 @@ const styles = StyleSheet.create({
   dayOn: { backgroundColor: Palette.primary },
   dayText: { fontFamily: Fonts.regular, fontSize: FontSizes.xs, color: Palette.base400 },
   dayTextOn: { fontFamily: Fonts.semiBold, color: Palette.white },
+  reminder: { gap: Spacing.xs },
+  timeRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: Palette.base700,
+    borderRadius: BorderRadius.md,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.md,
+    marginBottom: Spacing.sm,
+  },
+  timeLabel: { fontFamily: Fonts.regular, fontSize: FontSizes.md, color: Palette.base300 },
+  timeValue: { fontFamily: Fonts.semiBold, fontSize: FontSizes.md, color: Palette.white },
+  credit: { fontFamily: Fonts.regular, fontSize: FontSizes.xs, lineHeight: 18, color: Palette.base500 },
   errorText: { fontFamily: Fonts.regular, fontSize: FontSizes.sm, color: '#E05252', textAlign: 'center' },
 });

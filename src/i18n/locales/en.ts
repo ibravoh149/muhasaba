@@ -554,6 +554,12 @@ export default {
       other: "Other amount",
     },
     adhkarSetup: {
+      remindersTitle: "Reminders",
+      remindersHint: "A notification at the time you choose, only when the set is not done yet. Notifications must be on for this phone.",
+      notificationsOffTitle: "Notifications are off",
+      notificationsOffBody: "Your reminders are saved, but they will not arrive until you allow notifications for Muhasaba in your phone's settings.",
+      noReminder: "No reminder",
+      credit: "Adhkar from Hisn al-Muslim by Sa'id bin Ali bin Wahf al-Qahtani. Quran text from Tanzil. Quran translations: Sahih International (English), Muhammad Hamidullah (French), Bubenheim and Elyas (German).",
       whichQuestion: 'Which adhkar do you want to keep?',
       whichSubtitle: 'Your log will ask only about these.',
       pickASet: 'Pick at least one.',

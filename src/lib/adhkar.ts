@@ -14,6 +14,17 @@ export const ADHKAR_ICONS: Record<AdhkarSetKey, string> = {
   mine: 'heart-outline',
 };
 
+export type ReminderTime = { hour: number; minute: number };
+
+/** A first suggestion for each set's reminder; "after prayer" has no single time of day. */
+export const REMINDER_DEFAULTS: Partial<Record<AdhkarSetKey, ReminderTime>> = {
+  waking: { hour: 5, minute: 30 },
+  morning: { hour: 6, minute: 30 },
+  evening: { hour: 17, minute: 30 },
+  before_sleep: { hour: 22, minute: 0 },
+  mine: { hour: 12, minute: 0 },
+};
+
 /** The goal's own sets, in the order of the day. */
 export function chosenSets(config: Record<string, unknown> | undefined): AdhkarSetKey[] {
   const saved = Array.isArray(config?.sets) ? (config.sets as unknown[]) : [];

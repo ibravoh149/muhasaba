@@ -554,6 +554,12 @@ export default {
       other: "Anderer Wert",
     },
     adhkarSetup: {
+      remindersTitle: "Erinnerungen",
+      remindersHint: "Eine Mitteilung zur gewählten Zeit, nur wenn die Adhkar noch nicht erledigt sind. Mitteilungen müssen auf diesem Handy erlaubt sein.",
+      notificationsOffTitle: "Mitteilungen sind aus",
+      notificationsOffBody: "Deine Erinnerungen sind gespeichert, kommen aber erst an, wenn du Mitteilungen für Muhasaba in den Einstellungen deines Handys erlaubst.",
+      noReminder: "Keine Erinnerung",
+      credit: "Adhkar aus Hisn al-Muslim von Sa'id bin Ali bin Wahf al-Qahtani. Korantext von Tanzil. Koranübersetzungen: Sahih International (Englisch), Muhammad Hamidullah (Französisch), Bubenheim und Elyas (Deutsch).",
       whichQuestion: 'Welche Adhkar möchtest du pflegen?',
       whichSubtitle: 'Dein Eintrag fragt nur nach diesen.',
       pickASet: 'Wähle mindestens eine.',

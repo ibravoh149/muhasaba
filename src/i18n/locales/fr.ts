@@ -554,6 +554,12 @@ export default {
       other: "Autre valeur",
     },
     adhkarSetup: {
+      remindersTitle: "Rappels",
+      remindersHint: "Une notification à l'heure que tu choisis, seulement si les adhkar ne sont pas encore faits. Les notifications doivent être activées sur ce téléphone.",
+      notificationsOffTitle: "Les notifications sont désactivées",
+      notificationsOffBody: "Tes rappels sont enregistrés, mais ils n'arriveront pas tant que tu n'autorises pas les notifications pour Muhasaba dans les réglages de ton téléphone.",
+      noReminder: "Pas de rappel",
+      credit: "Adhkar tirés de Hisn al-Muslim de Sa'id bin Ali bin Wahf al-Qahtani. Texte du Coran : Tanzil. Traductions du Coran : Sahih International (anglais), Muhammad Hamidullah (français), Bubenheim et Elyas (allemand).",
       whichQuestion: 'Quels adhkar veux-tu garder ?',
       whichSubtitle: 'Ton journal ne demandera que ceux-ci.',
       pickASet: 'Choisis-en au moins un.',

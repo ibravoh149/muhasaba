@@ -22,7 +22,12 @@ type UpdateCategoryPayload =
     })
   | (BasePayload & {
       key: 'adhkar';
-      adhkar: { sets: string[]; frequency: DeedFrequency; target_days: string[] };
+      adhkar: {
+        sets: string[];
+        frequency: DeedFrequency;
+        target_days: string[];
+        reminders?: Record<string, { hour: number; minute: number } | null>;
+      };
     })
   | (BasePayload & {
       key: 'fasting';
