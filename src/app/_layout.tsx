@@ -6,7 +6,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { useFonts } from 'expo-font';
 import * as Notifications from 'expo-notifications';
-import { DarkTheme, type ErrorBoundaryProps, Stack, ThemeProvider, useRouter } from 'expo-router';
+import { DarkTheme, type ErrorBoundaryProps, Stack, ThemeProvider, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 
 import { Ionicons } from '@expo/vector-icons';
@@ -51,9 +51,13 @@ function NotificationDeepLinker() {
   const router = useRouter();
   const { accessToken } = useAuth();
   const handled = useRef<string | null>(null);
+  // Opened from a notification, the app first passes through its sign-in check, and that
+  // redirect to Home would replace a screen opened before it. So wait until it has landed.
+  const group = useSegments()[0];
+  const landed = group === '(tabs)' || group === '(screens)' || group === '(questionnaire)' || group === '(goal-config)';
 
   useEffect(() => {
-    if (!response || !accessToken) return;
+    if (!response || !accessToken || !landed) return;
     const notif = response.notification;
     const key = `${notif.request.identifier}-${notif.date}`;
     if (key === handled.current) return;
@@ -65,13 +69,17 @@ function NotificationDeepLinker() {
     }
     // Challenge pushes carry the challenge to open, except "deleted": it's gone, so
     // the Challenges tab is the closest thing to show.
-    const data = notif.request.content.data as { type?: string; challenge_id?: string } | null;
+    const data = notif.request.content.data as { type?: string; challenge_id?: string; set?: string } | null;
+    if (data?.type === 'adhkar_reminder' && data.set) {
+      router.push({ pathname: '/(screens)/adhkar-reader', params: { set: data.set } });
+      return;
+    }
     if (data?.type === 'challenge_deleted') {
       router.push('/(tabs)/challenge');
     } else if (data?.type?.startsWith('challenge_') && data.challenge_id) {
       router.push({ pathname: '/(screens)/challenge-detail', params: { id: data.challenge_id } });
     }
-  }, [response, accessToken, router]);
+  }, [response, accessToken, landed, router]);
 
   return null;
 }
