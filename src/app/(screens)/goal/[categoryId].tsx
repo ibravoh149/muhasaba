@@ -311,11 +311,11 @@ export default function GoalDetailScreen() {
           </>
         ) : (
           <ThemedButton
-            label={t("goalDetail.logToday")}
+            label={t(config.isConfigured ? "goalDetail.logToday" : "goals.setUp")}
             onPress={() =>
-              router.push(
-                `/(questionnaire)/${categoryId}?categoryKey=${categoryKey}`,
-              )
+              config.isConfigured
+                ? router.push(`/(questionnaire)/${categoryId}?categoryKey=${categoryKey}`)
+                : handleEditConfig()
             }
             fullWidth
           />
