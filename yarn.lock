@@ -3607,6 +3607,11 @@ expo-constants@~58.0.16:
     "@expo/env" "~2.6.0"
     "@expo/require-utils" "^58.0.6"
 
+expo-contacts@~58.0.12:
+  version "58.0.12"
+  resolved "https://registry.yarnpkg.com/expo-contacts/-/expo-contacts-58.0.12.tgz#f464b4e2baee5be237c1efa7eb819d8adc72a59a"
+  integrity sha512-UHIKRN48nkjPKmgt3HWR/vi8THit+rwd2dA9nh5jTPoTnQcEXZqMHatZple2isE0LqS0xOOnYBns5aH9zpLV0g==
+
 expo-crypto@~58.0.9:
   version "58.0.9"
   resolved "https://registry.yarnpkg.com/expo-crypto/-/expo-crypto-58.0.9.tgz#09ed18ddd372c99d58fdf87b2275e247241b6b32"
@@ -3638,6 +3643,11 @@ expo-glass-effect@^58.0.6, expo-glass-effect@~58.0.6:
   version "58.0.6"
   resolved "https://registry.yarnpkg.com/expo-glass-effect/-/expo-glass-effect-58.0.6.tgz#764486df99bf369c7f96726a8e00a77030c7922b"
   integrity sha512-2lkGh1LucDm9rG6jjXf1ZoqIqfsrVaSBYPyL5PT+MDmyZIp0iFxNb3kt6rxJRH8zsSoOvre2+yHoUbD/hxxAgg==
+
+expo-haptics@~58.0.8:
+  version "58.0.8"
+  resolved "https://registry.yarnpkg.com/expo-haptics/-/expo-haptics-58.0.8.tgz#f884ca7951b44414858f2c913095c2a9fb36f69c"
+  integrity sha512-hxW9LoJQhAJ4hRlGx0DZ10ncs2NFqC/0nfKSnGy1PcpH6e8dJ4/oJO9eOcAG/vFg8k5oonbZkWL7RK9G3729Tg==
 
 expo-image@~58.0.19:
   version "58.0.19"

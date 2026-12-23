@@ -12,7 +12,10 @@
       "bundleIdentifier": "com.muhasaba.ibadah",
       "supportsTablet": false,
       "usesAppleSignIn": true,
-      "appleTeamId": "LK42P468FB"
+      "appleTeamId": "LK42P468FB",
+      "infoPlist": {
+        "LSApplicationQueriesSchemes": ["whatsapp"]
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -25,7 +28,8 @@
       "permissions": [
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_FINE_LOCATION"
-      ]
+      ],
+      "blockedPermissions": ["android.permission.WRITE_CONTACTS"]
     },
     "web": {
       "output": "static",
@@ -35,6 +39,7 @@
       "./plugins/withAndroidBuildConfig",
       "./plugins/withRNScreensFix",
       "./plugins/withPodsDeploymentTarget",
+      "./plugins/withWhatsAppQuery",
       "expo-router",
       [
         "expo-splash-screen",
@@ -71,7 +76,13 @@
       ],
       "expo-status-bar",
       "expo-web-browser",
-      "expo-apple-authentication"
+      "expo-apple-authentication",
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "Muhasaba opens your contacts so you can pick the relatives and friends you want to keep in touch with. Only the people you pick are saved."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
