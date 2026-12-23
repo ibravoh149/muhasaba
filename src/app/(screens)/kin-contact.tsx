@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
+  Linking,
   Platform,
   ScrollView,
   type ScrollViewInstance,
@@ -19,6 +20,7 @@ import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
 import { useKinContacts, useKinGroups, useRemoveKinContact, useSaveKinContact } from '@/hooks/use-kinship';
+import { pickContact } from '@/lib/device-extras';
 import { alertChangeNotSaved } from '@/lib/log-error';
 
 const IOS_HEADER = 44;
@@ -44,9 +46,50 @@ export default function KinContactScreen() {
   const [phone, setPhone] = useState(existing?.phone ?? '');
   const [groupId, setGroupId] = useState<string | null>(existing?.group_id ?? null);
   const [note, setNote] = useState(existing?.note ?? '');
+  const [picking, setPicking] = useState(false);
 
   const phoneOk = phone.trim() === '' || PHONE_SHAPE.test(phone.trim());
   const canSave = name.trim().length > 0 && phoneOk;
+
+  function fill(pickedName: string, pickedPhone: string | undefined) {
+    if (pickedName) setName(pickedName.slice(0, NAME_MAX));
+    setPhone((pickedPhone ?? '').slice(0, PHONE_MAX));
+  }
+
+  async function pick() {
+    setPicking(true);
+    const result = await pickContact();
+    setPicking(false);
+    if (result.status === 'cancelled') return;
+    if (result.status === 'unavailable') {
+      Alert.alert(t('kinship.pickerUnavailable'));
+      return;
+    }
+    if (result.status !== 'picked') {
+      const limited = result.status === 'limited';
+      Alert.alert(
+        t(limited ? 'kinship.contactsLimitedTitle' : 'kinship.contactsDeniedTitle'),
+        t(limited ? 'kinship.contactsLimitedBody' : 'kinship.contactsDeniedBody'),
+        [
+          { text: t('common.cancel'), style: 'cancel' },
+          { text: t('setup.openSettings'), onPress: () => void Linking.openSettings() },
+        ],
+      );
+      return;
+    }
+    const { name: pickedName, phones } = result.contact;
+    if (phones.length <= 1) {
+      fill(pickedName, phones[0]?.number);
+      return;
+    }
+    Alert.alert(pickedName || t('kinship.phone'), t('kinship.whichNumber'), [
+      ...phones.slice(0, 4).map(({ number, label }) => ({
+        text: label ? `${label}: ${number}` : number,
+        onPress: () => fill(pickedName, number),
+      })),
+      { text: t('common.cancel'), style: 'cancel' as const },
+    ]);
+  }
 
   function save() {
     saveMutation.mutate(
@@ -87,6 +130,12 @@ export default function KinContactScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
+          {existing ? null : (
+            <ThemedButton label={t('kinship.pickFromContacts')} variant="secondary"
+              onPress={() => void pick()}
+              loading={picking}
+            />
+          )}
           <ThemedInput
             label={t('kinship.name')}
             accessibilityLabel={t('kinship.name')}

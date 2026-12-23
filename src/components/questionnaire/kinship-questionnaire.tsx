@@ -19,6 +19,7 @@ import { useLogActivity } from '@/hooks/use-activity-log';
 import { useDailySummary } from '@/hooks/use-daily-summary';
 import { type KinContact, useKinContacts, useKinGroups, useKinToday } from '@/hooks/use-kinship';
 import { useToday } from '@/hooks/use-today';
+import { mayHaveWhatsApp } from '@/lib/device-extras';
 import { initialOf, KIN_EXTRA_MAX, lastReachedText, whatsappDigits } from '@/lib/kinship';
 import { alertLogNotSaved } from '@/lib/log-error';
 import type { DailySummary, UserDeedConfig } from '@/types/deed';
@@ -142,11 +143,11 @@ export function KinshipQuestionnaire({
     }, failed);
   }
 
-  function reachOut(person: KinContact) {
+  async function reachOut(person: KinContact) {
     if (!person.phone) return;
     const dial = `tel:${person.phone.replace(/[^\d+]/g, '')}`;
     const whatsapp = whatsappDigits(person.phone);
-    if (!whatsapp) {
+    if (!whatsapp || !(await mayHaveWhatsApp())) {
       open(person, dial);
       return;
     }
@@ -232,7 +233,7 @@ export function KinshipQuestionnaire({
           <Pressable
             style={styles.call}
             hitSlop={6}
-            onPress={() => reachOut(person)}
+            onPress={() => void reachOut(person)}
             accessibilityRole="button"
             accessibilityLabel={t('kinship.callName', { name: person.name })}
           >
