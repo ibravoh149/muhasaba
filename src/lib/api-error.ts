@@ -22,6 +22,8 @@ const ERROR_MAP: Record<string, string> = {
   'requester-not-tracking': 'errors.requesterNotTracking',
   'goal-not-found': 'errors.goalNotFound',
   'goal-paused': 'errors.goalPaused',
+  'dhikr-not-found': 'errors.dhikrNotFound',
+  'too-many-own-adhkar': 'errors.tooManyOwnAdhkar',
   'join-request-not-found': 'errors.joinRequestNotFound',
   'deed-not-configured': 'errors.deedNotConfigured',
   'challenge-goal-not-supported': 'errors.challengeGoalNotSupported',

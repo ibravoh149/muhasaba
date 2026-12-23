@@ -1,4 +1,7 @@
-export const ADHKAR_SETS = ['waking', 'morning', 'after_prayer', 'evening', 'before_sleep'] as const;
+export const ADHKAR_SETS = ['waking', 'morning', 'after_prayer', 'evening', 'before_sleep', 'mine'] as const;
+
+/** The set made of the user's own adhkar. */
+export const OWN_SET = 'mine';
 
 export type AdhkarSetKey = (typeof ADHKAR_SETS)[number];
 
@@ -8,6 +11,7 @@ export const ADHKAR_ICONS: Record<AdhkarSetKey, string> = {
   after_prayer: 'star-crescent',
   evening: 'weather-sunset',
   before_sleep: 'weather-night',
+  mine: 'heart-outline',
 };
 
 /** The goal's own sets, in the order of the day. */
@@ -17,7 +21,7 @@ export function chosenSets(config: Record<string, unknown> | undefined): AdhkarS
 }
 
 // When each set is usually said, as [from hour, until hour); the night wraps past midnight.
-const HOURS: Record<AdhkarSetKey, [number, number]> = {
+const HOURS: Partial<Record<AdhkarSetKey, [number, number]>> = {
   waking: [4, 6],
   morning: [6, 12],
   after_prayer: [12, 15],
@@ -29,7 +33,9 @@ const HOURS: Record<AdhkarSetKey, [number, number]> = {
 export function setForHour(hour: number, sets: readonly AdhkarSetKey[]): AdhkarSetKey | null {
   return (
     sets.find((key) => {
-      const [from, until] = HOURS[key];
+      const hours = HOURS[key];
+      if (!hours) return false;
+      const [from, until] = hours;
       return from < until ? hour >= from && hour < until : hour >= from || hour < until;
     }) ?? null
   );

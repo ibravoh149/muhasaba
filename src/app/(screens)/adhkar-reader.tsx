@@ -17,7 +17,7 @@ import { useAuth } from '@/context/auth';
 import { type AdhkarItem, useAdhkar } from '@/hooks/use-adhkar';
 import { useAdhkarGoal, useMarkSetDone } from '@/hooks/use-adhkar-log';
 import { useToday } from '@/hooks/use-today';
-import { ADHKAR_ICONS, type AdhkarSetKey } from '@/lib/adhkar';
+import { ADHKAR_ICONS, type AdhkarSetKey, OWN_SET } from '@/lib/adhkar';
 import { finishedCount, saidCounts, saveSaidCounts } from '@/lib/adhkar-progress';
 import { alertLogNotSaved } from '@/lib/log-error';
 import { flipInRtl } from '@/lib/rtl';
@@ -35,7 +35,9 @@ const SHORT_TEXT = 60;
 // mark, with the space it follows, is drawn in the body font instead.
 const PAUSE_MARK = /( ?[\u06D6-\u06DC])/;
 
-function ArabicText({ text, short }: Readonly<{ text: string; short: boolean }>) {
+function ArabicText({ text, short, own }: Readonly<{ text: string; short: boolean; own: boolean }>) {
+  // The user's own text may be in any language, so it keeps the body font and its own direction.
+  if (own) return <ThemedText style={styles.ownText}>{text}</ThemedText>;
   return (
     <ThemedText style={[styles.arabic, short && styles.arabicShort]}>
       {text.replaceAll(' \u06DD', '\u00A0\u06DD').split(PAUSE_MARK).map((part, index) =>
@@ -110,7 +112,9 @@ function Finished({
         />
       </View>
       <ThemedText style={styles.finishedTitle}>
-        {t('adhkar.complete', { set: t(`adhkar.sets.${set}`, { defaultValue: '' }) })}
+        {set === OWN_SET
+          ? t('adhkar.completeOwn')
+          : t('adhkar.complete', { set: t(`adhkar.sets.${set}`, { defaultValue: '' }) })}
       </ThemedText>
       <ThemedText style={styles.finishedText}>
         {t(tracked ? 'adhkar.completeLogged' : 'adhkar.completeDua')}
@@ -138,8 +142,9 @@ function Reading({ set, items }: Readonly<{ set: string; items: AdhkarItem[] }>)
   useEffect(() => () => clearTimeout(next.current ?? undefined), []);
 
   const allDone = finishedCount(said, items) === items.length;
-  const item = items[index];
-  const count = said[item.id] ?? 0;
+  // The user's own list can shrink while this screen is open underneath the manage screen.
+  const item = items[Math.min(index, items.length - 1)];
+  const count = Math.min(said[item.id] ?? 0, item.count);
 
   function finish() {
     markDone(set, today)
@@ -187,7 +192,7 @@ function Reading({ set, items }: Readonly<{ set: string; items: AdhkarItem[] }>)
           fillColor={Palette.primaryShade3}
         />
         <ThemedText style={styles.position}>
-          {t('adhkar.position', { index: index + 1, total: items.length })}
+          {t('adhkar.position', { index: Math.min(index, items.length - 1) + 1, total: items.length })}
         </ThemedText>
       </View>
 
@@ -197,9 +202,9 @@ function Reading({ set, items }: Readonly<{ set: string; items: AdhkarItem[] }>)
         contentContainerStyle={styles.text}
         showsVerticalScrollIndicator={false}
       >
-        <ArabicText text={item.arabic} short={item.arabic.length < SHORT_TEXT} />
+        <ArabicText text={item.arabic} short={item.arabic.length < SHORT_TEXT} own={set === OWN_SET} />
         {item.translation ? <ThemedText style={styles.translation}>{item.translation}</ThemedText> : null}
-        <ThemedText style={styles.source}>{item.source}</ThemedText>
+        {item.source ? <ThemedText style={styles.source}>{item.source}</ThemedText> : null}
       </ScrollView>
 
       <View style={[styles.bottom, { paddingBottom: insets.bottom + Spacing.md }]}>
@@ -232,8 +237,26 @@ function Reading({ set, items }: Readonly<{ set: string; items: AdhkarItem[] }>)
   );
 }
 
+function ManageButton() {
+  const { t } = useTranslation();
+  const router = useRouter();
+  return (
+    <Pressable
+      onPress={() => router.push('/(screens)/my-adhkar')}
+      hitSlop={8}
+      accessibilityRole="button"
+      accessibilityLabel={t('adhkar.own.manage')}
+    >
+      <Ionicons name="create-outline" size={22} color={Palette.white} />
+    </Pressable>
+  );
+}
+
+const renderManage = () => <ManageButton />;
+
 export default function AdhkarReaderScreen() {
   const { t, i18n } = useTranslation();
+  const router = useRouter();
   const { set } = useLocalSearchParams<{ set: string }>();
   const { data, isPending, isError, refetch } = useAdhkar(i18n.language);
 
@@ -250,7 +273,12 @@ export default function AdhkarReaderScreen() {
   } else if (!isPending && items.length === 0) {
     body = (
       <View style={styles.notice}>
-        <ThemedText style={styles.noticeText}>{t('adhkar.nothingHere')}</ThemedText>
+        <ThemedText style={styles.noticeText}>
+          {t(set === OWN_SET ? 'adhkar.own.empty' : 'adhkar.nothingHere')}
+        </ThemedText>
+        {set === OWN_SET ? (
+          <ThemedButton label={t('adhkar.own.add')} onPress={() => router.push('/(screens)/my-dhikr')} />
+        ) : null}
       </View>
     );
   } else if (!isPending) {
@@ -259,7 +287,12 @@ export default function AdhkarReaderScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: t(`adhkar.sets.${set}`, { defaultValue: t('goals.adhkar') }) }} />
+      <Stack.Screen
+        options={{
+          title: t(`adhkar.sets.${set}`, { defaultValue: t('goals.adhkar') }),
+          headerRight: set === OWN_SET ? renderManage : undefined,
+        }}
+      />
       <View style={styles.root}>{body}</View>
     </>
   );
@@ -313,6 +346,7 @@ const styles = StyleSheet.create({
   stepOff: { opacity: 0.4 },
   hidden: { opacity: 0 },
   arabicShort: { fontSize: 40, lineHeight: 84 },
+  ownText: { fontFamily: Fonts.medium, fontSize: 26, lineHeight: 42, color: Palette.white, textAlign: 'center' },
   pauseMark: { fontFamily: Fonts.regular, fontSize: 26, color: Palette.base200 },
   ringWrap: { alignItems: 'center', gap: Spacing.xs },
   ring: { width: RING, height: RING, alignItems: 'center', justifyContent: 'center' },
