@@ -20,6 +20,7 @@ export function ThemedInput({
   containerStyle,
   style,
   error,
+  onFocus,
   onBlur,
   ...rest
 }: ThemedInputProps) {
@@ -35,7 +36,10 @@ export function ThemedInput({
           style={[styles.input, style]}
           placeholderTextColor={Palette.base500}
           secureTextEntry={hidden}
-          onFocus={() => setFocused(true)}
+          onFocus={(e) => {
+            setFocused(true);
+            onFocus?.(e);
+          }}
           onBlur={(e) => {
             setFocused(false);
             onBlur?.(e);
