@@ -19,6 +19,7 @@ import { useAdhkarGoal, useMarkSetDone } from '@/hooks/use-adhkar-log';
 import { useToday } from '@/hooks/use-today';
 import { ADHKAR_ICONS, type AdhkarSetKey, OWN_SET } from '@/lib/adhkar';
 import { finishedCount, saidCounts, saveSaidCounts } from '@/lib/adhkar-progress';
+import { doneFeedback, tapFeedback } from '@/lib/device-extras';
 import { alertLogNotSaved } from '@/lib/log-error';
 import { flipInRtl } from '@/lib/rtl';
 
@@ -162,7 +163,11 @@ function Reading({ set, items }: Readonly<{ set: string; items: AdhkarItem[] }>)
     const counts = { ...said, [item.id]: count + 1 };
     setSaid(counts);
     saveSaidCounts(user?.id, today, set, counts);
-    if (count + 1 < item.count) return;
+    if (count + 1 < item.count) {
+      tapFeedback();
+      return;
+    }
+    doneFeedback();
     if (finishedCount(counts, items) === items.length) {
       finish();
       return;
