@@ -21,6 +21,10 @@ type UpdateCategoryPayload =
       };
     })
   | (BasePayload & {
+      key: 'adhkar';
+      adhkar: { sets: string[]; frequency: DeedFrequency; target_days: string[] };
+    })
+  | (BasePayload & {
       key: 'fasting';
       fasting: {
         frequency: DeedFrequency;
@@ -71,6 +75,8 @@ export function useUpdateDeedCategory() {
       api.patch('/users-deeds-config/update-category', payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['user-deed-configs'] });
+      queryClient.invalidateQueries({ queryKey: ['daily-summary'] });
+      queryClient.invalidateQueries({ queryKey: ['heatmap'] });
     },
   });
 }

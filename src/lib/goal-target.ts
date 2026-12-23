@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next';
 
+import { chosenSets } from '@/lib/adhkar';
 import { scheduleText } from '@/lib/challenge-display';
 import type { ChallengeSchedule, WeekDay } from '@/types/challenge';
 
@@ -12,6 +13,7 @@ export const CONFIGURABLE_GOALS: readonly string[] = [
   'tahajjud',
   'quran',
   'fasting',
+  'adhkar',
   'islamicLearning',
 ];
 
@@ -67,6 +69,15 @@ export function describeTarget(
     case 'islamicLearning': {
       const text = amount(config, t);
       return text ? `${text} · ${schedule(config, t, language)}` : null;
+    }
+    case 'adhkar': {
+      const sets = chosenSets(config);
+      if (sets.length === 0) return null;
+      const text =
+        sets.length > 2
+          ? t('adhkar.setCount', { count: sets.length })
+          : sets.map((key) => t(`adhkar.sets.${key}`)).join(', ');
+      return `${text} · ${schedule(config, t, language)}`;
     }
     default:
       return null;

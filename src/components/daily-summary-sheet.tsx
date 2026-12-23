@@ -76,6 +76,22 @@ function LoggedDetail({ value }: Readonly<{ value: Record<string, unknown> }>) {
     );
   }
 
+  if (Array.isArray(value.sets)) {
+    return (
+      <View style={styles.detailSection}>
+        <View style={styles.prayerChips}>
+          {(value.sets as string[]).map((key) => (
+            <View key={key} style={styles.prayerChip}>
+              <ThemedText style={styles.prayerChipText}>
+                {t(`adhkar.sets.${key}`, { defaultValue: key.replaceAll('_', ' ') })}
+              </ThemedText>
+            </View>
+          ))}
+        </View>
+      </View>
+    );
+  }
+
   if (typeof value.fasted === 'boolean') {
     return (
       <View style={styles.detailSection}>

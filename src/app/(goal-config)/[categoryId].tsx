@@ -5,6 +5,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 
 import { Ionicons } from '@expo/vector-icons';
 
+import { AdhkarConfig } from '@/components/goal-config/adhkar-config';
 import { CATEGORY_IMAGES } from '@/components/goal-config/category-images';
 import { FastingConfig } from '@/components/goal-config/fasting-config';
 import { JumaatConfig } from '@/components/goal-config/jumaat-config';
@@ -80,6 +81,9 @@ export default function GoalConfigScreen() {
       break;
     case 'islamicLearning':
       content = <LearningConfig configId={categoryId} existingConfig={existingConfig} />;
+      break;
+    case 'adhkar':
+      content = <AdhkarConfig configId={categoryId} existingConfig={existingConfig} />;
       break;
     default:
       content = <GenericConfigPlaceholder categoryKey={categoryKey} />;
