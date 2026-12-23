@@ -15,6 +15,7 @@ export const CONFIGURABLE_GOALS: readonly string[] = [
   'fasting',
   'adhkar',
   'islamicLearning',
+  'kinship',
 ];
 
 const FARD_COUNT = 5;
@@ -78,6 +79,10 @@ export function describeTarget(
           ? t('adhkar.setCount', { count: sets.length })
           : sets.map((key) => t(`adhkar.sets.${key}`)).join(', ');
       return `${text} · ${schedule(config, t, language)}`;
+    }
+    case 'kinship': {
+      const people = Math.floor(Number(config.target));
+      return people > 0 ? `${t('kinship.people', { count: people })} · ${schedule(config, t, language)}` : null;
     }
     default:
       return null;

@@ -1,0 +1,170 @@
+import { useRef, useState } from 'react';
+import {
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  type ScrollViewInstance,
+  StyleSheet,
+  View,
+} from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+
+import { SelectOption } from '@/components/select-option';
+import { ThemedButton } from '@/components/themed-button';
+import { ThemedInput } from '@/components/themed-input';
+import { ThemedText } from '@/components/themed-text';
+import { Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
+import { useKinContacts, useKinGroups, useRemoveKinContact, useSaveKinContact } from '@/hooks/use-kinship';
+import { alertChangeNotSaved } from '@/lib/log-error';
+
+const IOS_HEADER = 44;
+const NAME_MAX = 80;
+const PHONE_MAX = 32;
+const NOTE_MAX = 500;
+const PHONE_SHAPE = /^(?=(?:\D*\d){3})\+?[\d\s().-]{3,31}$/;
+
+export default function KinContactScreen() {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { data: contacts = [] } = useKinContacts();
+  const { data: groups = [] } = useKinGroups();
+  const saveMutation = useSaveKinContact();
+  const removeMutation = useRemoveKinContact();
+
+  const scroll = useRef<ScrollViewInstance>(null);
+
+  const existing = id ? contacts.find((c) => c.id === id) : undefined;
+  const [name, setName] = useState(existing?.name ?? '');
+  const [phone, setPhone] = useState(existing?.phone ?? '');
+  const [groupId, setGroupId] = useState<string | null>(existing?.group_id ?? null);
+  const [note, setNote] = useState(existing?.note ?? '');
+
+  const phoneOk = phone.trim() === '' || PHONE_SHAPE.test(phone.trim());
+  const canSave = name.trim().length > 0 && phoneOk;
+
+  function save() {
+    saveMutation.mutate(
+      {
+        id: existing?.id,
+        name: name.trim(),
+        phone: phone.trim() || null,
+        group_id: groupId,
+        note: note.trim() || null,
+      },
+      { onSuccess: () => router.back(), onError: alertChangeNotSaved },
+    );
+  }
+
+  function askRemove() {
+    if (!existing) return;
+    Alert.alert(t('kinship.removePersonAsk', { name: existing.name }), t('kinship.removePersonHint'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('kinship.remove'),
+        style: 'destructive',
+        onPress: () => removeMutation.mutate(existing.id, { onSuccess: () => router.back(), onError: alertChangeNotSaved }),
+      },
+    ]);
+  }
+
+  return (
+    <>
+      <Stack.Screen options={{ title: t(existing ? 'kinship.editPerson' : 'kinship.addPerson') }} />
+      <KeyboardAvoidingView
+        style={styles.root}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        keyboardVerticalOffset={insets.top + IOS_HEADER}
+      >
+        <ScrollView
+          ref={scroll}
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <ThemedInput
+            label={t('kinship.name')}
+            accessibilityLabel={t('kinship.name')}
+            value={name}
+            onChangeText={setName}
+            maxLength={NAME_MAX}
+            autoCapitalize="words"
+          />
+          <ThemedInput
+            label={t('kinship.phone')}
+            accessibilityLabel={t('kinship.phone')}
+            placeholder={t('kinship.phonePlaceholder')}
+            value={phone}
+            onChangeText={setPhone}
+            maxLength={PHONE_MAX}
+            keyboardType="phone-pad"
+            error={phoneOk ? undefined : t('kinship.phoneInvalid')}
+          />
+          <ThemedText style={styles.hint}>{t('kinship.phoneHint')}</ThemedText>
+
+          <ThemedText style={styles.label}>{t('kinship.group')}</ThemedText>
+          <View style={styles.list}>
+            <SelectOption label={t('kinship.noGroup')} selected={groupId === null} onPress={() => setGroupId(null)} />
+            {groups.map((group) => (
+              <SelectOption
+                key={group.id}
+                label={group.name}
+                selected={groupId === group.id}
+                onPress={() => setGroupId(group.id)}
+              />
+            ))}
+          </View>
+          <ThemedButton
+            label={t('kinship.manageGroups')}
+            variant="ghost"
+            onPress={() => router.push('/(screens)/kin-groups')}
+          />
+
+          <ThemedInput
+            label={t('kinship.note')}
+            accessibilityLabel={t('kinship.note')}
+            placeholder={t('kinship.notePlaceholder')}
+            value={note}
+            onChangeText={setNote}
+            maxLength={NOTE_MAX}
+            multiline
+            onFocus={() => setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 350)}
+            style={styles.long}
+          />
+          {existing ? (
+            <ThemedButton
+              label={t('kinship.removePerson')}
+              variant="ghost"
+              onPress={askRemove}
+              loading={removeMutation.isPending}
+            />
+          ) : null}
+        </ScrollView>
+        <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.md }]}>
+          <ThemedButton
+            label={t('adhkar.own.save')}
+            onPress={save}
+            disabled={!canSave}
+            loading={saveMutation.isPending}
+            fullWidth
+          />
+        </View>
+      </KeyboardAvoidingView>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: Palette.background },
+  content: { padding: Spacing.lg, gap: Spacing.md },
+  label: { fontFamily: Fonts.medium, fontSize: FontSizes.sm, color: Palette.base300 },
+  hint: { fontFamily: Fonts.regular, fontSize: FontSizes.xs, color: Palette.base400, marginTop: -Spacing.sm },
+  list: { gap: 2 },
+  long: { minHeight: 80, textAlignVertical: 'top' },
+  footer: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.md },
+});

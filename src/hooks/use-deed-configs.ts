@@ -30,6 +30,10 @@ type UpdateCategoryPayload =
       };
     })
   | (BasePayload & {
+      key: 'kinship';
+      kinship: { target: number; target_format: 'fixed'; frequency: DeedFrequency; target_days: string[] };
+    })
+  | (BasePayload & {
       key: 'fasting';
       fasting: {
         frequency: DeedFrequency;

@@ -5,6 +5,7 @@ import { Stack, useLocalSearchParams } from "expo-router";
 import { AdhkarQuestionnaire } from "@/components/questionnaire/adhkar-questionnaire";
 import { FastingQuestionnaire } from "@/components/questionnaire/fasting-questionnaire";
 import { JumaatQuestionnaire } from "@/components/questionnaire/jumaat-questionnaire";
+import { KinshipQuestionnaire } from "@/components/questionnaire/kinship-questionnaire";
 import { LearningQuestionnaire } from "@/components/questionnaire/learning-questionnaire";
 import { PrayerQuestionnaire } from "@/components/questionnaire/prayer-questionnaire";
 import { QuranQuestionnaire } from "@/components/questionnaire/quran-questionnaire";
@@ -47,6 +48,9 @@ export default function QuestionnaireScreen() {
         break;
       case "adhkar":
         content = <AdhkarQuestionnaire configId={categoryId} config={config} />;
+        break;
+      case "kinship":
+        content = <KinshipQuestionnaire configId={categoryId} config={config} />;
         break;
     }
   }

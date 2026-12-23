@@ -9,6 +9,7 @@ import { AdhkarConfig } from '@/components/goal-config/adhkar-config';
 import { CATEGORY_IMAGES } from '@/components/goal-config/category-images';
 import { FastingConfig } from '@/components/goal-config/fasting-config';
 import { JumaatConfig } from '@/components/goal-config/jumaat-config';
+import { KinshipConfig } from '@/components/goal-config/kinship-config';
 import { LearningConfig } from '@/components/goal-config/learning-config';
 import { PrayerPickerConfig } from '@/components/goal-config/prayer-picker';
 import { QuranConfig } from '@/components/goal-config/quran-config';
@@ -84,6 +85,9 @@ export default function GoalConfigScreen() {
       break;
     case 'adhkar':
       content = <AdhkarConfig configId={categoryId} existingConfig={existingConfig} />;
+      break;
+    case 'kinship':
+      content = <KinshipConfig configId={categoryId} existingConfig={existingConfig} />;
       break;
     default:
       content = <GenericConfigPlaceholder categoryKey={categoryKey} />;

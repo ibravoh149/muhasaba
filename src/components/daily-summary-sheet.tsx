@@ -76,6 +76,17 @@ function LoggedDetail({ value }: Readonly<{ value: Record<string, unknown> }>) {
     );
   }
 
+  if (Array.isArray(value.contact_ids)) {
+    return (
+      <View style={styles.detailSection}>
+        <View style={styles.detailRow}>
+          <ThemedText style={styles.detailKey}>{t('kinship.reachedLabel')}</ThemedText>
+          <ThemedText style={styles.detailVal}>{t('kinship.people', { count: Number(value.count) || 0 })}</ThemedText>
+        </View>
+      </View>
+    );
+  }
+
   if (Array.isArray(value.sets)) {
     return (
       <View style={styles.detailSection}>

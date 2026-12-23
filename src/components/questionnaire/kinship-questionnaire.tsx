@@ -1,0 +1,425 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Alert, AppState, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+
+import { useFocusEffect, useRouter } from 'expo-router';
+
+import { Ionicons } from '@expo/vector-icons';
+import { useQueryClient } from '@tanstack/react-query';
+
+import { ReflectionConfirmation, SuccessConfirmation } from '@/components/questionnaire/confirmation-screens';
+import { QuestionnaireShell } from '@/components/questionnaire/questionnaire-shell';
+import { SelectOption } from '@/components/select-option';
+import { ThemedButton } from '@/components/themed-button';
+import { ThemedInput } from '@/components/themed-input';
+import { ThemedText } from '@/components/themed-text';
+import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
+import { useAuth } from '@/context/auth';
+import { useLogActivity } from '@/hooks/use-activity-log';
+import { useDailySummary } from '@/hooks/use-daily-summary';
+import { type KinContact, useKinContacts, useKinGroups, useKinToday } from '@/hooks/use-kinship';
+import { useToday } from '@/hooks/use-today';
+import { initialOf, KIN_EXTRA_MAX, lastReachedText, whatsappDigits } from '@/lib/kinship';
+import { alertLogNotSaved } from '@/lib/log-error';
+import type { DailySummary, UserDeedConfig } from '@/types/deed';
+
+type Phase = 'form' | 'success' | 'reflection';
+
+const SEARCH_FROM = 8;
+
+function savedLog(summary: DailySummary | undefined, categoryId: string | undefined) {
+  const entry = summary?.categories.find((c) => c.category.id === categoryId);
+  const value = entry?.value as { contact_ids?: unknown; extra?: unknown } | null | undefined;
+  if (!value) return null;
+  return {
+    ids: Array.isArray(value.contact_ids) ? (value.contact_ids as string[]) : [],
+    extra: Math.max(0, Math.floor(Number(value.extra) || 0)),
+  };
+}
+
+export function KinshipQuestionnaire({
+  configId,
+  config,
+}: Readonly<{ configId: string; config: UserDeedConfig | undefined }>) {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const { mutate: logActivity, isPending } = useLogActivity();
+  const { retryRestore, user } = useAuth();
+  const today = useToday();
+  const { data: contacts = [], isPending: loadingContacts } = useKinContacts();
+  const { data: groups = [] } = useKinGroups();
+  const { data: kinToday } = useKinToday();
+
+  const target = Math.max(1, Math.floor(Number((config?.config as { target?: unknown } | undefined)?.target)) || 1);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [extra, setExtra] = useState(0);
+  const [noneSelected, setNoneSelected] = useState(false);
+  const [search, setSearch] = useState('');
+  const [phase, setPhase] = useState<Phase>('form');
+  const [calling, setCalling] = useState<KinContact | null>(null);
+  const [selectedDate, setSelectedDate] = useState(() => {
+    const d = new Date();
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  });
+
+  const dateKey = [
+    selectedDate.getFullYear(),
+    String(selectedDate.getMonth() + 1).padStart(2, '0'),
+    String(selectedDate.getDate()).padStart(2, '0'),
+  ].join('-');
+  const isToday = dateKey === today;
+
+  // The ticks follow what is saved for the day.
+  const { data: summary, isSuccess } = useDailySummary(dateKey);
+  const saved = isSuccess ? savedLog(summary, config?.category_id.id) : undefined;
+  const savedKey = saved === undefined ? null : `${dateKey}:${saved ? `${saved.ids.join(',')}+${saved.extra}` : '-'}`;
+  const [syncedKey, setSyncedKey] = useState<string | null>(null);
+  if (savedKey !== null && savedKey !== syncedKey) {
+    setSyncedKey(savedKey);
+    setSelected(new Set(saved?.ids ?? []));
+    setExtra(saved?.extra ?? 0);
+    setNoneSelected(!!saved && saved.ids.length === 0 && saved.extra === 0);
+  }
+
+  function save(ids: Set<string>, others: number, onSaved?: () => void) {
+    logActivity(
+      {
+        category_id: config?.category_id.id ?? '',
+        user_deed_config_id: configId,
+        date: dateKey,
+        value: { contact_ids: [...ids], extra: others },
+      },
+      {
+        onSuccess: () => {
+          void queryClient.invalidateQueries({ queryKey: ['kinship'] });
+          if (!user?.has_activity) retryRestore();
+          onSaved?.();
+        },
+        onError: alertLogNotSaved,
+      },
+    );
+  }
+
+  // Back from the dialler or WhatsApp: the phone cannot tell us how the call went, so ask.
+  useEffect(() => {
+    if (!calling) return;
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') return;
+      const person = calling;
+      setCalling(null);
+      Alert.alert(t('kinship.didYouReach', { name: person.name }), undefined, [
+        { text: t('kinship.notYet'), style: 'cancel' },
+        {
+          text: t('kinship.yesReached'),
+          onPress: () => {
+            const next = new Set(selected).add(person.id);
+            setNoneSelected(false);
+            setSelected(next);
+            save(next, extra);
+          },
+        },
+      ]);
+    });
+    return () => sub.remove();
+  });
+
+  // People may have been added or removed on another screen.
+  useFocusEffect(
+    useCallback(() => {
+      void queryClient.invalidateQueries({ queryKey: ['kinship'] });
+    }, [queryClient]),
+  );
+
+  function open(person: KinContact, url: string) {
+    const failed = () => {
+      setCalling(null);
+      setTimeout(() => Alert.alert(t('kinship.cannotOpen')), 400);
+    };
+    setCalling(person);
+    Linking.openURL(url).then((opened) => {
+      if ((opened as unknown) === false) failed();
+    }, failed);
+  }
+
+  function reachOut(person: KinContact) {
+    if (!person.phone) return;
+    const dial = `tel:${person.phone.replace(/[^\d+]/g, '')}`;
+    const whatsapp = whatsappDigits(person.phone);
+    if (!whatsapp) {
+      open(person, dial);
+      return;
+    }
+    Alert.alert(person.name, t('kinship.howToReach'), [
+      { text: t('kinship.phoneCall'), onPress: () => open(person, dial) },
+      { text: 'WhatsApp', onPress: () => open(person, `https://wa.me/${whatsapp}`) },
+      { text: t('common.cancel'), style: 'cancel' },
+    ]);
+  }
+
+  function toggle(id: string) {
+    setNoneSelected(false);
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleNone() {
+    setSelected(new Set());
+    setExtra(0);
+    setNoneSelected((prev) => !prev);
+  }
+
+  function changeExtra(by: number) {
+    setNoneSelected(false);
+    setExtra((n) => Math.min(Math.max(n + by, 0), KIN_EXTRA_MAX));
+  }
+
+  if (phase !== 'form') {
+    const Confirmation = phase === 'success' ? SuccessConfirmation : ReflectionConfirmation;
+    return (
+      <Confirmation
+        onUpdateAnother={() => router.replace('/(tabs)/goals')}
+        onGoHome={() => router.replace('/(tabs)/')}
+      />
+    );
+  }
+
+  const groupName = new Map(groups.map((g) => [g.id, g.name]));
+  const known = new Set(contacts.map((c) => c.id));
+  const reachedCount = [...selected].filter((id) => known.has(id)).length + extra;
+  const query = search.trim().toLocaleLowerCase();
+  const suggestedIds = isToday && !query ? (kinToday?.suggested ?? []).map((c) => c.id) : [];
+  const suggested = suggestedIds
+    .map((id) => contacts.find((c) => c.id === id))
+    .filter((c): c is KinContact => !!c);
+  const others = contacts.filter(
+    (c) => !suggestedIds.includes(c.id) && (!query || c.name.toLocaleLowerCase().includes(query)),
+  );
+
+  const row = (person: KinContact) => {
+    const done = selected.has(person.id);
+    const group = person.group_id ? groupName.get(person.group_id) : undefined;
+    const last = lastReachedText(person.last_reached_on, today, t);
+    return (
+      <View key={person.id} style={[styles.card, done && styles.cardDone]}>
+        <Pressable
+          style={styles.cardMain}
+          onPress={() => toggle(person.id)}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: done }}
+          accessibilityLabel={person.name}
+        >
+          <View style={[styles.tickBox, done && styles.tickBoxOn]}>
+            {done ? <Ionicons name="checkmark" size={18} color={Palette.background} /> : null}
+          </View>
+          <View style={styles.avatar}>
+            <ThemedText style={styles.avatarText}>{initialOf(person.name)}</ThemedText>
+          </View>
+          <View style={styles.cardText}>
+            <ThemedText style={styles.cardName} numberOfLines={1}>
+              {person.name}
+            </ThemedText>
+            <ThemedText style={styles.cardHint} numberOfLines={1}>
+              {group ? `${group} · ${last}` : last}
+            </ThemedText>
+          </View>
+        </Pressable>
+        {person.phone ? (
+          <Pressable
+            style={styles.call}
+            hitSlop={6}
+            onPress={() => reachOut(person)}
+            accessibilityRole="button"
+            accessibilityLabel={t('kinship.callName', { name: person.name })}
+          >
+            <Ionicons name="call" size={18} color={Palette.background} />
+          </Pressable>
+        ) : null}
+      </View>
+    );
+  };
+
+  return (
+    <QuestionnaireShell
+      isExempt={false}
+      showExemption={false}
+      onExemptChange={() => {}}
+      onSubmit={() => save(selected, extra, () => setPhase(reachedCount >= target ? 'success' : 'reflection'))}
+      isPending={isPending}
+      canSubmit={noneSelected || reachedCount > 0}
+      selectedDate={selectedDate}
+      onDateChange={setSelectedDate}
+    >
+      <View style={styles.section}>
+        <View style={styles.sectionHeader}>
+          <ThemedText style={styles.sectionTitle}>{t('kinship.logQuestion')}</ThemedText>
+          <ThemedText style={styles.sectionSubtitle}>
+            {t('kinship.progress', { reached: reachedCount, target })}
+          </ThemedText>
+        </View>
+
+        {!loadingContacts && contacts.length === 0 ? (
+          <View style={styles.empty}>
+            <ThemedText style={styles.emptyTitle}>{t('kinship.empty')}</ThemedText>
+            <ThemedText style={styles.emptyText}>{t('kinship.emptyHint')}</ThemedText>
+            <ThemedButton label={t('kinship.addPerson')} onPress={() => router.push('/(screens)/kin-contact')} />
+          </View>
+        ) : null}
+
+        {contacts.length >= SEARCH_FROM ? (
+          <ThemedInput
+            placeholder={t('kinship.search')}
+            accessibilityLabel={t('kinship.search')}
+            value={search}
+            onChangeText={setSearch}
+            autoCorrect={false}
+          />
+        ) : null}
+
+        {suggested.length > 0 ? (
+          <>
+            <ThemedText style={styles.groupLabel}>{t('kinship.suggested')}</ThemedText>
+            {suggested.map(row)}
+            {others.length > 0 ? <ThemedText style={styles.groupLabel}>{t('kinship.everyone')}</ThemedText> : null}
+          </>
+        ) : null}
+        {others.map(row)}
+        {query && others.length === 0 ? <ThemedText style={styles.emptyText}>{t('kinship.noMatch')}</ThemedText> : null}
+
+        <View style={styles.extra}>
+          <View style={styles.cardText}>
+            <ThemedText style={styles.cardName}>{t('kinship.others')}</ThemedText>
+            <ThemedText style={styles.cardHint}>{t('kinship.othersHint')}</ThemedText>
+          </View>
+          <Pressable
+            style={[styles.step, extra <= 0 && styles.stepOff]}
+            disabled={extra <= 0}
+            onPress={() => changeExtra(-1)}
+            accessibilityRole="button"
+            accessibilityLabel={t('kinship.fewer')}
+          >
+            <Ionicons name="remove" size={18} color={Palette.white} />
+          </Pressable>
+          <ThemedText style={styles.extraCount}>{extra}</ThemedText>
+          <Pressable
+            style={[styles.step, extra >= KIN_EXTRA_MAX && styles.stepOff]}
+            disabled={extra >= KIN_EXTRA_MAX}
+            onPress={() => changeExtra(1)}
+            accessibilityRole="button"
+            accessibilityLabel={t('kinship.more')}
+          >
+            <Ionicons name="add" size={18} color={Palette.white} />
+          </Pressable>
+        </View>
+
+        <SelectOption
+          multiSelect
+          label={t('kinship.nobody')}
+          description={t('kinship.nobodyHint')}
+          selected={noneSelected}
+          onPress={toggleNone}
+        />
+
+        {contacts.length > 0 ? (
+          <ThemedButton
+            label={t('kinship.manage')}
+            variant="ghost"
+            onPress={() => router.push('/(screens)/kin-contacts')}
+          />
+        ) : null}
+        <View style={styles.underSave} />
+      </View>
+    </QuestionnaireShell>
+  );
+}
+
+const styles = StyleSheet.create({
+  section: { gap: Spacing.sm },
+  sectionHeader: { gap: 4, marginBottom: Spacing.xs },
+  sectionTitle: { fontFamily: Fonts.bold, fontSize: FontSizes.lg, lineHeight: 26, color: Palette.white },
+  sectionSubtitle: { fontFamily: Fonts.regular, fontSize: FontSizes.sm, color: Palette.base400 },
+  groupLabel: {
+    fontFamily: Fonts.medium,
+    fontSize: FontSizes.xs,
+    color: Palette.base400,
+    marginTop: Spacing.xs,
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+  },
+  card: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Palette.primaryShade1,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    borderColor: Palette.base700,
+    paddingEnd: Spacing.md,
+  },
+  cardDone: { borderColor: Palette.primaryShade3 },
+  cardMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.md, padding: Spacing.md },
+  avatar: {
+    width: 40,
+    height: 40,
+    borderRadius: BorderRadius.full,
+    backgroundColor: Palette.background,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: { fontFamily: Fonts.semiBold, fontSize: FontSizes.md, color: Palette.accent },
+  cardText: { flex: 1, gap: 2 },
+  cardName: { fontFamily: Fonts.semiBold, fontSize: FontSizes.md, color: Palette.white },
+  cardHint: { fontFamily: Fonts.regular, fontSize: FontSizes.xs, color: Palette.base400 },
+  call: {
+    width: 38,
+    height: 38,
+    borderRadius: BorderRadius.full,
+    backgroundColor: Palette.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tickBox: {
+    width: 26,
+    height: 26,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1.5,
+    borderColor: Palette.base500,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tickBoxOn: { backgroundColor: Palette.accent, borderColor: Palette.accent },
+  extra: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    backgroundColor: Palette.primaryShade1,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    borderColor: Palette.base700,
+    padding: Spacing.md,
+    marginTop: Spacing.xs,
+  },
+  step: {
+    width: 34,
+    height: 34,
+    borderRadius: BorderRadius.full,
+    backgroundColor: Palette.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepOff: { opacity: 0.35 },
+  extraCount: {
+    minWidth: 24,
+    textAlign: 'center',
+    fontFamily: Fonts.semiBold,
+    fontSize: FontSizes.md,
+    color: Palette.white,
+  },
+  empty: { alignItems: 'center', gap: Spacing.sm, paddingVertical: Spacing.lg },
+  emptyTitle: { fontFamily: Fonts.semiBold, fontSize: FontSizes.md, color: Palette.white, textAlign: 'center' },
+  emptyText: { fontFamily: Fonts.regular, fontSize: FontSizes.sm, color: Palette.base400, textAlign: 'center' },
+  underSave: { height: 72 },
+});
