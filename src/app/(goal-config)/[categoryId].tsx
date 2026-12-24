@@ -24,7 +24,8 @@ function ReturnToGoalButton() {
   const { returnToGoalId } = useLocalSearchParams<{ returnToGoalId?: string }>();
   return (
     <Pressable
-      onPress={() => router.replace(`/(screens)/goal/${returnToGoalId!}`)}
+      // The goal screen is normally right underneath; replacing would stack a second copy of it.
+      onPress={() => (router.canGoBack() ? router.back() : router.replace(`/(screens)/goal/${returnToGoalId!}`))}
       hitSlop={8}
       style={{ marginRight: Spacing.sm }}
     >
