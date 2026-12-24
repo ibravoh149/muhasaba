@@ -1397,6 +1397,8 @@ export default {
     empty: 'لا يوجد أشخاص بعد',
     emptyHint: 'أضف الأقارب والأصدقاء الذين تريد أن تبقى على صلة بهم.',
     pickFromContacts: 'اختر من جهات اتصالك',
+    numberTakenTitle: 'الرقم موجود في قائمتك',
+    numberTaken: 'هذا الرقم مسجَّل باسم {{name}}، لذلك لم يُضَف أحد جديد.',
     importTitle: 'استيراد من جهات الاتصال',
     importHint: 'أضف عدة أشخاص دفعة واحدة.',
     importNoNumber: 'بلا رقم',

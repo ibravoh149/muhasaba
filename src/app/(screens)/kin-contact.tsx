@@ -24,7 +24,13 @@ import { ThemedButton } from '@/components/themed-button';
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
-import { useKinContacts, useKinGroups, useRemoveKinContact, useSaveKinContact } from '@/hooks/use-kinship';
+import {
+  type KinContact,
+  useKinContacts,
+  useKinGroups,
+  useRemoveKinContact,
+  useSaveKinContact,
+} from '@/hooks/use-kinship';
 import { pickContact } from '@/lib/device-extras';
 import { countryName, countryOfPhone, dialCodeOf, flagOf, withDialCode } from '@/lib/dial';
 import { alertChangeNotSaved } from '@/lib/log-error';
@@ -113,7 +119,24 @@ export default function KinContactScreen() {
         group_id: groupId,
         note: note.trim() || null,
       },
-      { onSuccess: () => router.back(), onError: alertChangeNotSaved },
+      {
+        onSuccess: ({ data }) => {
+          // Adding a number that someone in the list already has gives that person back.
+          const holder = existing ? undefined : (data as { contact?: KinContact }).contact;
+          if (!holder || holder.name === name.trim()) {
+            router.back();
+            return;
+          }
+          Alert.alert(t('kinship.numberTakenTitle'), t('kinship.numberTaken', { name: holder.name }), [
+            { text: t('common.ok'), style: 'cancel' },
+            {
+              text: t('kinship.editPerson'),
+              onPress: () => router.replace({ pathname: '/(screens)/kin-contact', params: { id: holder.id } }),
+            },
+          ]);
+        },
+        onError: alertChangeNotSaved,
+      },
     );
   }
 

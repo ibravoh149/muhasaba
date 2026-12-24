@@ -1305,6 +1305,8 @@ export default {
     empty: 'Noch keine Personen',
     emptyHint: 'Füge die Verwandten und Freunde hinzu, mit denen du in Kontakt bleiben möchtest.',
     pickFromContacts: 'Aus deinen Kontakten wählen',
+    numberTakenTitle: 'Nummer schon in deiner Liste',
+    numberTaken: '{{name}} hat diese Nummer schon, deshalb wurde niemand Neues hinzugefügt.',
     importTitle: 'Aus Kontakten importieren',
     importHint: 'Füge mehrere Personen auf einmal hinzu.',
     importNoNumber: 'Keine Nummer',

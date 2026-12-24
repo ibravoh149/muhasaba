@@ -1307,6 +1307,8 @@ export default {
     empty: 'No people yet',
     emptyHint: 'Add the relatives and friends you want to keep in touch with.',
     pickFromContacts: 'Pick from your contacts',
+    numberTakenTitle: 'Number already in your list',
+    numberTaken: '{{name}} already has this number, so nobody new was added.',
     importTitle: 'Import from contacts',
     importHint: 'Add several people at once.',
     importNoNumber: 'No number',
