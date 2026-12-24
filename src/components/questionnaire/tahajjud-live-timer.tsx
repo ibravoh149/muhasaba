@@ -26,6 +26,7 @@ import { useCalculationMethod } from "@/hooks/use-calculation-method";
 import { useElapsedSeconds } from "@/hooks/use-elapsed-seconds";
 import { useIsPastMs } from "@/hooks/use-is-past-ms";
 import { usePrayerTimes } from "@/hooks/use-prayer-times";
+import { useToday } from "@/hooks/use-today";
 import { alertLogNotSaved } from "@/lib/log-error";
 import type { UserDeedConfig } from "@/types/deed";
 
@@ -38,8 +39,9 @@ function formatElapsed(seconds: number): string {
   return h > 0 ? `${String(h).padStart(2, "0")}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
-function todayKey(): string {
-  const d = new Date();
+function nextDayKey(day: string): string {
+  const [year, month, date] = day.split("-").map(Number);
+  const d = new Date(year, month - 1, date + 1);
   return [
     d.getFullYear(),
     String(d.getMonth() + 1).padStart(2, "0"),
@@ -61,9 +63,11 @@ export function TahajjudLiveTimer({
   const { timerStatus, startTimer, stopTimer, cancelTimer, clearStopped } =
     useTahajjudTimer();
   const { methodKey } = useCalculationMethod();
-  const { prayers, hasLocation } = usePrayerTimes(methodKey);
+  const { prayers, next, hasLocation } = usePrayerTimes(methodKey);
   const { mutate: logActivity, isPending } = useLogActivity();
   const { retryRestore, user } = useAuth();
+  const today = useToday();
+  const { i18n } = useTranslation();
 
   const [phase, setPhase] = useState<Phase>("timer");
 
@@ -94,9 +98,16 @@ export function TahajjudLiveTimer({
     }
   }
 
-  const fajrEntry = prayers.find((p) => p.key === "fajr");
-  const fajrMs = fajrEntry?.timeMs ?? 0;
-  const isPastFajr = useIsPastMs(fajrMs);
+  // The night runs from Isha to the next Fajr: before today's Fajr it ends at that Fajr,
+  // after Isha it ends at tomorrow's. Between Fajr and Isha there is no night to time.
+  const todayFajrMs = prayers.find((p) => p.key === "fajr")?.timeMs ?? 0;
+  const ishaMs = prayers.find((p) => p.key === "isha")?.timeMs ?? 0;
+  const isPastFajr = useIsPastMs(todayFajrMs);
+  const isPastIsha = useIsPastMs(ishaMs);
+  const isDaytime = isPastFajr && !isPastIsha;
+  const fajrMs = isPastIsha && next?.key === "fajr" ? next.timeMs : todayFajrMs;
+  // The Islamic day begins at Maghrib, so a night that starts after Isha is the next day's.
+  const nightKey = isPastIsha ? nextDayKey(today) : today;
 
   const isRunning = timerStatus.status === "running";
   const isStopped = timerStatus.status === "stopped";
@@ -108,11 +119,11 @@ export function TahajjudLiveTimer({
   }
 
   async function handleStart() {
-    if (!hasLocation || isPastFajr) return;
+    if (!hasLocation || isDaytime) return;
     await startTimer({
       configId,
       categoryId: config?.category_id.id ?? "",
-      dateKey: todayKey(),
+      dateKey: nightKey,
       fajrMs,
     });
   }
@@ -126,7 +137,7 @@ export function TahajjudLiveTimer({
     if (!durationMinutes || durationMinutes <= 0) return;
 
     const timerDateKey =
-      timerStatus.status === "stopped" ? timerStatus.dateKey : todayKey();
+      timerStatus.status === "stopped" ? timerStatus.dateKey : nightKey;
     const targetMinutes =
       (config?.config as { target?: number } | undefined)?.target ?? 0;
 
@@ -165,6 +176,13 @@ export function TahajjudLiveTimer({
     );
   }
 
+  const loggedFor = isIdle ? nightKey : timerStatus.dateKey;
+  const [loggedYear, loggedMonth, loggedDate] = loggedFor.split("-").map(Number);
+  const loggedForText = new Date(loggedYear, loggedMonth - 1, loggedDate).toLocaleDateString(
+    i18n.language,
+    { weekday: "short", day: "numeric", month: "short" },
+  );
+
   const canLog = isStopped && Number.parseInt(editedMinutes, 10) > 0;
   const clockSeconds = isRunning ? elapsedSeconds : stoppedDurationSeconds;
 
@@ -197,7 +215,7 @@ export function TahajjudLiveTimer({
         <ThemedButton
           label={t("questionnaire.tahajjud.startTimer")}
           onPress={handleStart}
-          disabled={!hasLocation || isPastFajr}
+          disabled={!hasLocation || isDaytime}
           fullWidth
         />
       )}
@@ -252,12 +270,20 @@ export function TahajjudLiveTimer({
           description={t("questionnaire.tahajjud.noLocation")}
         />
       )}
-      {isIdle && hasLocation && isPastFajr && (
+      {hasLocation && !isDaytime && loggedFor > today && (
+        <InfoCard
+          type="info"
+          icon="moon-outline"
+          title={t("questionnaire.tahajjud.nextDayTitle", { date: loggedForText })}
+          description={t("questionnaire.tahajjud.nextDay")}
+        />
+      )}
+      {isIdle && hasLocation && isDaytime && (
         <InfoCard
           type="warning"
           icon="time-outline"
-          title={t("questionnaire.tahajjud.pastFajrTitle")}
-          description={t("questionnaire.tahajjud.pastFajr")}
+          title={t("questionnaire.tahajjud.timerClosedTitle")}
+          description={t("questionnaire.tahajjud.timerClosed")}
         />
       )}
     </QuestionnaireShell>
