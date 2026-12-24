@@ -4,6 +4,7 @@ import {
   KeyboardAvoidingView,
   Linking,
   Platform,
+  Pressable,
   ScrollView,
   type ScrollViewInstance,
   StyleSheet,
@@ -12,25 +13,31 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { getLocales } from 'expo-localization';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 
+import { Ionicons } from '@expo/vector-icons';
+
+import { DialCodeSheet } from '@/components/dial-code-sheet';
 import { SelectOption } from '@/components/select-option';
 import { ThemedButton } from '@/components/themed-button';
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
-import { Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
+import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
 import { useKinContacts, useKinGroups, useRemoveKinContact, useSaveKinContact } from '@/hooks/use-kinship';
 import { pickContact } from '@/lib/device-extras';
+import { countryName, countryOfPhone, dialCodeOf, flagOf, withDialCode } from '@/lib/dial';
 import { alertChangeNotSaved } from '@/lib/log-error';
 
 const IOS_HEADER = 44;
+const deviceRegion = getLocales()[0]?.regionCode ?? null;
 const NAME_MAX = 80;
 const PHONE_MAX = 32;
 const NOTE_MAX = 500;
 const PHONE_SHAPE = /^(?=(?:\D*\d){3})\+?[\d\s().-]{3,31}$/;
 
 export default function KinContactScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -47,8 +54,14 @@ export default function KinContactScreen() {
   const [groupId, setGroupId] = useState<string | null>(existing?.group_id ?? null);
   const [note, setNote] = useState(existing?.note ?? '');
   const [picking, setPicking] = useState(false);
+  const [pickedIso, setPickedIso] = useState<string | null>(null);
+  const [codeSheet, setCodeSheet] = useState(false);
 
-  const phoneOk = phone.trim() === '' || PHONE_SHAPE.test(phone.trim());
+  const country = countryOfPhone(phone, pickedIso);
+  // A country code with no number after it is no phone number yet.
+  const phoneText = phone.replace(/\D/g, '') === dialCodeOf(phone) ? '' : phone.trim();
+
+  const phoneOk = phoneText === '' || PHONE_SHAPE.test(phoneText);
   const canSave = name.trim().length > 0 && phoneOk;
 
   function fill(pickedName: string, pickedPhone: string | undefined) {
@@ -96,7 +109,7 @@ export default function KinContactScreen() {
       {
         id: existing?.id,
         name: name.trim(),
-        phone: phone.trim() || null,
+        phone: phoneText || null,
         group_id: groupId,
         note: note.trim() || null,
       },
@@ -144,16 +157,34 @@ export default function KinContactScreen() {
             maxLength={NAME_MAX}
             autoCapitalize="words"
           />
-          <ThemedInput
-            label={t('kinship.phone')}
-            accessibilityLabel={t('kinship.phone')}
-            placeholder={t('kinship.phonePlaceholder')}
-            value={phone}
-            onChangeText={setPhone}
-            maxLength={PHONE_MAX}
-            keyboardType="phone-pad"
-            error={phoneOk ? undefined : t('kinship.phoneInvalid')}
-          />
+          <ThemedText style={styles.label}>{t('kinship.phone')}</ThemedText>
+          <View style={styles.phoneRow}>
+            <Pressable
+              style={styles.code}
+              onPress={() => setCodeSheet(true)}
+              accessibilityRole="button"
+              accessibilityLabel={
+                country
+                  ? `${t('kinship.countryCode')}: ${countryName(country, i18n.language)} +${country[1]}`
+                  : t('kinship.countryCode')
+              }
+            >
+              <ThemedText style={styles.codeText}>
+                {country ? `${flagOf(country[0])} +${country[1]}` : t('kinship.codeButton')}
+              </ThemedText>
+              <Ionicons name="chevron-down" size={14} color={Palette.base400} />
+            </Pressable>
+            <ThemedInput
+              containerStyle={styles.phoneInput}
+              accessibilityLabel={t('kinship.phone')}
+              placeholder={t('kinship.phonePlaceholder')}
+              value={phone}
+              onChangeText={setPhone}
+              maxLength={PHONE_MAX}
+              keyboardType="phone-pad"
+              error={phoneOk ? undefined : t('kinship.phoneInvalid')}
+            />
+          </View>
           <ThemedText style={styles.hint}>{t('kinship.phoneHint')}</ThemedText>
 
           <ThemedText style={styles.label}>{t('kinship.group')}</ThemedText>
@@ -204,6 +235,16 @@ export default function KinContactScreen() {
           />
         </View>
       </KeyboardAvoidingView>
+      <DialCodeSheet
+        visible={codeSheet}
+        selectedIso={country?.[0]}
+        firstIso={deviceRegion}
+        onPick={(picked) => {
+          setPickedIso(picked[0]);
+          setPhone(withDialCode(phone, picked[1]).slice(0, PHONE_MAX));
+        }}
+        onClose={() => setCodeSheet(false)}
+      />
     </>
   );
 }
@@ -211,6 +252,20 @@ export default function KinContactScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: Palette.background },
   content: { padding: Spacing.lg, gap: Spacing.md },
+  phoneRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.sm, marginTop: -Spacing.sm },
+  phoneInput: { flex: 1 },
+  code: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    height: 52,
+    minWidth: 112,
+    paddingHorizontal: Spacing.md,
+    borderRadius: BorderRadius.lg,
+    backgroundColor: Palette.primaryShade1,
+  },
+  codeText: { fontFamily: Fonts.medium, fontSize: FontSizes.md, color: Palette.white },
   label: { fontFamily: Fonts.medium, fontSize: FontSizes.sm, color: Palette.base300 },
   hint: { fontFamily: Fonts.regular, fontSize: FontSizes.xs, color: Palette.base400, marginTop: -Spacing.sm },
   list: { gap: 2 },
