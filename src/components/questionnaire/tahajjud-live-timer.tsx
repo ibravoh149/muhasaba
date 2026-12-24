@@ -28,6 +28,7 @@ import { useIsPastMs } from "@/hooks/use-is-past-ms";
 import { usePrayerTimes } from "@/hooks/use-prayer-times";
 import { useToday } from "@/hooks/use-today";
 import { alertLogNotSaved } from "@/lib/log-error";
+import { nextDayKey } from "@/lib/next-day";
 import type { UserDeedConfig } from "@/types/deed";
 
 function formatElapsed(seconds: number): string {
@@ -37,16 +38,6 @@ function formatElapsed(seconds: number): string {
   const mm = String(m).padStart(2, "0");
   const ss = String(s).padStart(2, "0");
   return h > 0 ? `${String(h).padStart(2, "0")}:${mm}:${ss}` : `${mm}:${ss}`;
-}
-
-function nextDayKey(day: string): string {
-  const [year, month, date] = day.split("-").map(Number);
-  const d = new Date(year, month - 1, date + 1);
-  return [
-    d.getFullYear(),
-    String(d.getMonth() + 1).padStart(2, "0"),
-    String(d.getDate()).padStart(2, "0"),
-  ].join("-");
 }
 
 type Phase = "timer" | "success" | "reflection";

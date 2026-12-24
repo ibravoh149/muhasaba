@@ -25,18 +25,22 @@ import { useAuth } from "@/context/auth";
 import { useTahajjudTimer } from "@/context/tahajjud-timer-context";
 import { useLogActivity } from "@/hooks/use-activity-log";
 import { useCalculationMethod } from "@/hooks/use-calculation-method";
+import { useIsPastMs } from "@/hooks/use-is-past-ms";
 import { useLoggedEntry } from "@/hooks/use-logged-entry";
 import { usePrayerTimes } from "@/hooks/use-prayer-times";
+import { useToday } from "@/hooks/use-today";
 import type { SupportedLanguage } from "@/i18n";
 import { formatTime } from "@/i18n/formatter";
 import { formatMinutes } from "@/lib/format-duration";
 import { alertLogNotSaved } from "@/lib/log-error";
+import { nextDayKey } from "@/lib/next-day";
 import { flipInRtl } from "@/lib/rtl";
 import type { UserDeedConfig } from "@/types/deed";
 
 const DAY_MINUTES = 24 * 60;
 // Longer than any night: a "duration" above this means the times were entered the wrong way round.
 const MAX_NIGHT_MINUTES = 12 * 60;
+const EVENING_FROM = 18;
 
 const minutesOfDay = (d: Date) => d.getHours() * 60 + d.getMinutes();
 
@@ -73,14 +77,17 @@ export function TahajjudLogDuration({
   const [phase, setPhase] = useState<Phase>("form");
   const [selectedDate, setSelectedDate] = useState(initialDate);
 
+  // Opened in the evening, the night just prayed is the likely one: the hour up to now.
   const [startTime, setStartTime] = useState(() => {
     const d = new Date();
-    d.setHours(0, 0, 0, 0);
+    if (d.getHours() >= EVENING_FROM) d.setHours(d.getHours() - 1, d.getMinutes(), 0, 0);
+    else d.setHours(0, 0, 0, 0);
     return d;
   });
   const [endTime, setEndTime] = useState(() => {
     const d = new Date();
-    d.setHours(1, 0, 0, 0);
+    if (d.getHours() >= EVENING_FROM) d.setSeconds(0, 0);
+    else d.setHours(1, 0, 0, 0);
     return d;
   });
 
@@ -107,11 +114,27 @@ export function TahajjudLogDuration({
 
   const durationMinutes = calcDuration(startTime, endTime);
 
-  const dateKey = [
+  const pickedKey = [
     selectedDate.getFullYear(),
     String(selectedDate.getMonth() + 1).padStart(2, "0"),
     String(selectedDate.getDate()).padStart(2, "0"),
   ].join("-");
+
+  // The Islamic day begins at Maghrib: a prayer started tonight, after Isha and before
+  // midnight, is the next day's. One started after midnight is already on its own day.
+  const today = useToday();
+  const ishaMs = prayers.find((p) => p.key === "isha")?.timeMs ?? 0;
+  const isPastIsha = useIsPastMs(ishaMs);
+  const ishaMinutes = minutesOfDay(new Date(ishaMs));
+  const startedAfterIsha = ishaMinutes >= DAY_MINUTES / 2 && minutesOfDay(startTime) >= ishaMinutes;
+  const isTonight = pickedKey === today && isPastIsha && startedAfterIsha;
+  const dateKey = isTonight ? nextDayKey(pickedKey) : pickedKey;
+  const [loggedYear, loggedMonth, loggedDay] = dateKey.split("-").map(Number);
+  const loggedForText = new Date(loggedYear, loggedMonth - 1, loggedDay).toLocaleDateString(lang, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  });
 
   // Block manual log when a timer is actively running for the same date
   const isTimerActiveForDate =
@@ -184,6 +207,15 @@ export function TahajjudLogDuration({
             icon="timer-outline"
             title={t("questionnaire.tahajjud.activeTimerTitle")}
             description={t("questionnaire.tahajjud.activeTimer")}
+          />
+        )}
+
+        {isTonight && (
+          <InfoCard
+            type="info"
+            icon="moon-outline"
+            title={t("questionnaire.tahajjud.nextDayTitle", { date: loggedForText })}
+            description={t("questionnaire.tahajjud.nextDay")}
           />
         )}
 
