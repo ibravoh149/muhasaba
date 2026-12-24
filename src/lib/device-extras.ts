@@ -66,17 +66,57 @@ export async function pickContact(): Promise<PickResult> {
       return { status: permission.accessPrivileges === 'limited' ? 'limited' : 'unavailable' };
     }
 
-    const name = (details.fullName ?? '').trim() || (details.company ?? '').trim();
-    const seen = new Set<string>();
-    const phones: PickedPhone[] = [];
-    for (const phone of details.phones ?? []) {
-      const number = (phone.number ?? '').trim();
-      // A fax line cannot be called.
-      if (!number || seen.has(number) || /fax/i.test(phone.label ?? '')) continue;
-      seen.add(number);
-      phones.push({ number, label: (phone.label ?? '').trim() || null });
+    return { status: 'picked', contact: asPicked(details) };
+  } catch {
+    return { status: 'unavailable' };
+  }
+}
+
+type RawContact = {
+  fullName?: string | null;
+  company?: string | null;
+  phones?: { number?: string | null; label?: string | null }[] | null;
+};
+
+function asPicked(details: RawContact): PickedContact {
+  const name = (details.fullName ?? '').trim() || (details.company ?? '').trim();
+  const seen = new Set<string>();
+  const phones: PickedPhone[] = [];
+  for (const phone of details.phones ?? []) {
+    const number = (phone.number ?? '').trim();
+    // A fax line cannot be called.
+    if (!number || seen.has(number) || /fax/i.test(phone.label ?? '')) continue;
+    seen.add(number);
+    phones.push({ number, label: (phone.label ?? '').trim() || null });
+  }
+  return { name, phones };
+}
+
+export type ContactListResult =
+  | { status: 'loaded'; contacts: PickedContact[] }
+  | { status: 'unavailable' | 'denied' };
+
+/** Everyone in the phone's contacts who has a name, for choosing several at once. */
+export async function loadPhoneContacts(): Promise<ContactListResult> {
+  let contacts: Contacts;
+  try {
+    contacts = await import('expo-contacts');
+  } catch {
+    return { status: 'unavailable' };
+  }
+  try {
+    let permission = await contacts.getPermissionsAsync();
+    if (!permission.granted && permission.canAskAgain) {
+      permission = await contacts.requestPermissionsAsync();
     }
-    return { status: 'picked', contact: { name, phones } };
+    if (!permission.granted) return { status: 'denied' };
+
+    const { ContactField } = contacts;
+    const fields = [ContactField.FULL_NAME, ContactField.COMPANY, ContactField.PHONES] as const;
+    const all = await contacts.Contact.getAllDetails(fields);
+    const people = all.map(asPicked).filter((c) => c.name);
+    people.sort((a, b) => a.name.localeCompare(b.name));
+    return { status: 'loaded', contacts: people };
   } catch {
     return { status: 'unavailable' };
   }

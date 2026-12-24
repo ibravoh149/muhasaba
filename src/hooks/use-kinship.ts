@@ -58,6 +58,34 @@ export function useSaveKinContact() {
   });
 }
 
+const IMPORT_BATCH = 50;
+
+type ImportResult = { created: number; skipped: number; dropped: number };
+
+/** Adds several people at once; the server takes them in batches and skips numbers already held. */
+export function useImportKinContacts() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (people: { name: string; phone: string | null }[]) => {
+      const total: ImportResult = { created: 0, skipped: 0, dropped: 0 };
+      for (let i = 0; i < people.length; i += IMPORT_BATCH) {
+        const { data } = await api.post<ImportResult>('/kinship/contacts/import', {
+          contacts: people.slice(i, i + IMPORT_BATCH),
+        });
+        total.created += data.created;
+        total.skipped += data.skipped;
+        total.dropped += data.dropped;
+        if (data.dropped > 0) {
+          total.dropped += Math.max(0, people.length - i - IMPORT_BATCH);
+          break;
+        }
+      }
+      return total;
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: KEY }),
+  });
+}
+
 export function useRemoveKinContact() {
   const queryClient = useQueryClient();
   return useMutation({

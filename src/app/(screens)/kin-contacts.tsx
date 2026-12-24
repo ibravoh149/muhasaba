@@ -71,6 +71,20 @@ export default function KinContactsScreen() {
               <Ionicons name="chevron-forward" size={18} color={Palette.base400} style={flipInRtl} />
             </PressableScale>
 
+            <PressableScale
+              scaleTo={0.985}
+              style={styles.groupsRow}
+              onPress={() => router.push('/(screens)/kin-import')}
+              accessibilityRole="button"
+            >
+              <Ionicons name="person-add-outline" size={20} color={Palette.accent} />
+              <View style={styles.rowText}>
+                <ThemedText style={styles.name}>{t('kinship.importTitle')}</ThemedText>
+                <ThemedText style={styles.hint}>{t('kinship.importHint')}</ThemedText>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={Palette.base400} style={flipInRtl} />
+            </PressableScale>
+
             {contacts.length === 0 ? (
               <View style={styles.empty}>
                 <ThemedText style={styles.emptyTitle}>{t('kinship.empty')}</ThemedText>
