@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
-import { I18nManager, Pressable, StyleSheet, View } from "react-native";
+import { I18nManager, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
   cancelAnimation,
   useAnimatedStyle,
   useSharedValue,
-  withDelay,
   withRepeat,
   withTiming,
 } from "react-native-reanimated";
@@ -36,10 +35,10 @@ function formatElapsed(seconds: number): string {
 // Clear of the bottom tabs, and of nothing important on screens without them.
 const TAB_BAR_HEIGHT = 56;
 const HIDDEN_TAB_WIDTH = 36;
-// How far the bar must be dragged horizontally from its default position before snapping
-const SNAP_X_THRESHOLD = 120;
+// Dropped with its edge this close to a side of the screen, the pill tucks itself away there.
+const EDGE_SNAP = 20;
+const PILL_HEIGHT = 52;
 const READER_BAR_LIFT = 80;
-const DRAG_HOLD_MS = 180;
 const DRAG_SLOP = 6;
 
 type HiddenSide = "left" | "right";
@@ -50,6 +49,7 @@ export function FloatingTimerBar() {
   const pathname = usePathname();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
 
   const startedAt = timerStatus.status === "running" ? timerStatus.startedAt : null;
   const elapsedSeconds = useElapsedSeconds(startedAt);
@@ -74,7 +74,7 @@ export function FloatingTimerBar() {
   const panY = useSharedValue(0);
   const startX = useSharedValue(0);
   const startY = useSharedValue(0);
-  const held = useSharedValue(0);
+  const pillWidth = useSharedValue(0);
   const downX = useSharedValue(0);
   const downY = useSharedValue(0);
   const pulse = useSharedValue(1);
@@ -90,15 +90,16 @@ export function FloatingTimerBar() {
     hideTo(I18nManager.isRTL ? mirrored : edge);
   }
 
-  // Held first, then dragged: a quick swipe that happens to start on the pill leaves it where
-  // it is. Only movement after the hold starts the drag, so a press of any length is still a tap.
+  // The pill can go as high as the status bar and as low as just above the home indicator.
+  const highest = -(screenHeight - bottomBase - PILL_HEIGHT - insets.top - Spacing.sm);
+  const lowest = bottomBase - insets.bottom - Spacing.sm;
+
+  // A drag starts as soon as the finger moves; a press that stays put is still a tap.
   const dragGesture = Gesture.Pan()
     .manualActivation(true)
     .onTouchesDown((e) => {
       const touch = e.allTouches[0];
       if (!touch) return;
-      held.set(0);
-      held.set(withDelay(DRAG_HOLD_MS, withTiming(1, { duration: 0 })));
       downX.set(touch.absoluteX);
       downY.set(touch.absoluteY);
     })
@@ -106,9 +107,7 @@ export function FloatingTimerBar() {
       const touch = e.allTouches[0];
       if (!touch) return;
       const moved = Math.hypot(touch.absoluteX - downX.get(), touch.absoluteY - downY.get());
-      if (moved < DRAG_SLOP) return;
-      if (held.get() === 1) state.activate();
-      else state.fail();
+      if (moved >= DRAG_SLOP) state.activate();
     })
     .onStart(() => {
       startX.set(panX.get());
@@ -116,11 +115,13 @@ export function FloatingTimerBar() {
     })
     .onUpdate((e) => {
       panX.set(startX.get() + e.translationX);
-      panY.set(startY.get() + e.translationY);
+      panY.set(Math.min(lowest, Math.max(highest, startY.get() + e.translationY)));
     })
     .onEnd(() => {
-      if (panX.get() < -SNAP_X_THRESHOLD) scheduleOnRN(hideToEdge, "left");
-      else if (panX.get() > SNAP_X_THRESHOLD) scheduleOnRN(hideToEdge, "right");
+      const room = (screenWidth - pillWidth.get()) / 2 - EDGE_SNAP;
+      if (pillWidth.get() === 0) return;
+      if (panX.get() < -room) scheduleOnRN(hideToEdge, "left");
+      else if (panX.get() > room) scheduleOnRN(hideToEdge, "right");
     });
 
   // Blinking pulse when hidden and running
@@ -202,7 +203,10 @@ export function FloatingTimerBar() {
   return (
     <View style={[styles.row, { bottom: bottomBase }]} pointerEvents="box-none">
       <GestureDetector gesture={dragGesture}>
-        <Animated.View style={[styles.pill, isStopped && styles.pillStopped, barStyle]}>
+        <Animated.View
+          style={[styles.pill, isStopped && styles.pillStopped, barStyle]}
+          onLayout={(e) => pillWidth.set(e.nativeEvent.layout.width)}
+        >
           <Pressable
             style={styles.pillContent}
             onPress={handleNavigate}
