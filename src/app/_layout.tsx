@@ -38,6 +38,7 @@ import { useServerReachable } from '@/lib/connection';
 import { flushPendingCheckins, usePendingCheckinCount } from '@/lib/pending-checkins';
 import { flushPendingLogs, usePendingLogCount } from '@/lib/pending-logs';
 import { persistOptions, queryClient } from '@/lib/query-client';
+import type { UserDeedConfig } from '@/types/deed';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -69,9 +70,21 @@ function NotificationDeepLinker() {
     }
     // Challenge pushes carry the challenge to open, except "deleted": it's gone, so
     // the Challenges tab is the closest thing to show.
-    const data = notif.request.content.data as { type?: string; challenge_id?: string; set?: string } | null;
+    const data = notif.request.content.data as {
+      type?: string;
+      challenge_id?: string;
+      set?: string;
+      config_id?: string;
+    } | null;
     if (data?.type === 'adhkar_reminder' && data.set) {
       router.push({ pathname: '/(screens)/adhkar-reader', params: { set: data.set } });
+      return;
+    }
+    if (data?.type === 'kinship_reminder' && data.config_id) {
+      // A reminder for a goal this account no longer has (removed, or another account's).
+      const goals = queryClient.getQueryData<UserDeedConfig[]>(['user-deed-configs']);
+      if (goals && !goals.some((g) => g.id === data.config_id)) router.push('/(tabs)/goals');
+      else router.push(`/(questionnaire)/${data.config_id}?categoryKey=kinship`);
       return;
     }
     if (data?.type === 'challenge_deleted') {

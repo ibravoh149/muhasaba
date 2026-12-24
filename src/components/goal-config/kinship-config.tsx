@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { useRouter } from 'expo-router';
 
 import { Ionicons } from '@expo/vector-icons';
 
+import { TimePickerSheet } from '@/components/questionnaire/time-picker-sheet';
 import { SelectOption } from '@/components/select-option';
 import { ThemedButton } from '@/components/themed-button';
 import { ThemedText } from '@/components/themed-text';
@@ -13,6 +14,7 @@ import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/th
 import { useUpdateDeedCategory } from '@/hooks/use-deed-configs';
 import i18n from '@/i18n';
 import { KIN_TARGET_MAX } from '@/lib/kinship';
+import { registerForPushNotifications, requestNotificationPermission } from '@/lib/notifications';
 import { DeedFrequency } from '@/types/deed';
 
 import { GoalConfigShell } from './goal-config-shell';
@@ -20,7 +22,21 @@ import { SuccessModal } from './success-modal';
 
 const WEEK = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
 
-type SavedKinship = { target?: number | string; frequency?: string; target_days?: string[] };
+type ReminderTime = { hour: number; minute: number };
+type SavedKinship = {
+  target?: number | string;
+  frequency?: string;
+  target_days?: string[];
+  reminder?: ReminderTime | null;
+};
+
+const DEFAULT_REMINDER: ReminderTime = { hour: 17, minute: 0 };
+
+function timeLabel(time: ReminderTime): string {
+  return new Intl.DateTimeFormat(i18n.language, { hour: 'numeric', minute: '2-digit' }).format(
+    new Date(2023, 0, 1, time.hour, time.minute),
+  );
+}
 
 function dayLabel(index: number): string {
   // 1 Jan 2023 was a Sunday, so index 0 is Sunday.
@@ -42,6 +58,12 @@ export function KinshipConfig({
   const [custom, setCustom] = useState(savedCustom);
   const [days, setDays] = useState<Set<string>>(() => new Set(savedCustom ? saved?.target_days : []));
   const [showSuccess, setShowSuccess] = useState(false);
+  // Untouched, the reminder follows the saved goal, which can arrive after the screen opens.
+  const [reminderEdit, setReminderEdit] = useState<ReminderTime | null | undefined>(undefined);
+  const reminderEdited = reminderEdit !== undefined;
+  const reminder = reminderEdited ? reminderEdit : (saved?.reminder ?? null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const pickerTime = reminder ?? DEFAULT_REMINDER;
 
   const canSubmit = !custom || days.size > 0;
 
@@ -63,8 +85,20 @@ export function KinshipConfig({
         target_format: 'fixed',
         frequency: custom ? DeedFrequency.Weekly : DeedFrequency.Daily,
         target_days: custom ? WEEK.filter((d) => days.has(d)) : [...WEEK],
+        ...(reminderEdited ? { reminder } : {}),
       },
     });
+    if (reminder && reminderEdited) {
+      // The reminder is a push from the server, so this phone has to be allowed and known.
+      const granted = await requestNotificationPermission().catch(() => false);
+      if (granted) void registerForPushNotifications().catch(() => {});
+      else {
+        Alert.alert(t('goalConfig.adhkarSetup.notificationsOffTitle'), t('goalConfig.adhkarSetup.notificationsOffBody'), [
+          { text: t('common.ok'), onPress: () => setShowSuccess(true) },
+        ]);
+        return;
+      }
+    }
     setShowSuccess(true);
   }
 
@@ -151,6 +185,23 @@ export function KinshipConfig({
         </View>
 
         <View style={styles.section}>
+          <ThemedText style={styles.sectionLabel}>{t('kinship.setup.reminderTitle')}</ThemedText>
+          <SelectOption
+            multiSelect
+            label={t('kinship.setup.remindMe')}
+            description={t(reminder ? 'kinship.setup.reminderHint' : 'goalConfig.adhkarSetup.noReminder')}
+            selected={!!reminder}
+            onPress={() => setReminderEdit(reminder ? null : DEFAULT_REMINDER)}
+          />
+          {reminder ? (
+            <Pressable style={styles.timeRow} onPress={() => setPickerOpen(true)} accessibilityRole="button">
+              <ThemedText style={styles.subtitle}>{t('kinship.setup.reminderTime')}</ThemedText>
+              <ThemedText style={styles.timeValue}>{timeLabel(reminder)}</ThemedText>
+            </Pressable>
+          ) : null}
+        </View>
+
+        <View style={styles.section}>
           <ThemedText style={styles.subtitle}>{t('kinship.setup.peopleHint')}</ThemedText>
           <ThemedButton
             label={t('kinship.manage')}
@@ -159,6 +210,13 @@ export function KinshipConfig({
           />
         </View>
       </GoalConfigShell>
+
+      <TimePickerSheet
+        visible={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        value={new Date(2023, 0, 1, pickerTime.hour, pickerTime.minute)}
+        onChange={(date) => setReminderEdit({ hour: date.getHours(), minute: date.getMinutes() })}
+      />
 
       <SuccessModal
         visible={showSuccess}
@@ -203,6 +261,16 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.md,
     backgroundColor: Palette.primaryShade1,
   },
+  timeRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: Palette.base700,
+    borderRadius: BorderRadius.md,
+    padding: Spacing.md,
+  },
+  timeValue: { fontFamily: Fonts.semiBold, fontSize: FontSizes.sm, color: Palette.white },
   dayOn: { backgroundColor: Palette.primary },
   dayText: { fontFamily: Fonts.regular, fontSize: FontSizes.xs, color: Palette.base400 },
   dayTextOn: { fontFamily: Fonts.semiBold, color: Palette.white },
