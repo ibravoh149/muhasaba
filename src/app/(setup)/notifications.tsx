@@ -21,7 +21,9 @@ import {
 } from "@/constants/theme";
 import { useAuth } from "@/context/auth";
 import { useUpdateNotificationSettings } from "@/hooks/use-notification-settings";
+import { alertChangeNotSaved } from "@/lib/log-error";
 import {
+  registerForPushNotifications,
   requestNotificationPermission,
   scheduleDailyReminder,
 } from "@/lib/notifications";
@@ -33,12 +35,13 @@ function defaultTime() {
 }
 
 export default function SetupNotificationsScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const router = useRouter();
   const [time, setTime] = useState(defaultTime);
+  const [busy, setBusy] = useState(false);
   const [showAndroidPicker, setShowAndroidPicker] = useState(false);
   const { saveSetup } = useAuth();
-  const { mutateAsync: updateSettings, isPending } = useUpdateNotificationSettings();
+  const { mutateAsync: updateSettings } = useUpdateNotificationSettings();
 
   function handleChange(_: unknown, selected: Date) {
     setTime(selected);
@@ -50,6 +53,8 @@ export default function SetupNotificationsScreen() {
   }
 
   async function handleContinue() {
+    if (busy) return;
+    setBusy(true);
     try {
       await updateSettings({
         has_subscribed_for_push_notification: true,
@@ -64,10 +69,19 @@ export default function SetupNotificationsScreen() {
         },
       });
 
-      saveSetup();
+      await saveSetup();
+    } catch (error) {
+      // Moving on would leave the account without its reminder and still in set-up.
+      setBusy(false);
+      alertChangeNotSaved(error);
+      return;
+    }
 
+    try {
       const granted = await requestNotificationPermission();
       if (granted) {
+        // Known to the server now, so its reminder can take over from the phone's own.
+        await registerForPushNotifications().catch(() => {});
         await scheduleDailyReminder(
           time.getHours(),
           time.getMinutes(),
@@ -76,13 +90,15 @@ export default function SetupNotificationsScreen() {
         );
       }
     } catch {
-      // best effort — proceed to success regardless
+      // The time is saved; a refused or failed permission is fixed later in Settings.
     }
 
-    router.push("/(setup)/success");
+    setBusy(false);
+    // Replaced, so a back swipe from the success screen cannot save this step again.
+    router.replace("/(setup)/success");
   }
 
-  const formattedTime = time.toLocaleTimeString([], {
+  const formattedTime = time.toLocaleTimeString(i18n.language, {
     hour: "2-digit",
     minute: "2-digit",
   });
@@ -144,8 +160,8 @@ export default function SetupNotificationsScreen() {
         <ThemedButton
           label={t("setup.continue")}
           onPress={handleContinue}
-          loading={isPending}
-          disabled={isPending}
+          loading={busy}
+          disabled={busy}
         />
       </View>
     </AuthBackground>
