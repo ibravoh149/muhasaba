@@ -17,6 +17,7 @@ import { Stack } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 
 import { BottomSheet } from "@/components/bottom-sheet";
+import { InfoCard } from "@/components/info-card";
 import { ThemedButton } from "@/components/themed-button";
 import { ThemedText } from "@/components/themed-text";
 import {
@@ -32,6 +33,7 @@ import {
   useNotificationSettings,
   useUpdateNotificationSettings,
 } from "@/hooks/use-notification-settings";
+import { useNotificationsAllowed } from "@/hooks/use-notifications-allowed";
 import type { PrayerKey } from "@/hooks/use-prayer-times";
 import {
   cancelDailyReminder,
@@ -352,6 +354,7 @@ function ChallengeReminderSection() {
 
 export default function NotificationsScreen() {
   const { t } = useTranslation();
+  const allowed = useNotificationsAllowed();
 
   return (
     <>
@@ -364,6 +367,23 @@ export default function NotificationsScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
+        {allowed === false ? (
+          <View style={styles.section}>
+            <InfoCard
+              type="warning"
+              icon="notifications-off-outline"
+              title={t("goalConfig.adhkarSetup.notificationsOffTitle")}
+              description={t("goalConfig.adhkarSetup.notificationsOffBody")}
+            />
+            <ThemedButton
+              label={t("setup.openSettings")}
+              variant="secondary"
+              onPress={() => void Linking.openSettings()}
+              fullWidth
+            />
+          </View>
+        ) : null}
+
         <View style={styles.section}>
           <ThemedText style={styles.sectionLabel}>
             {t("notifications.dailyReminder")}
