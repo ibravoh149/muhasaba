@@ -53,6 +53,9 @@ export function QuestionnaireShell({
   selectedDate,
   onDateChange,
   footer,
+  intro,
+  stickyHeader,
+  aboveSave,
   children,
 }: Readonly<{
   isExempt?: boolean;
@@ -65,6 +68,9 @@ export function QuestionnaireShell({
   selectedDate?: Date;
   onDateChange?: (date: Date) => void;
   footer?: ReactNode;
+  intro?: ReactNode;
+  stickyHeader?: ReactNode;
+  aboveSave?: ReactNode;
   children: ReactNode;
 }>) {
   const { t } = useTranslation();
@@ -75,6 +81,39 @@ export function QuestionnaireShell({
   const dateLabel = formatChipDate(resolvedDate, calendarType);
   const isToday = resolvedDate.toDateString() === new Date().toDateString();
 
+  const pinned = !!stickyHeader && !isExempt;
+  const head = (
+    <>
+      {showDateChip && (
+        <Pressable style={styles.dateChip} onPress={() => setDatePickerVisible(true)} accessibilityRole="button">
+          {isToday ? <ThemedText style={styles.dateToday}>{t("dashboard.today")}</ThemedText> : null}
+          <ThemedText style={styles.dateText}>{dateLabel}</ThemedText>
+          <Ionicons name="chevron-down" size={14} color={Palette.base400} />
+        </Pressable>
+      )}
+
+      {showExemption && (
+        <SelectOption
+          multiSelect
+          selected={isExempt}
+          onPress={() => onExemptChange?.(!isExempt)}
+          label={t("questionnaire.offSalat")}
+          description={t("questionnaire.offSalatDesc")}
+          icon={
+            <View style={styles.exemptionIconCircle}>
+              <Image
+                source={require("@/assets/images/hijabi.png")}
+                style={styles.exemptionImg}
+              />
+            </View>
+          }
+        />
+      )}
+
+      {isExempt ? null : intro}
+    </>
+  );
+
   return (
     <KeyboardAvoidingView
       style={styles.flex}
@@ -82,40 +121,18 @@ export function QuestionnaireShell({
     >
       <ScrollView
         style={styles.screen}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, aboveSave ? styles.contentAboveSave : null]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        stickyHeaderIndices={pinned ? [1] : undefined}
       >
-        {showDateChip && (
-          <Pressable style={styles.dateChip} onPress={() => setDatePickerVisible(true)} accessibilityRole="button">
-            {isToday ? <ThemedText style={styles.dateToday}>{t("dashboard.today")}</ThemedText> : null}
-            <ThemedText style={styles.dateText}>{dateLabel}</ThemedText>
-            <Ionicons name="chevron-down" size={14} color={Palette.base400} />
-          </Pressable>
-        )}
-
-        {showExemption && (
-          <SelectOption
-            multiSelect
-            selected={isExempt}
-            onPress={() => onExemptChange?.(!isExempt)}
-            label={t("questionnaire.offSalat")}
-            description={t("questionnaire.offSalatDesc")}
-            icon={
-              <View style={styles.exemptionIconCircle}>
-                <Image
-                  source={require("@/assets/images/hijabi.png")}
-                  style={styles.exemptionImg}
-                />
-              </View>
-            }
-          />
-        )}
-
-        {!isExempt && children}
+        {pinned ? <View style={styles.block}>{head}</View> : head}
+        {pinned ? <View style={styles.sticky}>{stickyHeader}</View> : null}
+        {pinned ? <View style={styles.block}>{children}</View> : !isExempt && children}
       </ScrollView>
 
       <View style={styles.footer}>
+        {isExempt ? null : aboveSave}
         {footer ?? (
           <ThemedButton
             label={t("questionnaire.save")}
@@ -151,6 +168,16 @@ const styles = StyleSheet.create({
     padding: Spacing.lg,
     paddingBottom: 100,
     gap: Spacing.md,
+  },
+  contentAboveSave: {
+    paddingBottom: 164,
+  },
+  block: {
+    gap: Spacing.md,
+  },
+  sticky: {
+    backgroundColor: Palette.background,
+    paddingBottom: Spacing.sm,
   },
   dateChip: {
     alignSelf: "center",
@@ -193,5 +220,8 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     padding: Spacing.lg,
+    paddingTop: Spacing.sm,
+    gap: Spacing.sm,
+    backgroundColor: Palette.background,
   },
 });
