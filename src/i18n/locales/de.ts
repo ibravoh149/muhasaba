@@ -688,6 +688,8 @@ export default {
   goalDetail: {
     switchGoal: 'Ziel wechseln',
     thisMonth: "Diesen Monat",
+    notDueNote: "Dieses Ziel ist heute nicht fällig.",
+    logAnotherDay: "Anderen Tag eintragen",
     soFarThisMonth: "Bisher diesen Monat",
     monthDays: "{{done}} von {{total}} Tagen",
     monthLeft: "noch {{left}}",

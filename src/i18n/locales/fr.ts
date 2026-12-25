@@ -688,6 +688,8 @@ export default {
   goalDetail: {
     switchGoal: "Changer d'objectif",
     thisMonth: "Ce mois-ci",
+    notDueNote: "Cet objectif n’est pas prévu aujourd’hui.",
+    logAnotherDay: "Enregistrer un autre jour",
     soFarThisMonth: "Ce mois-ci jusqu’ici",
     monthDays: "{{done}} sur {{total}} jours",
     monthLeft: "encore {{left}}",

@@ -30,7 +30,9 @@ import {
   Spacing,
 } from "@/constants/theme";
 import { useCategoryMonthlyActivity } from "@/hooks/use-activity";
+import { useDailySummary } from "@/hooks/use-daily-summary";
 import { useSetDeedCategoryPaused, useUserDeedConfigs } from "@/hooks/use-deed-configs";
+import { useToday } from "@/hooks/use-today";
 import { describeTarget } from "@/lib/goal-target";
 import { alertChangeNotSaved } from "@/lib/log-error";
 
@@ -118,6 +120,8 @@ export default function GoalDetailScreen() {
   const { data: configs } = useUserDeedConfigs();
   const config = configs?.find((c) => c.id === categoryId);
   const pauseMutation = useSetDeedCategoryPaused();
+  const today = useToday();
+  const { data: todaySummary } = useDailySummary(today);
 
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
@@ -139,6 +143,8 @@ export default function GoalDetailScreen() {
   const categoryKey = config.category_id.key;
   const goalImage = CATEGORY_IMAGES[categoryKey];
   const progress = config.progress?.percentage ?? 0;
+  const todayEntry = todaySummary?.categories.find((c) => c.category.id === config.category_id.id);
+  const notDueToday = config.isConfigured && !!todayEntry && !todayEntry.was_expected && todayEntry.status == null;
 
   const switcherItems = (configs ?? []).map((c) => ({
     id: c.id,
@@ -319,6 +325,16 @@ export default function GoalDetailScreen() {
                   { onError: alertChangeNotSaved },
                 )
               }
+              fullWidth
+            />
+          </>
+        ) : notDueToday ? (
+          <>
+            <ThemedText style={styles.pausedNote}>{t("goalDetail.notDueNote")}</ThemedText>
+            <ThemedButton
+              label={t("goalDetail.logAnotherDay")}
+              variant="secondary"
+              onPress={() => router.push(`/(questionnaire)/${categoryId}?categoryKey=${categoryKey}`)}
               fullWidth
             />
           </>

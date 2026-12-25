@@ -703,6 +703,8 @@ export default {
   goalDetail: {
     switchGoal: 'تغيير الهدف',
     thisMonth: "هذا الشهر",
+    notDueNote: "هذا الهدف غير مطلوب اليوم.",
+    logAnotherDay: "سجّل يومًا آخر",
     soFarThisMonth: "حتى الآن هذا الشهر",
     monthDays: "الأيام: {{done}} من {{total}}",
     monthLeft: "المتبقي: {{left}}",

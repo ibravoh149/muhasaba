@@ -690,6 +690,8 @@ export default {
   goalDetail: {
     switchGoal: 'Switch Goal',
     thisMonth: "This month",
+    notDueNote: "This goal isn't due today.",
+    logAnotherDay: "Log another day",
     soFarThisMonth: "So far this month",
     monthDays: "{{done}} of {{total}} days",
     monthLeft: "{{left}} to go",
