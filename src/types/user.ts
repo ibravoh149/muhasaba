@@ -40,6 +40,7 @@ export type ProfileResponse = {
   gender: string | null;
   location: UserLocation | null;
   language: string | null;
+  device_timezone?: string | null;
   onboarding_completed: boolean;
   notification: NotificationSettings;
   createdAt: string;

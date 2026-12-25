@@ -32,6 +32,7 @@ import { AuthProvider, useAuth } from '@/context/auth';
 import { LanguageProvider } from '@/context/language';
 import { QuranSessionProvider } from '@/context/quran-session-context';
 import { TahajjudTimerProvider } from '@/context/tahajjud-timer-context';
+import { useDeviceTimezone } from '@/hooks/use-device-timezone';
 import { usePushNotifications } from '@/hooks/use-push-notifications';
 import i18n from '@/i18n';
 import { useServerReachable } from '@/lib/connection';
@@ -44,6 +45,7 @@ SplashScreen.preventAutoHideAsync();
 
 function PushNotificationRegistrar() {
   usePushNotifications();
+  useDeviceTimezone();
   return null;
 }
 
