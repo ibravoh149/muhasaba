@@ -149,6 +149,8 @@ export default function GoalDetailScreen() {
   // The server's count: days the goal was due this month that have a log, exempt days included,
   // so a day logged at 0% counts and the number agrees with the percentage beside it.
   const daysLogged = config.progress ? config.progress.completed + config.progress.exempt : null;
+  const daysLeft = config.progress?.remaining;
+  const monthDays = config.progress && daysLeft != null ? config.progress.expected + daysLeft : null;
   const target = describeTarget(categoryKey, config.config, t, i18n.language);
   const isThisMonth = year === now.getFullYear() && month === now.getMonth();
   const recentDays = isThisMonth && !activityLoading
@@ -249,10 +251,21 @@ export default function GoalDetailScreen() {
           <View style={styles.goalStats}>
             <View style={styles.pctRow}>
               <ThemedText style={styles.bigPct}>{progress}%</ThemedText>
-              <ThemedText style={styles.muted}>{t("goalDetail.thisMonth")}</ThemedText>
+              <ThemedText style={styles.muted}>
+                {t(monthDays == null ? "goalDetail.thisMonth" : "goalDetail.soFarThisMonth")}
+              </ThemedText>
             </View>
-            {daysLogged == null ? null : (
+            {daysLogged == null ? null : monthDays == null ? (
               <ThemedText style={styles.muted}>{t("stats.daysLogged", { count: daysLogged })}</ThemedText>
+            ) : (
+              <View style={styles.monthCount}>
+                <ThemedText style={styles.muted}>
+                  {t("goalDetail.monthDays", { done: daysLogged, total: monthDays })}
+                </ThemedText>
+                {daysLeft ? (
+                  <ThemedText style={styles.muted}>{t("goalDetail.monthLeft", { left: daysLeft })}</ThemedText>
+                ) : null}
+              </View>
             )}
           </View>
           <ProgressBar progress={progress} height={6} fillColor={Palette.primaryShade3} />
@@ -370,6 +383,7 @@ const styles = StyleSheet.create({
   goalName: { flexShrink: 1, fontFamily: Fonts.semiBold, fontSize: FontSizes.md, lineHeight: 22, color: Palette.white },
   goalDivider: { height: StyleSheet.hairlineWidth, backgroundColor: Palette.base700 },
   goalStats: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: Spacing.sm },
+  monthCount: { alignItems: "flex-end" },
   pctRow: { flexDirection: "row", alignItems: "baseline", gap: Spacing.sm },
   bigPct: { fontFamily: Fonts.bold, fontSize: 28, lineHeight: 34, color: Palette.white },
   muted: { fontFamily: Fonts.regular, fontSize: FontSizes.xs, lineHeight: 16, color: Palette.base400 },

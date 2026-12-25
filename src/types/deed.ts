@@ -16,6 +16,7 @@ export type DeedProgress = {
   exempt: number;
   expected: number;
   percentage: number;
+  remaining?: number;
 };
 
 export type UserDeedConfig = {
