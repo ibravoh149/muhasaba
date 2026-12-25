@@ -172,7 +172,7 @@ async function serverSendsReminders(): Promise<boolean> {
     if (!token) return false;
     const { data } = await api.get<ProfileResponse>('/users/profile');
     return (
-      !!data.location?.timezone &&
+      !!(data.device_timezone || data.location?.timezone) &&
       data.notification?.has_subscribed_for_push_notification === true &&
       (data.notification.push_notification_tokens ?? []).includes(token)
     );
