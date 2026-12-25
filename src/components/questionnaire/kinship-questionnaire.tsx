@@ -10,7 +10,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { KinFilter } from '@/components/kinship/kin-filter';
 import { ReflectionConfirmation, SuccessConfirmation } from '@/components/questionnaire/confirmation-screens';
 import { QuestionnaireShell } from '@/components/questionnaire/questionnaire-shell';
-import { SelectOption } from '@/components/select-option';
 import { ThemedButton } from '@/components/themed-button';
 import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
@@ -37,6 +36,7 @@ const SEARCH_FROM = 8;
 // A long list is drawn a part at a time; search and the group chips reach the rest.
 const SHOWN_FIRST = 30;
 const SHOWN_MORE = 60;
+const DIVIDER = 'rgba(255,255,255,0.07)';
 
 function savedLog(summary: DailySummary | undefined, categoryId: string | undefined) {
   const entry = summary?.categories.find((c) => c.category.id === categoryId);
@@ -224,7 +224,7 @@ export function KinshipQuestionnaire({
     const group = person.group_id ? groupName.get(person.group_id) : undefined;
     const last = lastReachedText(person.last_reached_on, today, t);
     return (
-      <View key={person.id} style={[styles.card, done && styles.cardDone]}>
+      <View key={person.id} style={styles.card}>
         <Pressable
           style={styles.cardMain}
           onPress={() => toggle(person.id)}
@@ -233,7 +233,7 @@ export function KinshipQuestionnaire({
           accessibilityLabel={person.name}
         >
           <View style={[styles.tickBox, done && styles.tickBoxOn]}>
-            {done ? <Ionicons name="checkmark" size={18} color={Palette.background} /> : null}
+            {done ? <Ionicons name="checkmark" size={15} color={Palette.background} /> : null}
           </View>
           <View style={styles.avatar}>
             <ThemedText style={styles.avatarText}>{initialOf(person.name)}</ThemedText>
@@ -250,17 +250,82 @@ export function KinshipQuestionnaire({
         {person.phone ? (
           <Pressable
             style={styles.call}
-            hitSlop={6}
+            hitSlop={8}
             onPress={() => void reachOut(person)}
             accessibilityRole="button"
             accessibilityLabel={t('kinship.callName', { name: person.name })}
           >
-            <Ionicons name="call" size={18} color={Palette.background} />
+            <Ionicons name="call" size={15} color={Palette.background} />
           </Pressable>
         ) : null}
       </View>
     );
   };
+
+  const pill = (
+    <View style={styles.pill}>
+      <ThemedText style={styles.pillLabel} numberOfLines={2} accessibilityHint={t('kinship.othersHint')}>
+        {t('kinship.others')}
+      </ThemedText>
+      <Pressable
+        style={[styles.step, extra <= 0 && styles.stepOff]}
+        disabled={extra <= 0}
+        hitSlop={6}
+        onPress={() => changeExtra(-1)}
+        accessibilityRole="button"
+        accessibilityLabel={t('kinship.fewer')}
+      >
+        <Ionicons name="remove" size={16} color={Palette.white} />
+      </Pressable>
+      <ThemedText style={styles.extraCount}>{extra}</ThemedText>
+      <Pressable
+        style={[styles.step, extra >= KIN_EXTRA_MAX && styles.stepOff]}
+        disabled={extra >= KIN_EXTRA_MAX}
+        hitSlop={6}
+        onPress={() => changeExtra(1)}
+        accessibilityRole="button"
+        accessibilityLabel={t('kinship.more')}
+      >
+        <Ionicons name="add" size={16} color={Palette.white} />
+      </Pressable>
+      <View style={styles.pillDivider} />
+      <Pressable
+        style={styles.pillNone}
+        hitSlop={8}
+        onPress={toggleNone}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: noneSelected }}
+        accessibilityLabel={t('kinship.nobody')}
+        accessibilityHint={t('kinship.nobodyHint')}
+      >
+        <View style={[styles.smallBox, noneSelected && styles.tickBoxOn]}>
+          {noneSelected ? <Ionicons name="checkmark" size={13} color={Palette.background} /> : null}
+        </View>
+        <ThemedText style={styles.pillNoneLabel}>{t('kinship.nobodyShort')}</ThemedText>
+      </Pressable>
+    </View>
+  );
+
+  const intro = (
+    <View style={styles.sectionHeader}>
+      <ThemedText style={styles.sectionTitle}>{t('kinship.logQuestion')}</ThemedText>
+      <ThemedText style={styles.sectionSubtitle}>
+        {t('kinship.progress', { reached: reachedCount, target })}
+      </ThemedText>
+    </View>
+  );
+
+  const filter =
+    contacts.length >= SEARCH_FROM ? (
+      <KinFilter
+        query={search}
+        onQuery={setSearch}
+        group={activeGroup}
+        onGroup={setGroupFilter}
+        groups={usedGroups}
+        showNone={hasUngrouped}
+      />
+    ) : undefined;
 
   return (
     <QuestionnaireShell
@@ -272,15 +337,11 @@ export function KinshipQuestionnaire({
       canSubmit={noneSelected || reachedCount > 0}
       selectedDate={selectedDate}
       onDateChange={setSelectedDate}
+      intro={intro}
+      stickyHeader={filter}
+      aboveSave={pill}
     >
       <View style={styles.section}>
-        <View style={styles.sectionHeader}>
-          <ThemedText style={styles.sectionTitle}>{t('kinship.logQuestion')}</ThemedText>
-          <ThemedText style={styles.sectionSubtitle}>
-            {t('kinship.progress', { reached: reachedCount, target })}
-          </ThemedText>
-        </View>
-
         {!loadingContacts && contacts.length === 0 ? (
           <View style={styles.empty}>
             <ThemedText style={styles.emptyTitle}>{t('kinship.empty')}</ThemedText>
@@ -289,25 +350,14 @@ export function KinshipQuestionnaire({
           </View>
         ) : null}
 
-        {contacts.length >= SEARCH_FROM ? (
-          <KinFilter
-            query={search}
-            onQuery={setSearch}
-            group={activeGroup}
-            onGroup={setGroupFilter}
-            groups={usedGroups}
-            showNone={hasUngrouped}
-          />
-        ) : null}
-
         {suggested.length > 0 ? (
           <>
             <ThemedText style={styles.groupLabel}>{t('kinship.suggested')}</ThemedText>
-            {suggested.map(row)}
+            <View style={styles.list}>{suggested.map(row)}</View>
             {others.length > 0 ? <ThemedText style={styles.groupLabel}>{t('kinship.everyone')}</ThemedText> : null}
           </>
         ) : null}
-        {shownOthers.map(row)}
+        <View style={styles.list}>{shownOthers.map(row)}</View>
         {hidden > 0 ? (
           <ThemedButton
             label={t('kinship.showMore', { n: Math.min(hidden, SHOWN_MORE) })}
@@ -317,40 +367,6 @@ export function KinshipQuestionnaire({
         ) : null}
         {query && others.length === 0 ? <ThemedText style={styles.emptyText}>{t('kinship.nobodyFound')}</ThemedText> : null}
 
-        <View style={styles.extra}>
-          <View style={styles.cardText}>
-            <ThemedText style={styles.cardName}>{t('kinship.others')}</ThemedText>
-            <ThemedText style={styles.cardHint}>{t('kinship.othersHint')}</ThemedText>
-          </View>
-          <Pressable
-            style={[styles.step, extra <= 0 && styles.stepOff]}
-            disabled={extra <= 0}
-            onPress={() => changeExtra(-1)}
-            accessibilityRole="button"
-            accessibilityLabel={t('kinship.fewer')}
-          >
-            <Ionicons name="remove" size={18} color={Palette.white} />
-          </Pressable>
-          <ThemedText style={styles.extraCount}>{extra}</ThemedText>
-          <Pressable
-            style={[styles.step, extra >= KIN_EXTRA_MAX && styles.stepOff]}
-            disabled={extra >= KIN_EXTRA_MAX}
-            onPress={() => changeExtra(1)}
-            accessibilityRole="button"
-            accessibilityLabel={t('kinship.more')}
-          >
-            <Ionicons name="add" size={18} color={Palette.white} />
-          </Pressable>
-        </View>
-
-        <SelectOption
-          multiSelect
-          label={t('kinship.nobody')}
-          description={t('kinship.nobodyHint')}
-          selected={noneSelected}
-          onPress={toggleNone}
-        />
-
         {contacts.length > 0 ? (
           <ThemedButton
             label={t('kinship.manage')}
@@ -358,7 +374,6 @@ export function KinshipQuestionnaire({
             onPress={() => router.push('/(screens)/kin-contacts')}
           />
         ) : null}
-        <View style={styles.underSave} />
       </View>
     </QuestionnaireShell>
   );
@@ -377,61 +392,77 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 0.6,
   },
+  list: { gap: 0 },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Palette.primaryShade1,
-    borderRadius: BorderRadius.lg,
-    borderWidth: 1,
-    borderColor: Palette.base700,
-    paddingEnd: Spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: DIVIDER,
   },
-  cardDone: { borderColor: Palette.primaryShade3 },
-  cardMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.md, padding: Spacing.md },
+  cardMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingVertical: 9 },
   avatar: {
-    width: 40,
-    height: 40,
+    width: 34,
+    height: 34,
     borderRadius: BorderRadius.full,
-    backgroundColor: Palette.background,
+    backgroundColor: Palette.primaryShade1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: { fontFamily: Fonts.semiBold, fontSize: FontSizes.md, color: Palette.accent },
-  cardText: { flex: 1, gap: 2 },
+  avatarText: { fontFamily: Fonts.semiBold, fontSize: FontSizes.sm, color: Palette.accent },
+  cardText: { flex: 1, gap: 1 },
   cardName: { fontFamily: Fonts.semiBold, fontSize: FontSizes.md, color: Palette.white },
   cardHint: { fontFamily: Fonts.regular, fontSize: FontSizes.xs, color: Palette.base400 },
   call: {
-    width: 38,
-    height: 38,
+    width: 32,
+    height: 32,
     borderRadius: BorderRadius.full,
     backgroundColor: Palette.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
   tickBox: {
-    width: 26,
-    height: 26,
-    borderRadius: BorderRadius.sm,
+    width: 22,
+    height: 22,
+    borderRadius: BorderRadius.full,
     borderWidth: 1.5,
     borderColor: Palette.base500,
     alignItems: 'center',
     justifyContent: 'center',
   },
   tickBoxOn: { backgroundColor: Palette.accent, borderColor: Palette.accent },
-  extra: {
+  pill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
+    paddingVertical: 7,
+    paddingStart: Spacing.md,
+    paddingEnd: Spacing.sm + 4,
     backgroundColor: Palette.primaryShade1,
-    borderRadius: BorderRadius.lg,
+    borderRadius: BorderRadius.full,
     borderWidth: 1,
-    borderColor: Palette.base700,
-    padding: Spacing.md,
-    marginTop: Spacing.xs,
+    borderColor: 'rgba(63,163,158,0.35)',
+    elevation: 8,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.45,
+    shadowRadius: 12,
+  },
+  pillLabel: { flex: 1, fontFamily: Fonts.semiBold, fontSize: FontSizes.sm, lineHeight: 18, color: Palette.white },
+  pillDivider: { width: 1, height: 22, backgroundColor: Palette.base700, marginHorizontal: 2 },
+  pillNone: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 30 },
+  pillNoneLabel: { fontFamily: Fonts.semiBold, fontSize: FontSizes.sm, color: Palette.base300 },
+  smallBox: {
+    width: 18,
+    height: 18,
+    borderRadius: BorderRadius.full,
+    borderWidth: 1.5,
+    borderColor: Palette.base500,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   step: {
-    width: 34,
-    height: 34,
+    width: 30,
+    height: 30,
     borderRadius: BorderRadius.full,
     backgroundColor: Palette.primary,
     alignItems: 'center',
@@ -439,7 +470,7 @@ const styles = StyleSheet.create({
   },
   stepOff: { opacity: 0.35 },
   extraCount: {
-    minWidth: 24,
+    minWidth: 20,
     textAlign: 'center',
     fontFamily: Fonts.semiBold,
     fontSize: FontSizes.md,
@@ -448,5 +479,4 @@ const styles = StyleSheet.create({
   empty: { alignItems: 'center', gap: Spacing.sm, paddingVertical: Spacing.lg },
   emptyTitle: { fontFamily: Fonts.semiBold, fontSize: FontSizes.md, color: Palette.white, textAlign: 'center' },
   emptyText: { fontFamily: Fonts.regular, fontSize: FontSizes.sm, color: Palette.base400, textAlign: 'center' },
-  underSave: { height: 72 },
 });
