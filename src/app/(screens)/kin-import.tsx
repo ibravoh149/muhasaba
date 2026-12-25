@@ -14,6 +14,7 @@ import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/th
 import { useImportKinContacts, useKinContacts } from '@/hooks/use-kinship';
 import { type ContactListResult, loadPhoneContacts } from '@/lib/device-extras';
 import { alertChangeNotSaved } from '@/lib/log-error';
+import { ltr } from '@/lib/rtl';
 
 const LIST_MAX = 300;
 const NAME_MAX = 80;
@@ -51,7 +52,8 @@ export default function KinImportScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { data: mine = [] } = useKinContacts();
+  const { data: mine = [], isPending: loadingMine } = useKinContacts();
+  const listFull = !loadingMine && mine.length >= LIST_MAX;
   const importMutation = useImportKinContacts();
 
   const [loaded, setLoaded] = useState<ContactListResult | null>(null);
@@ -59,16 +61,25 @@ export default function KinImportScreen() {
   const [chosen, setChosen] = useState<Set<string>>(new Set());
   const onScreen = useRef(true);
 
+  // With no room left there is nothing to pick, so the address book is not asked for.
+  const mayLoad = !loadingMine && !listFull;
   useEffect(() => {
+    if (!mayLoad) return;
     let live = true;
     loadPhoneContacts().then((result) => {
       if (live) setLoaded(result);
     });
     return () => {
       live = false;
-      onScreen.current = false;
     };
-  }, []);
+  }, [mayLoad]);
+
+  useEffect(
+    () => () => {
+      onScreen.current = false;
+    },
+    [],
+  );
 
   const rows = useMemo<Row[]>(() => {
     if (loaded?.status !== 'loaded') return [];
@@ -129,7 +140,13 @@ export default function KinImportScreen() {
   }
 
   let body;
-  if (!loaded) {
+  if (listFull && !loaded) {
+    body = (
+      <View style={styles.center}>
+        <ThemedText style={styles.notice}>{t('kinship.peopleFull', { max: LIST_MAX })}</ThemedText>
+      </View>
+    );
+  } else if (!loaded) {
     body = (
       <View style={styles.center}>
         <ActivityIndicator color={Palette.white} />
@@ -194,7 +211,7 @@ export default function KinImportScreen() {
             <SelectOption
               multiSelect
               label={item.name}
-              description={item.already ? t('kinship.importAlready') : (item.phone ?? t('kinship.importNoNumber'))}
+              description={item.already ? t('kinship.importAlready') : (item.phone ? ltr(item.phone) : t('kinship.importNoNumber'))}
               selected={chosen.has(item.key)}
               disabled={item.already}
               accessibilityState={{ checked: chosen.has(item.key), disabled: item.already }}

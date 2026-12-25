@@ -19,7 +19,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
 import { DialCodeSheet } from '@/components/dial-code-sheet';
-import { SelectOption } from '@/components/select-option';
+import { KinGroupSheet } from '@/components/kinship/group-sheet';
 import { ThemedButton } from '@/components/themed-button';
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
@@ -62,6 +62,8 @@ export default function KinContactScreen() {
   const [picking, setPicking] = useState(false);
   const [pickedIso, setPickedIso] = useState<string | null>(null);
   const [codeSheet, setCodeSheet] = useState(false);
+  const [groupSheet, setGroupSheet] = useState(false);
+  const groupLabel = groups.find((g) => g.id === groupId)?.name ?? t('kinship.noGroup');
 
   const country = countryOfPhone(phone, pickedIso);
   // A country code with no number after it is no phone number yet.
@@ -211,17 +213,17 @@ export default function KinContactScreen() {
           <ThemedText style={styles.hint}>{t('kinship.phoneHint')}</ThemedText>
 
           <ThemedText style={styles.label}>{t('kinship.group')}</ThemedText>
-          <View style={styles.list}>
-            <SelectOption label={t('kinship.noGroup')} selected={groupId === null} onPress={() => setGroupId(null)} />
-            {groups.map((group) => (
-              <SelectOption
-                key={group.id}
-                label={group.name}
-                selected={groupId === group.id}
-                onPress={() => setGroupId(group.id)}
-              />
-            ))}
-          </View>
+          <Pressable
+            style={styles.groupRow}
+            onPress={() => setGroupSheet(true)}
+            accessibilityRole="button"
+            accessibilityLabel={`${t('kinship.group')}: ${groupLabel}`}
+          >
+            <ThemedText style={styles.groupText} numberOfLines={1}>
+              {groupLabel}
+            </ThemedText>
+            <Ionicons name="chevron-down" size={16} color={Palette.base400} />
+          </Pressable>
           <ThemedButton
             label={t('kinship.manageGroups')}
             variant="ghost"
@@ -258,6 +260,13 @@ export default function KinContactScreen() {
           />
         </View>
       </KeyboardAvoidingView>
+      <KinGroupSheet
+        visible={groupSheet}
+        groups={groups}
+        selectedId={groupId}
+        onPick={setGroupId}
+        onClose={() => setGroupSheet(false)}
+      />
       <DialCodeSheet
         visible={codeSheet}
         selectedIso={country?.[0]}
@@ -291,7 +300,18 @@ const styles = StyleSheet.create({
   codeText: { fontFamily: Fonts.medium, fontSize: FontSizes.md, color: Palette.white },
   label: { fontFamily: Fonts.medium, fontSize: FontSizes.sm, color: Palette.base300 },
   hint: { fontFamily: Fonts.regular, fontSize: FontSizes.xs, color: Palette.base400, marginTop: -Spacing.sm },
-  list: { gap: 2 },
+  groupRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
+    height: 52,
+    paddingHorizontal: Spacing.md,
+    borderRadius: BorderRadius.lg,
+    backgroundColor: Palette.primaryShade1,
+    marginTop: -Spacing.sm,
+  },
+  groupText: { flex: 1, fontFamily: Fonts.medium, fontSize: FontSizes.md, color: Palette.white },
   long: { minHeight: 80, textAlignVertical: 'top' },
   footer: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.md },
 });

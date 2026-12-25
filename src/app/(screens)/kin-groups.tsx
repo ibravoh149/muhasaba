@@ -12,8 +12,8 @@ import { ThemedButton } from '@/components/themed-button';
 import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
-import { type KinGroup, useKinGroups, useRemoveKinGroup, useSaveKinGroup } from '@/hooks/use-kinship';
-import { KIN_RHYTHMS, rhythmText } from '@/lib/kinship';
+import { type KinGroup, useKinContacts, useKinGroups, useRemoveKinGroup, useSaveKinGroup } from '@/hooks/use-kinship';
+import { KIN_GROUPS_MAX, KIN_RHYTHMS, rhythmText } from '@/lib/kinship';
 import { alertChangeNotSaved } from '@/lib/log-error';
 
 const IOS_HEADER = 44;
@@ -25,6 +25,12 @@ export default function KinGroupsScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { data: groups = [] } = useKinGroups();
+  const { data: contacts = [] } = useKinContacts();
+  const full = groups.length >= KIN_GROUPS_MAX;
+  const members = new Map<string, number>();
+  for (const person of contacts) {
+    if (person.group_id) members.set(person.group_id, (members.get(person.group_id) ?? 0) + 1);
+  }
   const saveMutation = useSaveKinGroup();
   const removeMutation = useRemoveKinGroup();
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -110,7 +116,9 @@ export default function KinGroupsScreen() {
                 >
                   <View style={styles.rowText}>
                     <ThemedText style={styles.name}>{group.name}</ThemedText>
-                    <ThemedText style={styles.hint}>{rhythmText(group.every_days, t)}</ThemedText>
+                    <ThemedText style={styles.hint}>
+                      {`${t('kinship.people', { count: members.get(group.id) ?? 0 })} · ${rhythmText(group.every_days, t)}`}
+                    </ThemedText>
                   </View>
                   <Ionicons name="create-outline" size={18} color={Palette.base400} />
                 </Pressable>
@@ -131,11 +139,15 @@ export default function KinGroupsScreen() {
               <ThemedButton label={t('common.cancel')} variant="ghost" onPress={() => setDraft(null)} fullWidth />
             </>
           ) : (
-            <ThemedButton
-              label={t('kinship.addGroup')}
-              onPress={() => setDraft({ name: '', every_days: null })}
-              fullWidth
-            />
+            <>
+              {full ? <ThemedText style={styles.full}>{t('kinship.groupsFull', { max: KIN_GROUPS_MAX })}</ThemedText> : null}
+              <ThemedButton
+                label={t('kinship.addGroup')}
+                onPress={() => setDraft({ name: '', every_days: null })}
+                disabled={full}
+                fullWidth
+              />
+            </>
           )}
         </View>
       </KeyboardAvoidingView>
@@ -148,6 +160,7 @@ const styles = StyleSheet.create({
   content: { padding: Spacing.lg, gap: Spacing.md },
   label: { fontFamily: Fonts.medium, fontSize: FontSizes.sm, color: Palette.base300 },
   hint: { fontFamily: Fonts.regular, fontSize: FontSizes.sm, color: Palette.base400 },
+  full: { fontFamily: Fonts.regular, fontSize: FontSizes.sm, color: Palette.base400, textAlign: 'center' },
   list: { gap: 2 },
   row: {
     flexDirection: 'row',

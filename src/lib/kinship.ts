@@ -50,3 +50,32 @@ export function whatsappDigits(phone: string | null): string | null {
 export function initialOf(name: string): string {
   return [...name.trim()][0]?.toLocaleUpperCase() ?? '?';
 }
+
+export const KIN_PEOPLE_MAX = 300;
+export const KIN_GROUPS_MAX = 20;
+
+/** 'all', 'none' for people without a group, or a group's id. */
+export type KinGroupFilter = string;
+
+type Person = { name: string; phone: string | null; group_id: string | null };
+
+/** The people a search and a group chip leave: the search looks at name, group name and number. */
+export function filterKin<T extends Person>(
+  people: T[],
+  groups: { id: string; name: string }[],
+  search: string,
+  group: KinGroupFilter,
+): T[] {
+  const groupName = new Map(groups.map((g) => [g.id, g.name.toLocaleLowerCase()]));
+  const needle = search.trim().toLocaleLowerCase();
+  // Only a search that is nothing but a number is matched against phone numbers.
+  const digits = /^[\d\s+().-]+$/.test(needle) ? needle.replace(/\D/g, '') : '';
+  return people.filter((person) => {
+    const own = person.group_id && groupName.has(person.group_id) ? person.group_id : null;
+    if (group === 'none' ? own !== null : group !== 'all' && own !== group) return false;
+    if (!needle) return true;
+    if (person.name.toLocaleLowerCase().includes(needle)) return true;
+    if (own && groupName.get(own)?.includes(needle)) return true;
+    return digits.length >= 3 && (person.phone ?? '').replace(/\D/g, '').includes(digits);
+  });
+}

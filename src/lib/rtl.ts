@@ -5,3 +5,6 @@ export const flipInRtl = I18nManager.isRTL ? { transform: [{ scaleX: -1 }] } : u
 
 // Keeps a name in another script from reordering the sentence around it.
 export const isolated = (text: string) => `\u2068${text}\u2069`;
+
+// A phone number reads left to right in every language; in Arabic text its parts would swap.
+export const ltr = (text: string) => `\u2066${text}\u2069`;

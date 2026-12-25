@@ -7,11 +7,11 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
 
+import { KinFilter } from '@/components/kinship/kin-filter';
 import { ReflectionConfirmation, SuccessConfirmation } from '@/components/questionnaire/confirmation-screens';
 import { QuestionnaireShell } from '@/components/questionnaire/questionnaire-shell';
 import { SelectOption } from '@/components/select-option';
 import { ThemedButton } from '@/components/themed-button';
-import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
@@ -20,13 +20,23 @@ import { useDailySummary } from '@/hooks/use-daily-summary';
 import { type KinContact, useKinContacts, useKinGroups, useKinToday } from '@/hooks/use-kinship';
 import { useToday } from '@/hooks/use-today';
 import { mayHaveWhatsApp } from '@/lib/device-extras';
-import { initialOf, KIN_EXTRA_MAX, lastReachedText, whatsappDigits } from '@/lib/kinship';
+import {
+  filterKin,
+  initialOf,
+  KIN_EXTRA_MAX,
+  type KinGroupFilter,
+  lastReachedText,
+  whatsappDigits,
+} from '@/lib/kinship';
 import { alertLogNotSaved } from '@/lib/log-error';
 import type { DailySummary, UserDeedConfig } from '@/types/deed';
 
 type Phase = 'form' | 'success' | 'reflection';
 
 const SEARCH_FROM = 8;
+// A long list is drawn a part at a time; search and the group chips reach the rest.
+const SHOWN_FIRST = 30;
+const SHOWN_MORE = 60;
 
 function savedLog(summary: DailySummary | undefined, categoryId: string | undefined) {
   const entry = summary?.categories.find((c) => c.category.id === categoryId);
@@ -57,6 +67,8 @@ export function KinshipQuestionnaire({
   const [extra, setExtra] = useState(0);
   const [noneSelected, setNoneSelected] = useState(false);
   const [search, setSearch] = useState('');
+  const [groupFilter, setGroupFilter] = useState<KinGroupFilter>('all');
+  const [shownMax, setShownMax] = useState(SHOWN_FIRST);
   const [phase, setPhase] = useState<Phase>('form');
   const [calling, setCalling] = useState<KinContact | null>(null);
   const [selectedDate, setSelectedDate] = useState(() => {
@@ -192,14 +204,20 @@ export function KinshipQuestionnaire({
   const groupName = new Map(groups.map((g) => [g.id, g.name]));
   const known = new Set(contacts.map((c) => c.id));
   const reachedCount = [...selected].filter((id) => known.has(id)).length + extra;
-  const query = search.trim().toLocaleLowerCase();
+  const usedGroups = groups.filter((g) => contacts.some((c) => c.group_id === g.id));
+  const hasUngrouped = contacts.some((c) => !c.group_id || !groupName.has(c.group_id));
+  const chipStillThere =
+    groupFilter === 'all' || (groupFilter === 'none' ? hasUngrouped : usedGroups.some((g) => g.id === groupFilter));
+  const activeGroup = chipStillThere ? groupFilter : 'all';
+  const query = search.trim() || activeGroup !== 'all';
   const suggestedIds = isToday && !query ? (kinToday?.suggested ?? []).map((c) => c.id) : [];
   const suggested = suggestedIds
     .map((id) => contacts.find((c) => c.id === id))
     .filter((c): c is KinContact => !!c);
-  const others = contacts.filter(
-    (c) => !suggestedIds.includes(c.id) && (!query || c.name.toLocaleLowerCase().includes(query)),
-  );
+  const others = filterKin(contacts, groups, search, activeGroup).filter((c) => !suggestedIds.includes(c.id));
+  // Anyone ticked stays in view even past the part drawn so far.
+  const shownOthers = others.filter((c, index) => index < shownMax || selected.has(c.id));
+  const hidden = others.length - shownOthers.length;
 
   const row = (person: KinContact) => {
     const done = selected.has(person.id);
@@ -272,12 +290,13 @@ export function KinshipQuestionnaire({
         ) : null}
 
         {contacts.length >= SEARCH_FROM ? (
-          <ThemedInput
-            placeholder={t('kinship.search')}
-            accessibilityLabel={t('kinship.search')}
-            value={search}
-            onChangeText={setSearch}
-            autoCorrect={false}
+          <KinFilter
+            query={search}
+            onQuery={setSearch}
+            group={activeGroup}
+            onGroup={setGroupFilter}
+            groups={usedGroups}
+            showNone={hasUngrouped}
           />
         ) : null}
 
@@ -288,8 +307,15 @@ export function KinshipQuestionnaire({
             {others.length > 0 ? <ThemedText style={styles.groupLabel}>{t('kinship.everyone')}</ThemedText> : null}
           </>
         ) : null}
-        {others.map(row)}
-        {query && others.length === 0 ? <ThemedText style={styles.emptyText}>{t('kinship.noMatch')}</ThemedText> : null}
+        {shownOthers.map(row)}
+        {hidden > 0 ? (
+          <ThemedButton
+            label={t('kinship.showMore', { n: Math.min(hidden, SHOWN_MORE) })}
+            variant="ghost"
+            onPress={() => setShownMax((n) => n + SHOWN_MORE)}
+          />
+        ) : null}
+        {query && others.length === 0 ? <ThemedText style={styles.emptyText}>{t('kinship.nobodyFound')}</ThemedText> : null}
 
         <View style={styles.extra}>
           <View style={styles.cardText}>
