@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
@@ -12,6 +13,7 @@ import { api } from '@/lib/api';
 import type { ProfileResponse } from '@/types/user';
 
 const DAILY_REMINDER_ID = 'daily-reminder';
+const REGISTERED_TOKEN_KEY = 'registered_push_token';
 const ADHAN_PREFIX = 'adhan-';
 const ADHAN_CHANNEL_ID = 'adhan';
 
@@ -155,14 +157,17 @@ async function getExpoPushToken(): Promise<string | null> {
   return token.data;
 }
 
-export async function registerForPushNotifications(): Promise<void> {
+/** False when the phone has not allowed notifications, so there is nothing to register yet. */
+export async function registerForPushNotifications(): Promise<boolean> {
   const token = await getExpoPushToken();
-  if (!token) return;
+  if (!token) return false;
 
   await api.patch('/users/update-notification-setting', {
     push_notification_token: token,
   });
+  await AsyncStorage.setItem(REGISTERED_TOKEN_KEY, token).catch(() => {});
   if (await serverSendsReminders()) await cancelDailyReminder().catch(() => {});
+  return true;
 }
 
 /** True when the server has what it needs to push this phone its daily reminder. */
@@ -181,10 +186,14 @@ async function serverSendsReminders(): Promise<boolean> {
   }
 }
 
-// Before logging out, so this device stops getting the account's pushes.
+// Before logging out, so this device stops getting the account's pushes. The token last
+// registered is remembered: with notifications since turned off the phone no longer hands
+// it out, and it would stay on the account and work again once they are allowed.
 export async function unregisterPushToken(): Promise<void> {
-  const token = await getExpoPushToken();
+  const remembered = await AsyncStorage.getItem(REGISTERED_TOKEN_KEY).catch(() => null);
+  const token = remembered ?? (await getExpoPushToken().catch(() => null));
   if (!token) return;
 
   await api.patch('/users/remove-push-token', { push_notification_token: token });
+  await AsyncStorage.removeItem(REGISTERED_TOKEN_KEY).catch(() => {});
 }

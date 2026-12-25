@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { AppState } from 'react-native';
 
 import * as Notifications from 'expo-notifications';
 
@@ -18,12 +19,13 @@ export function usePushNotifications() {
 
     let lastDeviceToken: string | null = null;
     let registering = false;
+    let registered = false;
 
     async function register() {
       if (registering) return;
       registering = true;
       try {
-        await registerForPushNotifications();
+        registered = await registerForPushNotifications();
       } catch {
         // Tried again on the next launch or reconnect.
       } finally {
@@ -44,6 +46,14 @@ export function usePushNotifications() {
       if (!isFirst) void register();
     });
 
-    return () => subscription.remove();
+    // Allowed in the phone's settings while the app was in the background: register on return.
+    const appState = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && !registered) void register();
+    });
+
+    return () => {
+      subscription.remove();
+      appState.remove();
+    };
   }, [accessToken, reachable]);
 }
