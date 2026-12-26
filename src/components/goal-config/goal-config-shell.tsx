@@ -30,6 +30,8 @@ export function GoalConfigShell({
         ref={scrollRef}
         style={styles.screen}
         contentContainerStyle={styles.screenContent}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
       >
         {!!heroImage && <Image source={heroImage} style={styles.heroImage} contentFit="cover" />}

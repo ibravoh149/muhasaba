@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -21,6 +21,10 @@ export default function VisitPlaceScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const scroll = useRef<ScrollViewInstance>(null);
+  // The last fields sit where the keyboard and the Save bar come up.
+  const showEnd = () => setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 350);
+  const bringFocused = useRef(false);
   const { id, type: askedType } = useLocalSearchParams<{ id?: string; type?: string }>();
   const { data: places = [] } = useVisitPlaces();
   const saveMutation = useSaveVisitPlace();
@@ -73,7 +77,13 @@ export default function VisitPlaceScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={insets.top + IOS_HEADER}
       >
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <ScrollView
+          ref={scroll}
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          showsVerticalScrollIndicator={false}
+        >
           {full ? <ThemedText style={styles.hint}>{t('visiting.places.full', { count: VISIT_PLACES_MAX })}</ThemedText> : null}
           {existing ? (
             <View style={styles.actions}>
@@ -129,6 +139,7 @@ export default function VisitPlaceScreen() {
           <ThemedInput
             label={t('visiting.places.phone')}
             accessibilityLabel={t('visiting.places.phone')}
+            onFocus={showEnd}
             value={phone}
             onChangeText={setPhone}
             maxLength={32}
@@ -138,6 +149,16 @@ export default function VisitPlaceScreen() {
           <ThemedInput
             label={t('visiting.places.bring')}
             accessibilityLabel={t('visiting.places.bring')}
+            onFocus={() => {
+              bringFocused.current = true;
+              showEnd();
+            }}
+            onBlur={() => {
+              bringFocused.current = false;
+            }}
+            onContentSizeChange={() => {
+              if (bringFocused.current) scroll.current?.scrollToEnd({ animated: false });
+            }}
             placeholder={t('visiting.places.bringPlaceholder')}
             value={bring}
             onChangeText={setBring}

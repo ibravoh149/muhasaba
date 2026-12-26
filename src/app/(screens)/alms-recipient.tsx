@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Alert, KeyboardAvoidingView, Platform, ScrollView, type ScrollViewInstance, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -21,6 +21,9 @@ export default function AlmsRecipientScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const scroll = useRef<ScrollViewInstance>(null);
+  // The last fields sit where the keyboard and the Save bar come up.
+  const showEnd = () => setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 350);
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { data: recipients = [] } = useAlmsRecipients();
   const saveMutation = useSaveAlmsRecipient();
@@ -69,7 +72,13 @@ export default function AlmsRecipientScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={insets.top + IOS_HEADER}
       >
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <ScrollView
+          ref={scroll}
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          showsVerticalScrollIndicator={false}
+        >
           {full ? <ThemedText style={styles.hint}>{t('alms.places.full', { count: ALMS_RECIPIENTS_MAX })}</ThemedText> : null}
           <ThemedInput
             label={t('alms.places.name')}
@@ -92,6 +101,7 @@ export default function AlmsRecipientScreen() {
           <ThemedInput
             label={t('alms.places.accountNumber')}
             accessibilityLabel={t('alms.places.accountNumber')}
+            onFocus={showEnd}
             value={number}
             onChangeText={setNumber}
             maxLength={40}
@@ -102,6 +112,7 @@ export default function AlmsRecipientScreen() {
           <ThemedInput
             label={t('alms.places.accountName')}
             accessibilityLabel={t('alms.places.accountName')}
+            onFocus={showEnd}
             value={accountName}
             onChangeText={setAccountName}
             maxLength={80}

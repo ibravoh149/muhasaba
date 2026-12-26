@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Pressable, type ScrollViewInstance, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { useRouter } from 'expo-router';
@@ -71,6 +71,8 @@ export function AlmsConfig({
   const { t } = useTranslation();
   const router = useRouter();
   const updateMutation = useUpdateDeedCategory();
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const showEnd = () => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 350);
   const saved = (isConfigured ? existingConfig : undefined) as SavedAlms | undefined;
   const savedTimes = Math.floor(Number(saved?.target));
 
@@ -131,6 +133,7 @@ export function AlmsConfig({
     <>
       <GoalConfigShell
         categoryKey="almsGiving"
+        scrollRef={scrollRef}
         footer={
           <ThemedButton
             label={updateMutation.isPending ? '' : t('goalConfig.setTarget')}
@@ -230,7 +233,10 @@ export function AlmsConfig({
               label={t('alms.setup.setTarget')}
               description={t('alms.setup.setTargetHint')}
               selected={wantsAmount}
-              onPress={() => setWantsAmount(true)}
+              onPress={() => {
+                setWantsAmount(true);
+                showEnd();
+              }}
             />
           </View>
           {wantsAmount ? (
@@ -239,6 +245,7 @@ export function AlmsConfig({
                 <ThemedInput
                   containerStyle={styles.currency}
                   accessibilityLabel={t('alms.setup.currency')}
+                  onFocus={showEnd}
                   value={currency}
                   onChangeText={(text) => setCurrency(text.replace(/[^A-Za-z]/g, '').toUpperCase())}
                   maxLength={3}
@@ -249,6 +256,7 @@ export function AlmsConfig({
                 <ThemedInput
                   containerStyle={styles.amount}
                   accessibilityLabel={t('alms.amount')}
+                  onFocus={showEnd}
                   placeholder={t('alms.amount')}
                   value={amountText}
                   onChangeText={setAmountText}
