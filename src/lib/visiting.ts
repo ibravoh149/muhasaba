@@ -58,3 +58,35 @@ export function dateOfKey(key: string): Date {
   const [y, m, d] = key.split('-').map(Number);
   return new Date(y, m - 1, d);
 }
+
+const sameVisit = (a: Visit, b: Visit) =>
+  a.kind === b.kind && a.contact_id === b.contact_id && a.place_id === b.place_id && a.title === b.title;
+
+/** What is in `from` and not in `other`, counting repeats. */
+export function visitsWithout(from: Visit[], other: Visit[]): Visit[] {
+  const left = [...other];
+  return from.filter((visit) => {
+    const at = left.findIndex((o) => sameVisit(o, visit));
+    if (at === -1) return true;
+    left.splice(at, 1);
+    return false;
+  });
+}
+
+/**
+ * A save made on top of one still waiting to be sent: the change made on screen (from `was`
+ * to `visits`) is applied to the waiting list, and the result starts from where the waiting
+ * one did. Right whether the screen showed the waiting list or a fresh copy from the server.
+ */
+export function onTopOfWaiting(
+  waiting: { visits: Visit[]; was: Visit[] },
+  next: { visits: Visit[]; was: Visit[] },
+): { visits: Visit[]; was: Visit[] } {
+  const added = visitsWithout(next.visits, next.was);
+  const removed = visitsWithout(next.was, next.visits);
+  return {
+    visits: [...visitsWithout(waiting.visits, removed), ...added],
+    // A removed visit the waiting save never held is on the server only: naming it in `was` takes it out there.
+    was: [...waiting.was, ...visitsWithout(removed, waiting.visits)],
+  };
+}

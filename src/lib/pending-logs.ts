@@ -6,6 +6,7 @@ import { isAxiosError } from 'axios';
 import type { LogDeedPayload } from '@/types/deed';
 
 import { api } from './api';
+import { asVisits, onTopOfWaiting } from './visiting';
 
 const STORAGE_KEY = 'pending-logs-v1';
 const LOG_TIMEOUT_MS = 15_000;
@@ -66,10 +67,25 @@ export function postLog(payload: LogDeedPayload) {
   return api.post('/users-deeds/log', payload, { timeout: LOG_TIMEOUT_MS });
 }
 
+/**
+ * A visiting log says what it started from (`was`). A waiting log for the same day never
+ * reached the server, so the newer one is that waiting log with the new change on top.
+ */
+export async function fromWaitingStart(payload: LogDeedPayload): Promise<LogDeedPayload> {
+  await load();
+  const waiting = pending.find((p) => sameEntry(p, payload))?.value as { was?: unknown } | null | undefined;
+  if (!Array.isArray(waiting?.was) || !payload.value || !Array.isArray(payload.value.was)) return payload;
+  const merged = onTopOfWaiting(
+    { visits: asVisits(waiting), was: asVisits({ visits: waiting.was }) },
+    { visits: asVisits(payload.value), was: asVisits({ visits: payload.value.was }) },
+  );
+  return { ...payload, value: { ...payload.value, ...merged } };
+}
+
 /** Keeps a log on the phone until the server can be reached. A newer log for the same goal and day replaces the older one. */
 export async function queueLog(payload: LogDeedPayload) {
-  await load();
-  pending = [...pending.filter((p) => !sameEntry(p, payload)), payload];
+  const next = await fromWaitingStart(payload);
+  pending = [...pending.filter((p) => !sameEntry(p, payload)), next];
   await save();
 }
 

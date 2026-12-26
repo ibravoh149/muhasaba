@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { CHALLENGE_KEY, CHALLENGE_LISTS_KEY } from '@/hooks/use-challenges';
-import { dropPendingLog, isTemporaryFailure, pendingLogsSettled, postLog, queueLog } from '@/lib/pending-logs';
+import { dropPendingLog, fromWaitingStart, isTemporaryFailure, pendingLogsSettled, postLog, queueLog } from '@/lib/pending-logs';
 import type { DailySummary, LogDeedPayload } from '@/types/deed';
 
 export type { LogDeedPayload } from '@/types/deed';
@@ -14,7 +14,7 @@ export function useLogActivity() {
     mutationFn: async (payload: LogDeedPayload): Promise<LogResult> => {
       await pendingLogsSettled();
       try {
-        await postLog(payload);
+        await postLog(await fromWaitingStart(payload));
         await dropPendingLog(payload);
         return { queued: false };
       } catch (error) {
