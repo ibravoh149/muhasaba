@@ -19,6 +19,7 @@ import { AlmsPlaces } from "@/components/alms/alms-places";
 import { BottomSheet } from "@/components/bottom-sheet";
 import { DailySummarySheet } from "@/components/daily-summary-sheet";
 import { CATEGORY_IMAGES } from "@/components/goal-config/category-images";
+import { HintedScrollView } from "@/components/more-below";
 import { Appear, PressableScale } from "@/components/motion";
 import { ProgressBar } from "@/components/progress-bar";
 import { ThemedButton } from "@/components/themed-button";
@@ -231,7 +232,7 @@ export default function GoalDetailScreen() {
         options={{ title: t(`goals.${categoryKey}`), headerRight: renderGoalMenuButton }}
       />
 
-      <ScrollView
+      <HintedScrollView
         style={styles.flex}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
@@ -352,7 +353,7 @@ export default function GoalDetailScreen() {
             ))}
           </View>
         ) : null}
-      </ScrollView>
+      </HintedScrollView>
 
       {/* Sticky footer */}
       <View style={styles.footer}>

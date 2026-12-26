@@ -1,10 +1,11 @@
-import { type ReactNode, type RefObject } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, type ScrollViewInstance, StyleSheet, View } from 'react-native';
+import { type ReactNode, type RefObject, useState } from 'react';
+import { KeyboardAvoidingView, Platform, type ScrollViewInstance, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { Image } from 'expo-image';
 import { Stack } from 'expo-router';
 
+import { HintedScrollView } from '@/components/more-below';
 import { Palette, Spacing } from '@/constants/theme';
 
 import { CATEGORY_IMAGES } from './category-images';
@@ -22,12 +23,14 @@ export function GoalConfigShell({
 }>) {
   const { t } = useTranslation();
   const heroImage = CATEGORY_IMAGES[categoryKey];
+  const [footerHeight, setFooterHeight] = useState(0);
 
   return (
     <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <Stack.Screen options={{ title: t(`goals.${categoryKey}`) }} />
-      <ScrollView
-        ref={scrollRef}
+      <HintedScrollView
+        scrollRef={scrollRef}
+        bottomInset={footerHeight}
         style={styles.screen}
         contentContainerStyle={styles.screenContent}
         keyboardShouldPersistTaps="handled"
@@ -36,8 +39,10 @@ export function GoalConfigShell({
       >
         {!!heroImage && <Image source={heroImage} style={styles.heroImage} contentFit="cover" />}
         {children}
-      </ScrollView>
-      <View style={styles.footer}>{footer}</View>
+      </HintedScrollView>
+      <View style={styles.footer} onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}>
+        {footer}
+      </View>
     </KeyboardAvoidingView>
   );
 }

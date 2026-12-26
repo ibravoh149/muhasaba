@@ -4,7 +4,6 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   View,
 } from "react-native";
@@ -12,6 +11,7 @@ import { useTranslation } from "react-i18next";
 
 import { Ionicons } from "@expo/vector-icons";
 
+import { HintedScrollView } from "@/components/more-below";
 import { DatePickerSheet } from "@/components/questionnaire/date-picker-sheet";
 import { SelectOption } from "@/components/select-option";
 import { ThemedButton } from "@/components/themed-button";
@@ -79,6 +79,7 @@ export function QuestionnaireShell({
   const { t } = useTranslation();
   const calendarType = useCalendarPreference();
   const [datePickerVisible, setDatePickerVisible] = useState(false);
+  const [footerHeight, setFooterHeight] = useState(0);
   const [today] = useState(() => new Date());
 
   const resolvedDate = selectedDate ?? new Date();
@@ -123,19 +124,21 @@ export function QuestionnaireShell({
       style={styles.flex}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
-      <ScrollView
+      <HintedScrollView
+        bottomInset={footerHeight}
         style={styles.screen}
         contentContainerStyle={[styles.content, aboveSave ? styles.contentAboveSave : null]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         stickyHeaderIndices={pinned ? [1] : undefined}
       >
         {pinned ? <View style={styles.block}>{head}</View> : head}
         {pinned ? <View style={styles.sticky}>{stickyHeader}</View> : null}
         {pinned ? <View style={styles.block}>{children}</View> : !isExempt && children}
-      </ScrollView>
+      </HintedScrollView>
 
-      <View style={styles.footer}>
+      <View style={styles.footer} onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}>
         {isExempt ? null : aboveSave}
         {footer ?? (
           <ThemedButton
