@@ -31,6 +31,7 @@ export function VisitingQuestionnaire({
   const { retryRestore, user } = useAuth();
 
   const [visits, setVisits] = useState<Visit[]>([]);
+  const [loaded, setLoaded] = useState<Visit[]>([]);
   const [draft, setDraft] = useState<VisitDraft>(EMPTY_VISIT);
   const [noVisit, setNoVisit] = useState(false);
   const [phase, setPhase] = useState<Phase>('form');
@@ -42,6 +43,7 @@ export function VisitingQuestionnaire({
 
   useLoggedEntry(dateKey, config?.category_id.id, (entry) => {
     const saved = asVisits(entry?.value);
+    setLoaded(saved);
     setVisits(saved);
     setDraft(EMPTY_VISIT);
     setNoVisit(!!entry?.value && saved.length === 0);
@@ -70,7 +72,8 @@ export function VisitingQuestionnaire({
         category_id: config?.category_id.id ?? '',
         user_deed_config_id: configId,
         date: dateKey,
-        value: { visits: noVisit ? [] : all },
+        // `was` lets the server apply only what changed here, so a visit added elsewhere meanwhile is kept.
+        value: { visits: noVisit ? [] : all, was: loaded },
       },
       {
         onSuccess: () => {
