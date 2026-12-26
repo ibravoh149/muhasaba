@@ -10,6 +10,7 @@ import { AlmsConfig } from '@/components/goal-config/alms-config';
 import { CATEGORY_IMAGES } from '@/components/goal-config/category-images';
 import { FastingConfig } from '@/components/goal-config/fasting-config';
 import { JumaatConfig } from '@/components/goal-config/jumaat-config';
+import { KindnessConfig } from '@/components/goal-config/kindness-config';
 import { KinshipConfig } from '@/components/goal-config/kinship-config';
 import { LearningConfig } from '@/components/goal-config/learning-config';
 import { PrayerPickerConfig } from '@/components/goal-config/prayer-picker';
@@ -95,6 +96,9 @@ export default function GoalConfigScreen() {
       break;
     case 'almsGiving':
       content = <AlmsConfig configId={categoryId} existingConfig={existingConfig} isConfigured={!!goal?.isConfigured} />;
+      break;
+    case 'kindness':
+      content = <KindnessConfig configId={categoryId} existingConfig={existingConfig} />;
       break;
     case 'visitation':
       content = <VisitingConfig configId={categoryId} existingConfig={existingConfig} />;

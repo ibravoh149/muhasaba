@@ -52,6 +52,16 @@ type UpdateCategoryPayload =
       };
     })
   | (BasePayload & {
+      key: 'kindness';
+      kindness: {
+        frequency: DeedFrequency;
+        target?: number;
+        period?: 'week' | 'month';
+        target_days?: string[];
+        acts: string[];
+      };
+    })
+  | (BasePayload & {
       key: 'visitation';
       visitation: { target: number; period: 'week' | 'month'; overdue: 'roll' | 'drop' };
     })

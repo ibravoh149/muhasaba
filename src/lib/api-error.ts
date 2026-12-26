@@ -33,6 +33,7 @@ const ERROR_MAP: Record<string, string> = {
   'visit-plan-date-invalid': 'errors.visitPlanDateInvalid',
   'visit-log-invalid': 'errors.visitLogInvalid',
   'alms-log-invalid': 'errors.almsLogInvalid',
+  'kindness-log-invalid': 'errors.kindnessLogInvalid',
   'alms-recipient-not-found': 'errors.almsRecipientNotFound',
   'too-many-alms-recipients': 'errors.tooManyAlmsRecipients',
   'goal-not-active-that-day': 'errors.goalNotActiveThatDay',

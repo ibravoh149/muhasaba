@@ -9,6 +9,7 @@ import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
 import { useDailySummary } from '@/hooks/use-daily-summary';
 import { formatMinutes } from '@/lib/format-duration';
+import { asActs } from '@/lib/kindness';
 import { flipInRtl } from '@/lib/rtl';
 import { asVisits, VISIT_KINDS } from '@/lib/visiting';
 import type { DailySummaryCategory } from '@/types/deed';
@@ -126,6 +127,28 @@ function LoggedDetail({ value }: Readonly<{ value: Record<string, unknown> }>) {
             </ThemedText>
           </View>
         ))}
+      </View>
+    );
+  }
+
+  if (Array.isArray(value.acts)) {
+    const acts = asActs(value.acts);
+    return (
+      <View style={styles.detailSection}>
+        {acts.length === 0 ? (
+          <View style={styles.detailRow}>
+            <ThemedText style={[styles.detailKey, styles.detailKeyAsIs]}>{t('goals.kindness')}</ThemedText>
+            <ThemedText style={styles.detailVal}>{t('kindness.noneShort')}</ThemedText>
+          </View>
+        ) : (
+          <View style={styles.prayerChips}>
+            {acts.map((act) => (
+              <View key={act} style={styles.prayerChip}>
+                <ThemedText style={styles.prayerChipText}>{t(`kindness.acts.${act}`)}</ThemedText>
+              </View>
+            ))}
+          </View>
+        )}
       </View>
     );
   }

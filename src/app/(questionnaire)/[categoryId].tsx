@@ -6,6 +6,7 @@ import { AdhkarQuestionnaire } from "@/components/questionnaire/adhkar-questionn
 import { AlmsQuestionnaire } from "@/components/questionnaire/alms-questionnaire";
 import { FastingQuestionnaire } from "@/components/questionnaire/fasting-questionnaire";
 import { JumaatQuestionnaire } from "@/components/questionnaire/jumaat-questionnaire";
+import { KindnessQuestionnaire } from "@/components/questionnaire/kindness-questionnaire";
 import { KinshipQuestionnaire } from "@/components/questionnaire/kinship-questionnaire";
 import { LearningQuestionnaire } from "@/components/questionnaire/learning-questionnaire";
 import { PrayerQuestionnaire } from "@/components/questionnaire/prayer-questionnaire";
@@ -56,6 +57,9 @@ export default function QuestionnaireScreen() {
         break;
       case "almsGiving":
         content = <AlmsQuestionnaire configId={categoryId} config={config} />;
+        break;
+      case "kindness":
+        content = <KindnessQuestionnaire configId={categoryId} config={config} />;
         break;
       case "visitation":
         content = <VisitingQuestionnaire configId={categoryId} config={config} />;

@@ -18,6 +18,7 @@ export const CONFIGURABLE_GOALS: readonly string[] = [
   'kinship',
   'almsGiving',
   'visitation',
+  'kindness',
 ];
 
 const FARD_COUNT = 5;
@@ -86,7 +87,9 @@ export function describeTarget(
       const people = Math.floor(Number(config.target));
       return people > 0 ? `${t('kinship.people', { count: people })} · ${schedule(config, t, language)}` : null;
     }
+    case 'kindness':
     case 'almsGiving': {
+      if (key === 'kindness' && (!Array.isArray(config.acts) || config.acts.length === 0)) return null;
       if (config.frequency === 'count') {
         const times = Math.floor(Number(config.target));
         const period = config.period === 'week' ? 'week' : 'month';
