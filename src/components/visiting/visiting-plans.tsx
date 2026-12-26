@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { useRouter } from 'expo-router';
@@ -51,7 +51,12 @@ export function VisitingPlans() {
             <Pressable
               style={styles.tick}
               disabled={done.isPending}
-              onPress={() => done.mutate(plan.id, { onError: alertLogNotSaved })}
+              onPress={() =>
+                Alert.alert(t('visiting.plans.doneAsk', { name: plan.title }), t('visiting.plans.doneHint'), [
+                  { text: t('common.cancel'), style: 'cancel' },
+                  { text: t('visiting.plans.doneYes'), onPress: () => done.mutate(plan.id, { onError: alertLogNotSaved }) },
+                ])
+              }
               hitSlop={8}
               accessibilityRole="button"
               accessibilityLabel={t('visiting.plans.markDone', { name: plan.title })}
