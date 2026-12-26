@@ -52,6 +52,7 @@ export function QuestionnaireShell({
   canSubmit = false,
   selectedDate,
   onDateChange,
+  startDate,
   footer,
   intro,
   stickyHeader,
@@ -67,6 +68,8 @@ export function QuestionnaireShell({
   canSubmit?: boolean;
   selectedDate?: Date;
   onDateChange?: (date: Date) => void;
+  /** The goal's first day: earlier days cannot be picked. */
+  startDate?: Date;
   footer?: ReactNode;
   intro?: ReactNode;
   stickyHeader?: ReactNode;
@@ -76,6 +79,7 @@ export function QuestionnaireShell({
   const { t } = useTranslation();
   const calendarType = useCalendarPreference();
   const [datePickerVisible, setDatePickerVisible] = useState(false);
+  const [today] = useState(() => new Date());
 
   const resolvedDate = selectedDate ?? new Date();
   const dateLabel = formatChipDate(resolvedDate, calendarType);
@@ -150,6 +154,8 @@ export function QuestionnaireShell({
           selectedDate={resolvedDate}
           onSelect={onDateChange ?? (() => {})}
           calendarType={calendarType}
+          minDate={startDate}
+          maxDate={startDate ? today : undefined}
         />
       )}
     </KeyboardAvoidingView>

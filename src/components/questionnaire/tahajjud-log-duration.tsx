@@ -32,6 +32,7 @@ import { useToday } from "@/hooks/use-today";
 import type { SupportedLanguage } from "@/i18n";
 import { formatTime } from "@/i18n/formatter";
 import { formatMinutes } from "@/lib/format-duration";
+import { goalStartDay } from "@/lib/goal-start";
 import { alertLogNotSaved } from "@/lib/log-error";
 import { nextDayKey } from "@/lib/next-day";
 import { flipInRtl } from "@/lib/rtl";
@@ -200,6 +201,7 @@ export function TahajjudLogDuration({
         canSubmit={canSubmit}
         selectedDate={selectedDate}
         onDateChange={setSelectedDate}
+        startDate={goalStartDay(config)}
       >
         {isTimerActiveForDate && (
           <InfoCard

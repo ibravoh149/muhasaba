@@ -20,6 +20,7 @@ import { useDailySummary } from '@/hooks/use-daily-summary';
 import { useToday } from '@/hooks/use-today';
 import { ADHKAR_ICONS, type AdhkarSetKey, chosenSets, setForHour } from '@/lib/adhkar';
 import { finishedCount, saidCounts } from '@/lib/adhkar-progress';
+import { goalStartDay } from '@/lib/goal-start';
 import { alertLogNotSaved } from '@/lib/log-error';
 import { flipInRtl } from '@/lib/rtl';
 import type { UserDeedConfig } from '@/types/deed';
@@ -135,6 +136,7 @@ export function AdhkarQuestionnaire({
       canSubmit={noneSelected || selected.size > 0}
       selectedDate={selectedDate}
       onDateChange={setSelectedDate}
+      startDate={goalStartDay(config)}
     >
       <View style={styles.section}>
         <View style={styles.sectionHeader}>

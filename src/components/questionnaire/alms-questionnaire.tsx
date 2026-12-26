@@ -15,6 +15,7 @@ import { useLogActivity } from '@/hooks/use-activity-log';
 import { useAlmsRecipients } from '@/hooks/use-alms';
 import { useLoggedEntry } from '@/hooks/use-logged-entry';
 import { ALMS_KINDS, type AlmsKind, deviceCurrency, parseAmount } from '@/lib/alms';
+import { goalStartDay } from '@/lib/goal-start';
 import { alertLogNotSaved } from '@/lib/log-error';
 import type { UserDeedConfig } from '@/types/deed';
 
@@ -134,6 +135,7 @@ export function AlmsQuestionnaire({
       canSubmit={canSubmit}
       selectedDate={selectedDate}
       onDateChange={setSelectedDate}
+      startDate={goalStartDay(config)}
     >
       <View style={styles.section}>
         <ThemedText style={styles.question}>{t('alms.log.question')}</ThemedText>

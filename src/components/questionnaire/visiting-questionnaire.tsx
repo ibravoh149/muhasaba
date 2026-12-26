@@ -15,6 +15,7 @@ import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/th
 import { useAuth } from '@/context/auth';
 import { useLogActivity } from '@/hooks/use-activity-log';
 import { useLoggedEntry } from '@/hooks/use-logged-entry';
+import { goalStartDay } from '@/lib/goal-start';
 import { alertLogNotSaved } from '@/lib/log-error';
 import { asVisits, dateKeyOf, type Visit, VISITS_A_DAY_MAX } from '@/lib/visiting';
 import type { UserDeedConfig } from '@/types/deed';
@@ -99,6 +100,7 @@ export function VisitingQuestionnaire({
       canSubmit={canSubmit}
       selectedDate={selectedDate}
       onDateChange={setSelectedDate}
+      startDate={goalStartDay(config)}
     >
       <View style={styles.section}>
         <ThemedText style={styles.question}>{t('visiting.log.question')}</ThemedText>

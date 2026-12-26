@@ -31,6 +31,8 @@ export type UserDeedConfig = {
   config: Record<string, unknown>;
   progress?: DeedProgress;
   paused_at?: string | null;
+  activated_at?: string | null;
+  activation_periods?: { activated_at: string; deactivated_at: string | null }[];
 };
 
 export type DeedStatus = 'completed' | 'exempt';

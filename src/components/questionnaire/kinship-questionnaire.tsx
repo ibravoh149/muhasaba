@@ -19,6 +19,7 @@ import { useDailySummary } from '@/hooks/use-daily-summary';
 import { type KinContact, useKinContacts, useKinGroups, useKinToday } from '@/hooks/use-kinship';
 import { useToday } from '@/hooks/use-today';
 import { mayHaveWhatsApp } from '@/lib/device-extras';
+import { goalStartDay } from '@/lib/goal-start';
 import {
   filterKin,
   initialOf,
@@ -337,6 +338,7 @@ export function KinshipQuestionnaire({
       canSubmit={noneSelected || reachedCount > 0}
       selectedDate={selectedDate}
       onDateChange={setSelectedDate}
+      startDate={goalStartDay(config)}
       intro={intro}
       stickyHeader={filter}
       aboveSave={pill}

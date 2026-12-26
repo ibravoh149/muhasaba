@@ -18,6 +18,7 @@ import { useAuth } from "@/context/auth";
 import { useQuranSession } from "@/context/quran-session-context";
 import { useLogActivity } from "@/hooks/use-activity-log";
 import { useLoggedEntry } from "@/hooks/use-logged-entry";
+import { goalStartDay } from "@/lib/goal-start";
 import { alertLogNotSaved } from "@/lib/log-error";
 import { flipInRtl } from "@/lib/rtl";
 import type { UserDeedConfig } from "@/types/deed";
@@ -270,6 +271,7 @@ export function QuranQuestionnaire({
       canSubmit={canSubmit}
       selectedDate={selectedDate}
       onDateChange={setSelectedDate}
+      startDate={goalStartDay(config)}
     >
       <ReadQuranButton configId={configId} config={config} />
 

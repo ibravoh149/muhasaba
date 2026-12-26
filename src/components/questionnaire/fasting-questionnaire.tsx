@@ -16,6 +16,7 @@ import { Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
 import { useLogActivity } from '@/hooks/use-activity-log';
 import { useLoggedEntry } from '@/hooks/use-logged-entry';
+import { goalStartDay } from '@/lib/goal-start';
 import { alertLogNotSaved } from '@/lib/log-error';
 import type { UserDeedConfig } from '@/types/deed';
 
@@ -91,6 +92,7 @@ export function FastingQuestionnaire({
       canSubmit={answer !== null}
       selectedDate={selectedDate}
       onDateChange={setSelectedDate}
+      startDate={goalStartDay(config)}
     >
       <View style={styles.section}>
         <ThemedText style={styles.question}>{t('questionnaire.fasting.question')}</ThemedText>
