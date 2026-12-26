@@ -44,6 +44,7 @@ export async function refreshTokens(
 
 /** True only when the server itself says the session is no longer valid. A busy or failing server says nothing about it. */
 export function isSessionRejected(error: unknown): boolean {
+  if (error instanceof SessionExpiredError) return true;
   if (!axios.isAxiosError(error)) return false;
   const status = error.response?.status;
   return status === 401 || status === 403;
@@ -79,7 +80,7 @@ api.interceptors.request.use(async (config) => {
 // refreshes would all but the first be rejected and sign the user out.
 let _refreshing: Promise<string> | null = null;
 
-function refreshAccessToken(): Promise<string> {
+export function refreshAccessToken(): Promise<string> {
   _refreshing ??= (async () => {
     const refreshToken = await SecureStore.getItemAsync(REFRESH_TOKEN_KEY);
     if (!refreshToken) throw new SessionExpiredError();

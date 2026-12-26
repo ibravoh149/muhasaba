@@ -8,7 +8,7 @@ import { isAxiosError } from 'axios';
 
 import { useLanguage } from '@/context/language';
 import { isSupportedLanguage, SupportedLanguage } from '@/i18n';
-import { api, isSessionRejected, PENDING_ACCESS_TOKEN, REFRESH_TOKEN_KEY, refreshTokens, setAccessToken, setOnUnauthorized } from '@/lib/api';
+import { api, isSessionRejected, PENDING_ACCESS_TOKEN, REFRESH_TOKEN_KEY, refreshAccessToken, setAccessToken, setOnUnauthorized } from '@/lib/api';
 import { clearStreamedBooks } from '@/lib/book-downloads';
 import { setReachable } from '@/lib/connection';
 import { unregisterPushToken } from '@/lib/notifications';
@@ -225,9 +225,8 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
 
     // ── Step 2: network — may fail independently of token validity ──
     try {
-      const tokens = await refreshTokens(refreshToken);
-      setAccessToken(tokens.access_token);
-      await saveRefreshToken(tokens.refresh_token);
+      // Through the shared single refresh: a request that got a 401 first may be refreshing already.
+      const accessToken = await refreshAccessToken();
       const profile = await fetchProfile();
 
       if (profile?.language && isSupportedLanguage(profile.language)) {
@@ -244,7 +243,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
 
       dispatch({
         type: 'RESTORE_TOKEN',
-        accessToken: tokens.access_token,
+        accessToken,
         user: profile?.user,
         hasOnboarded,
         setupCompleted: profile?.setupCompleted ?? false,
