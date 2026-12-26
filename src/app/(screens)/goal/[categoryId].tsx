@@ -15,6 +15,7 @@ import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 
 import { ActivityHeatmap } from "@/components/activity-heatmap";
+import { AlmsPlaces } from "@/components/alms/alms-places";
 import { BottomSheet } from "@/components/bottom-sheet";
 import { DailySummarySheet } from "@/components/daily-summary-sheet";
 import { CATEGORY_IMAGES } from "@/components/goal-config/category-images";
@@ -22,6 +23,7 @@ import { Appear, PressableScale } from "@/components/motion";
 import { ProgressBar } from "@/components/progress-bar";
 import { ThemedButton } from "@/components/themed-button";
 import { ThemedText } from "@/components/themed-text";
+import { VisitingPlans } from "@/components/visiting/visiting-plans";
 import {
   BorderRadius,
   Fonts,
@@ -33,6 +35,7 @@ import { useCategoryMonthlyActivity } from "@/hooks/use-activity";
 import { useDailySummary } from "@/hooks/use-daily-summary";
 import { useSetDeedCategoryPaused, useUserDeedConfigs } from "@/hooks/use-deed-configs";
 import { useToday } from "@/hooks/use-today";
+import { isCountGoal, money } from "@/lib/alms";
 import { describeTarget } from "@/lib/goal-target";
 import { alertChangeNotSaved } from "@/lib/log-error";
 
@@ -144,7 +147,12 @@ export default function GoalDetailScreen() {
   const goalImage = CATEGORY_IMAGES[categoryKey];
   const progress = config.progress?.percentage ?? 0;
   const todayEntry = todaySummary?.categories.find((c) => c.category.id === config.category_id.id);
-  const notDueToday = config.isConfigured && !!todayEntry && !todayEntry.was_expected && todayEntry.status == null;
+  const countGoal = config.isConfigured && isCountGoal(config.config);
+  const notDueToday =
+    config.isConfigured && !countGoal && !!todayEntry && !todayEntry.was_expected && todayEntry.status == null;
+  const period = config.progress?.period ?? "month";
+  const amount = config.progress?.amount;
+  const logPath = `/(questionnaire)/${categoryId}?categoryKey=${categoryKey}` as const;
 
   const switcherItems = (configs ?? []).map((c) => ({
     id: c.id,
@@ -256,12 +264,22 @@ export default function GoalDetailScreen() {
 
           <View style={styles.goalStats}>
             <View style={styles.pctRow}>
-              <ThemedText style={styles.bigPct}>{progress}%</ThemedText>
+              <ThemedText style={styles.bigPct}>
+                {countGoal
+                  ? t("goals.countOf", { done: config.progress?.completed ?? 0, total: config.progress?.expected ?? 0 })
+                  : `${progress}%`}
+              </ThemedText>
               <ThemedText style={styles.muted}>
-                {t(monthDays == null ? "goalDetail.thisMonth" : "goalDetail.soFarThisMonth")}
+                {countGoal
+                  ? t(`alms.this_${period}`)
+                  : t(monthDays == null ? "goalDetail.thisMonth" : "goalDetail.soFarThisMonth")}
               </ThemedText>
             </View>
-            {daysLogged == null ? null : monthDays == null ? (
+            {countGoal ? (
+              daysLeft ? (
+                <ThemedText style={styles.muted}>{t("goalDetail.monthLeft", { left: daysLeft })}</ThemedText>
+              ) : null
+            ) : daysLogged == null ? null : monthDays == null ? (
               <ThemedText style={styles.muted}>{t("stats.daysLogged", { count: daysLogged })}</ThemedText>
             ) : (
               <View style={styles.monthCount}>
@@ -275,7 +293,32 @@ export default function GoalDetailScreen() {
             )}
           </View>
           <ProgressBar progress={progress} height={6} fillColor={Palette.primaryShade3} />
+          {amount ? (
+            <>
+              <View style={styles.goalDivider} />
+              <View style={styles.goalStats}>
+                <View style={styles.pctRow}>
+                  <ThemedText style={styles.amountGiven}>{money(amount.given, amount.currency, i18n.language)}</ThemedText>
+                  <ThemedText style={styles.muted}>
+                    {t("alms.ofAmount", { amount: money(amount.target, amount.currency, i18n.language) })}
+                  </ThemedText>
+                </View>
+                <ThemedText style={styles.muted}>{t(`alms.this_${amount.period}`)}</ThemedText>
+              </View>
+              <ProgressBar
+                progress={Math.min(100, Math.round((amount.given / amount.target) * 100))}
+                height={6}
+                fillColor={Palette.accent}
+              />
+            </>
+          ) : null}
         </View>
+
+        {categoryKey === "almsGiving" && config.isConfigured ? (
+          <AlmsPlaces onGiven={(recipientId) => router.push(`${logPath}&recipientId=${recipientId}`)} />
+        ) : null}
+
+        {categoryKey === "visitation" && config.isConfigured ? <VisitingPlans /> : null}
 
         <Appear index={1}>
           <ThemedText style={styles.sectionLabel}>{t("goalDetail.days")}</ThemedText>
@@ -340,7 +383,7 @@ export default function GoalDetailScreen() {
           </>
         ) : (
           <ThemedButton
-            label={t(config.isConfigured ? "goalDetail.logToday" : "goals.setUp")}
+            label={t(!config.isConfigured ? "goals.setUp" : categoryKey === "visitation" ? "visiting.log.madeVisit" : "goalDetail.logToday")}
             onPress={() =>
               config.isConfigured
                 ? router.push(`/(questionnaire)/${categoryId}?categoryKey=${categoryKey}`)
@@ -402,6 +445,7 @@ const styles = StyleSheet.create({
   monthCount: { alignItems: "flex-end" },
   pctRow: { flexDirection: "row", alignItems: "baseline", gap: Spacing.sm },
   bigPct: { fontFamily: Fonts.bold, fontSize: 28, lineHeight: 34, color: Palette.white },
+  amountGiven: { fontFamily: Fonts.bold, fontSize: FontSizes.lg, lineHeight: 26, color: Palette.white },
   muted: { fontFamily: Fonts.regular, fontSize: FontSizes.xs, lineHeight: 16, color: Palette.base400 },
   sectionLabel: {
     fontFamily: Fonts.medium,

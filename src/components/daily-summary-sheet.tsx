@@ -10,6 +10,7 @@ import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/th
 import { useDailySummary } from '@/hooks/use-daily-summary';
 import { formatMinutes } from '@/lib/format-duration';
 import { flipInRtl } from '@/lib/rtl';
+import { asVisits } from '@/lib/visiting';
 import type { DailySummaryCategory } from '@/types/deed';
 
 type DayMeta = { color: string; dayKey: string; msgKey: string };
@@ -46,7 +47,7 @@ function formatDetailValue(v: unknown): string {
 
 
 function LoggedDetail({ value }: Readonly<{ value: Record<string, unknown> }>) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   function formatEntry(key: string, v: unknown): string {
     if (key === 'duration' && typeof v === 'number') return formatMinutes(t, v);
@@ -99,6 +100,53 @@ function LoggedDetail({ value }: Readonly<{ value: Record<string, unknown> }>) {
             </View>
           ))}
         </View>
+      </View>
+    );
+  }
+
+  if (Array.isArray(value.visits)) {
+    const visits = asVisits(value);
+    return (
+      <View style={styles.detailSection}>
+        {visits.length === 0 ? (
+          <View style={styles.detailRow}>
+            <ThemedText style={styles.detailKey}>{t('visiting.visited')}</ThemedText>
+            <ThemedText style={styles.detailVal}>{t('alms.gaveNo')}</ThemedText>
+          </View>
+        ) : null}
+        {visits.map((visit, index) => (
+          <View key={`${index}-${visit.title}`} style={styles.detailRow}>
+            <ThemedText style={styles.detailKey}>{t(`visiting.kinds.${visit.kind}`)}</ThemedText>
+            <ThemedText style={styles.detailVal}>{visit.title ?? ''}</ThemedText>
+          </View>
+        ))}
+      </View>
+    );
+  }
+
+  if (typeof value.gave === 'boolean') {
+    const kinds = Array.isArray(value.kinds) ? (value.kinds as string[]) : [];
+    return (
+      <View style={styles.detailSection}>
+        <View style={styles.detailRow}>
+          <ThemedText style={styles.detailKey}>{t('alms.gaveLabel')}</ThemedText>
+          <ThemedText style={styles.detailVal}>{t(value.gave ? 'alms.gaveYes' : 'alms.gaveNo')}</ThemedText>
+        </View>
+        {kinds.length > 0 && (
+          <View style={styles.prayerChips}>
+            {kinds.map((kind) => (
+              <View key={kind} style={styles.prayerChip}>
+                <ThemedText style={styles.prayerChipText}>{t(`alms.kinds.${kind}`, { defaultValue: kind })}</ThemedText>
+              </View>
+            ))}
+          </View>
+        )}
+        {typeof value.amount === 'number' ? (
+          <View style={styles.detailRow}>
+            <ThemedText style={styles.detailKey}>{t('alms.amount')}</ThemedText>
+            <ThemedText style={styles.detailVal}>{value.amount.toLocaleString(i18n.language)}</ThemedText>
+          </View>
+        ) : null}
       </View>
     );
   }
@@ -170,6 +218,16 @@ function SingleGoal({ item, isToday }: Readonly<{ item: DailySummaryCategory | u
   if (item.status === 'exempt') status = t('dashboard.statusExempt');
   else if (item.status !== null) status = t('dashboard.groupLogged');
   const hasDetail = item.value !== null && Object.keys(item.value).length > 0;
+
+  // A goal met a number of times a week or month has no set days: every log is a real one.
+  if (!item.was_expected && item.target_snapshot?.frequency === 'count') {
+    return (
+      <>
+        <ThemedText style={styles.scoreCount}>{t('dashboard.groupLogged')}</ThemedText>
+        {hasDetail ? <LoggedDetail value={item.value!} /> : null}
+      </>
+    );
+  }
 
   if (!item.was_expected) {
     return (
@@ -306,12 +364,17 @@ export function DailySummarySheet({
 
   const isToday = date === todayKey();
   const allRows = data?.categories ?? [];
-  const loggedRows = allRows.filter((c) => c.was_expected && c.status !== null);
+  const countLog = (c: (typeof allRows)[number]) =>
+    !c.was_expected && c.status !== null && c.target_snapshot?.frequency === 'count';
+  const dueLogged = allRows.filter((c) => c.was_expected && c.status !== null);
+  const loggedRows = allRows.filter((c) => (c.was_expected && c.status !== null) || countLog(c));
   const openRows = allRows.filter((c) => c.was_expected && c.status === null);
+
+  const nothingDue = dueLogged.length + openRows.length === 0;
 
   const rows = filterCategoryId
     ? (data?.categories ?? []).filter(c => c.category.id === filterCategoryId)
-    : (data?.categories ?? []).filter(c => c.was_expected);
+    : allRows.filter((c) => c.was_expected || countLog(c));
 
   return (
     <BottomSheet
@@ -341,14 +404,16 @@ export function DailySummarySheet({
               <View style={styles.scoreSection}>
                 {isLoading ? (
                   <ThemedText style={styles.loadingText}>{t('dashboard.loading')}</ThemedText>
+                ) : nothingDue && loggedRows.length > 0 ? (
+                  <ThemedText style={styles.scoreCount}>{t('dashboard.noActivityThisDay')}</ThemedText>
                 ) : (
                   <>
                     <View style={styles.scoreRow}>
                       <ThemedText style={styles.bigPct}>{combinedPct ?? 0}%</ThemedText>
                       <ThemedText style={styles.scoreCount}>
                         {t('dashboard.goalsLogged', {
-                          done: loggedRows.length,
-                          total: loggedRows.length + openRows.length,
+                          done: dueLogged.length,
+                          total: dueLogged.length + openRows.length,
                         })}
                       </ThemedText>
                     </View>

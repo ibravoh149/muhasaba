@@ -42,6 +42,7 @@ import {
 } from "@/hooks/use-deed-configs";
 import { usePullRefresh } from "@/hooks/use-pull-refresh";
 import { useToday } from "@/hooks/use-today";
+import { isCountGoal } from "@/lib/alms";
 import { CONFIGURABLE_GOALS, describeTarget } from "@/lib/goal-target";
 import { toHijri } from "@/lib/hijri";
 import { alertChangeNotSaved } from "@/lib/log-error";
@@ -252,7 +253,7 @@ export default function GoalsScreen() {
                 const day = todayByGoal.get(config.category_id.id);
                 const logged = day?.status != null;
                 const paused = !!config.paused_at;
-                const notDue = paused || (!!day && !day.was_expected && !logged);
+                const notDue = paused || (!!day && !day.was_expected && !logged && !isCountGoal(config.config));
                 const pct = config.progress?.percentage ?? 0;
                 const target = describeTarget(key, config.config, t, i18n.language);
                 return (

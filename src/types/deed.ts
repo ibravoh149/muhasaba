@@ -1,6 +1,7 @@
 export enum DeedFrequency {
   Daily = "daily",
   Weekly = "weekly",
+  Count = "count",
 }
 
 export type DeedCategory = {
@@ -17,6 +18,8 @@ export type DeedProgress = {
   expected: number;
   percentage: number;
   remaining?: number;
+  period?: 'week' | 'month';
+  amount?: { given: number; target: number; period: 'week' | 'month'; currency: string | null };
 };
 
 export type UserDeedConfig = {

@@ -6,6 +6,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
 import { AdhkarConfig } from '@/components/goal-config/adhkar-config';
+import { AlmsConfig } from '@/components/goal-config/alms-config';
 import { CATEGORY_IMAGES } from '@/components/goal-config/category-images';
 import { FastingConfig } from '@/components/goal-config/fasting-config';
 import { JumaatConfig } from '@/components/goal-config/jumaat-config';
@@ -14,6 +15,7 @@ import { LearningConfig } from '@/components/goal-config/learning-config';
 import { PrayerPickerConfig } from '@/components/goal-config/prayer-picker';
 import { QuranConfig } from '@/components/goal-config/quran-config';
 import { TahajjudConfig } from '@/components/goal-config/tahajjud-config';
+import { VisitingConfig } from '@/components/goal-config/visiting-config';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
 import { useUserDeedConfigs } from '@/hooks/use-deed-configs';
@@ -61,7 +63,8 @@ export default function GoalConfigScreen() {
 
   if (!categoryKey || !categoryId || !configs) return null;
 
-  const existingConfig = configs.find((c) => c.id === categoryId)?.config;
+  const goal = configs.find((c) => c.id === categoryId);
+  const existingConfig = goal?.config;
 
   let content: React.ReactNode;
   switch (categoryKey) {
@@ -89,6 +92,12 @@ export default function GoalConfigScreen() {
       break;
     case 'kinship':
       content = <KinshipConfig configId={categoryId} existingConfig={existingConfig} />;
+      break;
+    case 'almsGiving':
+      content = <AlmsConfig configId={categoryId} existingConfig={existingConfig} isConfigured={!!goal?.isConfigured} />;
+      break;
+    case 'visitation':
+      content = <VisitingConfig configId={categoryId} existingConfig={existingConfig} />;
       break;
     default:
       content = <GenericConfigPlaceholder categoryKey={categoryKey} />;

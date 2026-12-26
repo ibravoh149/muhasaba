@@ -40,6 +40,22 @@ type UpdateCategoryPayload =
       };
     })
   | (BasePayload & {
+      key: 'almsGiving';
+      almsGiving: {
+        frequency: DeedFrequency;
+        target?: number;
+        period?: 'week' | 'month';
+        target_days?: string[];
+        amount_target: number | null;
+        amount_period?: 'week' | 'month';
+        currency?: string;
+      };
+    })
+  | (BasePayload & {
+      key: 'visitation';
+      visitation: { target: number; period: 'week' | 'month'; overdue: 'roll' | 'drop' };
+    })
+  | (BasePayload & {
       key: 'fasting';
       fasting: {
         frequency: DeedFrequency;

@@ -16,6 +16,8 @@ export const CONFIGURABLE_GOALS: readonly string[] = [
   'adhkar',
   'islamicLearning',
   'kinship',
+  'almsGiving',
+  'visitation',
 ];
 
 const FARD_COUNT = 5;
@@ -83,6 +85,19 @@ export function describeTarget(
     case 'kinship': {
       const people = Math.floor(Number(config.target));
       return people > 0 ? `${t('kinship.people', { count: people })} · ${schedule(config, t, language)}` : null;
+    }
+    case 'almsGiving': {
+      if (config.frequency === 'count') {
+        const times = Math.floor(Number(config.target));
+        const period = config.period === 'week' ? 'week' : 'month';
+        return times > 0 ? t(`alms.times_${period}`, { count: times }) : null;
+      }
+      return schedule(config, t, language);
+    }
+    case 'visitation': {
+      const visits = Math.floor(Number(config.target));
+      const period = config.period === 'week' ? 'week' : 'month';
+      return config.frequency === 'count' && visits > 0 ? t(`visiting.visits_${period}`, { count: visits }) : null;
     }
     default:
       return null;

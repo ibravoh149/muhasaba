@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Stack, useLocalSearchParams } from "expo-router";
 
 import { AdhkarQuestionnaire } from "@/components/questionnaire/adhkar-questionnaire";
+import { AlmsQuestionnaire } from "@/components/questionnaire/alms-questionnaire";
 import { FastingQuestionnaire } from "@/components/questionnaire/fasting-questionnaire";
 import { JumaatQuestionnaire } from "@/components/questionnaire/jumaat-questionnaire";
 import { KinshipQuestionnaire } from "@/components/questionnaire/kinship-questionnaire";
@@ -10,6 +11,7 @@ import { LearningQuestionnaire } from "@/components/questionnaire/learning-quest
 import { PrayerQuestionnaire } from "@/components/questionnaire/prayer-questionnaire";
 import { QuranQuestionnaire } from "@/components/questionnaire/quran-questionnaire";
 import { TahajjudQuestionnaire } from "@/components/questionnaire/tahajjud-questionnaire";
+import { VisitingQuestionnaire } from "@/components/questionnaire/visiting-questionnaire";
 import { useUserDeedConfigs } from "@/hooks/use-deed-configs";
 
 export default function QuestionnaireScreen() {
@@ -51,6 +53,12 @@ export default function QuestionnaireScreen() {
         break;
       case "kinship":
         content = <KinshipQuestionnaire configId={categoryId} config={config} />;
+        break;
+      case "almsGiving":
+        content = <AlmsQuestionnaire configId={categoryId} config={config} />;
+        break;
+      case "visitation":
+        content = <VisitingQuestionnaire configId={categoryId} config={config} />;
         break;
     }
   }
