@@ -153,7 +153,6 @@ export default function GoalDetailScreen() {
     config.isConfigured && !countGoal && !!todayEntry && !todayEntry.was_expected && todayEntry.status == null;
   const period = config.progress?.period ?? "month";
   const amount = config.progress?.amount;
-  const logPath = `/(questionnaire)/${categoryId}?categoryKey=${categoryKey}` as const;
 
   const switcherItems = (configs ?? []).map((c) => ({
     id: c.id,
@@ -316,7 +315,7 @@ export default function GoalDetailScreen() {
         </View>
 
         {categoryKey === "almsGiving" && config.isConfigured ? (
-          <AlmsPlaces onGiven={(recipientId) => router.push(`${logPath}&recipientId=${recipientId}`)} />
+          <AlmsPlaces onOpen={() => router.push({ pathname: "/(screens)/alms-places", params: { categoryId } })} />
         ) : null}
 
         {categoryKey === "visitation" && config.isConfigured ? <VisitingPlans /> : null}

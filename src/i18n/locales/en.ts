@@ -1339,6 +1339,7 @@ export default {
       didNotGive: "I did not give this day",
     },
     places: {
+      none: "No places saved yet",
       title: "Where I give",
       empty: "Save the places and people you give to: a masjid, an orphanage, family in need.",
       inPerson: "In person",

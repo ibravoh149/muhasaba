@@ -1337,6 +1337,7 @@ export default {
       didNotGive: "Je n’ai pas donné ce jour-là",
     },
     places: {
+      none: "Aucun lieu enregistré",
       title: "À qui je donne",
       empty: "Enregistre les lieux et les personnes à qui tu donnes : une mosquée, un orphelinat, un proche dans le besoin.",
       inPerson: "En main propre",

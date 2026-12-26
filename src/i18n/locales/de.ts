@@ -1337,6 +1337,7 @@ export default {
       didNotGive: "Ich habe an diesem Tag nichts gegeben",
     },
     places: {
+      none: "Noch keine Orte gespeichert",
       title: "Wohin ich gebe",
       empty: "Speichere die Orte und Menschen, denen du gibst: eine Moschee, ein Waisenhaus, Verwandte in Not.",
       inPerson: "Persönlich",
