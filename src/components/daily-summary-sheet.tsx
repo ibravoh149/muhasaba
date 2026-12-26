@@ -10,7 +10,7 @@ import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/th
 import { useDailySummary } from '@/hooks/use-daily-summary';
 import { formatMinutes } from '@/lib/format-duration';
 import { flipInRtl } from '@/lib/rtl';
-import { asVisits } from '@/lib/visiting';
+import { asVisits, VISIT_KINDS } from '@/lib/visiting';
 import type { DailySummaryCategory } from '@/types/deed';
 
 type DayMeta = { color: string; dayKey: string; msgKey: string };
@@ -114,10 +114,16 @@ function LoggedDetail({ value }: Readonly<{ value: Record<string, unknown> }>) {
             <ThemedText style={styles.detailVal}>{t('alms.gaveNo')}</ThemedText>
           </View>
         ) : null}
-        {visits.map((visit, index) => (
-          <View key={`${index}-${visit.title}`} style={styles.detailRow}>
-            <ThemedText style={styles.detailKey}>{t(`visiting.kinds.${visit.kind}`)}</ThemedText>
-            <ThemedText style={styles.detailVal}>{visit.title ?? ''}</ThemedText>
+        {VISIT_KINDS.filter((kind) => visits.some((v) => v.kind === kind)).map((kind) => (
+          <View key={kind} style={styles.detailRow}>
+            <ThemedText style={[styles.detailKey, styles.detailKeyAsIs]}>{t(`visiting.kinds.${kind}`)}</ThemedText>
+            <ThemedText style={[styles.detailVal, styles.detailValLong]}>
+              {visits
+                .filter((v) => v.kind === kind)
+                .map((v) => v.title ?? '')
+                .filter(Boolean)
+                .join(', ')}
+            </ThemedText>
           </View>
         ))}
       </View>
@@ -589,6 +595,8 @@ const styles = StyleSheet.create({
     fontSize: FontSizes.xs,
     color: Palette.white,
   },
+  detailValLong: { flexShrink: 1 },
+  detailKeyAsIs: { textTransform: 'none' },
   loadingText: {
     fontFamily: Fonts.regular,
     fontSize: FontSizes.sm,

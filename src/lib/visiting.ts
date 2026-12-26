@@ -59,6 +59,13 @@ export function dateOfKey(key: string): Date {
   return new Date(y, m - 1, d);
 }
 
+/** What makes two visits the same one: the saved person, else the saved place, else the kind and the name. */
+export function visitKey(visit: Pick<Visit, 'kind' | 'contact_id' | 'place_id' | 'title'>): string {
+  if (visit.contact_id) return `c:${visit.contact_id}`;
+  if (visit.place_id) return `p:${visit.place_id}`;
+  return `t:${visit.kind}:${(visit.title ?? '').trim().toLowerCase()}`;
+}
+
 const sameVisit = (a: Visit, b: Visit) =>
   a.kind === b.kind && a.contact_id === b.contact_id && a.place_id === b.place_id && a.title === b.title;
 

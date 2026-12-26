@@ -84,7 +84,12 @@ export default function VisitPlanScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={insets.top + IOS_HEADER}
       >
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          showsVerticalScrollIndicator={false}
+        >
           <VisitPicker value={draft} onChange={setDraft} />
 
           <ThemedText style={styles.label}>{t('visiting.plans.when')}</ThemedText>

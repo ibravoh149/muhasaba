@@ -1,10 +1,11 @@
-import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Alert, I18nManager, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { useRouter } from 'expo-router';
 
 import { Ionicons } from '@expo/vector-icons';
+import { useQueryClient } from '@tanstack/react-query';
 
 import { ReflectionConfirmation, SuccessConfirmation } from '@/components/questionnaire/confirmation-screens';
 import { QuestionnaireShell } from '@/components/questionnaire/questionnaire-shell';
@@ -15,9 +16,10 @@ import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/th
 import { useAuth } from '@/context/auth';
 import { useLogActivity } from '@/hooks/use-activity-log';
 import { useLoggedEntry } from '@/hooks/use-logged-entry';
+import { useVisitPlanDone, useVisitPlans, type VisitPlan } from '@/hooks/use-visiting';
 import { goalStartDay } from '@/lib/goal-start';
 import { alertLogNotSaved } from '@/lib/log-error';
-import { asVisits, dateKeyOf, type Visit, VISITS_A_DAY_MAX } from '@/lib/visiting';
+import { asVisits, dateKeyOf, dateOfKey, type Visit, visitKey, VISITS_A_DAY_MAX } from '@/lib/visiting';
 import type { UserDeedConfig } from '@/types/deed';
 
 type Phase = 'form' | 'success' | 'reflection';
@@ -26,15 +28,21 @@ export function VisitingQuestionnaire({
   configId,
   config,
 }: Readonly<{ configId: string; config: UserDeedConfig | undefined }>) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const router = useRouter();
+  const queryClient = useQueryClient();
+  const { data: plans = [] } = useVisitPlans();
+  const planDone = useVisitPlanDone();
   const { mutate: logActivity, isPending } = useLogActivity();
   const { retryRestore, user } = useAuth();
 
+  const strip = useRef<ScrollViewInstance>(null);
+  const stripDay = useRef('');
   const [visits, setVisits] = useState<Visit[]>([]);
   const [loaded, setLoaded] = useState<Visit[]>([]);
   const [draft, setDraft] = useState<VisitDraft>(EMPTY_VISIT);
   const [noVisit, setNoVisit] = useState(false);
+  const [listOpen, setListOpen] = useState(false);
   const [phase, setPhase] = useState<Phase>('form');
   const [selectedDate, setSelectedDate] = useState(() => {
     const d = new Date();
@@ -50,7 +58,10 @@ export function VisitingQuestionnaire({
     setNoVisit(!!entry?.value && saved.length === 0);
   });
 
-  const typed = draftToVisit(draft);
+  const taken = new Set(visits.map(visitKey));
+  const inForm = draftToVisit(draft);
+  // A person or place counts once a day.
+  const typed = inForm && !taken.has(visitKey(inForm)) ? inForm : null;
   const full = visits.length >= VISITS_A_DAY_MAX;
   // A visit still in the form is saved with the rest, so nobody loses it by skipping "Add".
   const all = typed && !full ? [...visits, typed] : visits;
@@ -66,8 +77,32 @@ export function VisitingQuestionnaire({
     setNoVisit(!noVisit);
   }
 
+  // A visit made before its planned day: whether it counts for the plan is the user's call.
+  function askEarly(early: VisitPlan[], then: () => void) {
+    const [plan, ...rest] = early;
+    if (!plan) return then();
+    const date = dateOfKey(plan.date).toLocaleDateString(i18n.language, {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+    });
+    Alert.alert(t('visiting.plans.earlyAsk', { name: plan.title, date }), t('visiting.plans.earlyHint'), [
+      { text: t('visiting.plans.earlyNo'), style: 'cancel', onPress: () => askEarly(rest, then) },
+      {
+        text: t('visiting.plans.earlyYes'),
+        onPress: () => {
+          planDone.mutate({ id: plan.id, date: dateKey }, { onError: alertLogNotSaved });
+          askEarly(rest, then);
+        },
+      },
+    ]);
+  }
+
   function handleSubmit() {
     if (!canSubmit) return;
+    const before = new Set(loaded.map(visitKey));
+    const added = new Set(noVisit ? [] : all.map(visitKey).filter((key) => !before.has(key)));
+    const early = plans.filter((plan) => plan.date > dateKey && added.has(visitKey(plan)));
     logActivity(
       {
         category_id: config?.category_id.id ?? '',
@@ -77,9 +112,11 @@ export function VisitingQuestionnaire({
         value: { visits: noVisit ? [] : all, was: loaded },
       },
       {
-        onSuccess: () => {
+        onSuccess: ({ queued }) => {
           if (!user?.has_activity) retryRestore();
-          setPhase(noVisit ? 'reflection' : 'success');
+          // The server closes the plans this day's visits fulfil.
+          queryClient.invalidateQueries({ queryKey: ['visiting', 'plans'] });
+          askEarly(queued ? [] : early, () => setPhase(noVisit ? 'reflection' : 'success'));
         },
         onError: alertLogNotSaved,
       },
@@ -108,31 +145,57 @@ export function VisitingQuestionnaire({
       </View>
 
       {!noVisit && visits.length > 0 ? (
-        <View style={styles.list}>
+        <Pressable
+          style={styles.dayList}
+          onPress={() => {
+            stripDay.current = '';
+            setListOpen(!listOpen);
+          }}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: listOpen }}
+        >
+          <ThemedText style={styles.dayListLabel}>{t('visiting.log.dayList')}</ThemedText>
+          <ThemedText style={styles.dayListCount}>{visits.length}</ThemedText>
+          <Ionicons name={listOpen ? 'chevron-up' : 'chevron-down'} size={16} color={Palette.base400} />
+        </Pressable>
+      ) : null}
+
+      {!noVisit && listOpen && visits.length > 0 ? (
+        <ScrollView
+          ref={strip}
+          horizontal
+          // In a right-to-left layout the row would open on its last chips, so each day starts it at its first.
+          onContentSizeChange={() => {
+            if (!I18nManager.isRTL || stripDay.current === dateKey) return;
+            stripDay.current = dateKey;
+            strip.current?.scrollToEnd({ animated: false });
+          }}
+          showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          style={styles.strip}
+          contentContainerStyle={styles.stripContent}
+        >
           {visits.map((visit, index) => (
-            <View key={`${index}-${visit.title}`} style={[styles.visit, index > 0 && styles.visitBorder]}>
-              <View style={styles.visitMain}>
-                <ThemedText style={styles.visitName} numberOfLines={1}>
-                  {visit.title ?? t(`visiting.kinds.${visit.kind}`)}
-                </ThemedText>
-                <ThemedText style={styles.muted}>{t(`visiting.kinds.${visit.kind}`)}</ThemedText>
-              </View>
+            <View key={visitKey(visit)} style={styles.visit}>
+              <ThemedText style={styles.visitName} numberOfLines={1}>
+                {visit.title ?? t(`visiting.kinds.${visit.kind}`)}
+              </ThemedText>
               <Pressable
                 onPress={() => setVisits(visits.filter((_, i) => i !== index))}
                 hitSlop={10}
                 accessibilityRole="button"
                 accessibilityLabel={t('visiting.log.removeVisit', { name: visit.title ?? '' })}
               >
-                <Ionicons name="close" size={18} color={Palette.base400} />
+                <Ionicons name="close" size={16} color={Palette.base300} />
               </Pressable>
             </View>
           ))}
-        </View>
+        </ScrollView>
       ) : null}
 
       {noVisit || full ? null : (
         <>
-          <VisitPicker value={draft} onChange={setDraft} />
+          <VisitPicker value={draft} onChange={setDraft} taken={taken} />
           {typed && visits.length + 1 < VISITS_A_DAY_MAX ? (
             <Pressable style={styles.another} onPress={addAnother} accessibilityRole="button" hitSlop={6}>
               <ThemedText style={styles.anotherText}>{t('visiting.log.addAnother')}</ThemedText>
@@ -152,11 +215,30 @@ const styles = StyleSheet.create({
   question: { fontFamily: Fonts.bold, fontSize: FontSizes.lg, lineHeight: 26, color: Palette.white },
   quote: { fontFamily: Fonts.regular, fontStyle: 'italic', fontSize: FontSizes.sm, color: Palette.base300 },
   muted: { fontFamily: Fonts.regular, fontSize: FontSizes.xs, lineHeight: 16, color: Palette.base400 },
-  list: { backgroundColor: Palette.primaryShade1, borderRadius: BorderRadius.xl, paddingHorizontal: Spacing.md },
-  visit: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingVertical: Spacing.sm + 2 },
-  visitBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: Palette.base700 },
-  visitMain: { flex: 1, gap: 2 },
-  visitName: { fontFamily: Fonts.medium, fontSize: FontSizes.sm, color: Palette.white },
+  strip: { flexGrow: 0, marginHorizontal: -Spacing.lg },
+  stripContent: { gap: Spacing.sm, paddingHorizontal: Spacing.lg },
+  visit: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    maxWidth: 220,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.full,
+    backgroundColor: Palette.primary,
+  },
+  visitName: { flexShrink: 1, fontFamily: Fonts.medium, fontSize: FontSizes.sm, color: Palette.white },
+  dayList: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm + 2,
+    borderRadius: BorderRadius.lg,
+    backgroundColor: Palette.primaryShade1,
+  },
+  dayListLabel: { flex: 1, fontFamily: Fonts.medium, fontSize: FontSizes.sm, color: Palette.white },
+  dayListCount: { fontFamily: Fonts.semiBold, fontSize: FontSizes.sm, color: Palette.primaryShade3 },
   another: { alignSelf: 'center', paddingVertical: Spacing.xs },
   anotherText: { fontFamily: Fonts.semiBold, fontSize: FontSizes.sm, color: Palette.primaryShade3 },
 });

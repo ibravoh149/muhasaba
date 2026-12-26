@@ -15,12 +15,19 @@ import { mapsSearchUrl, PLACES_FOR, type Visit, VISIT_KINDS, VISIT_PLACES_MAX, V
 
 const SHOWN_MAX = 8;
 
-export type VisitDraft = { kind: VisitKind; contact_id: string | null; place_id: string | null; title: string };
+// `saved` is the saved person's or place's own name when the typed one only matches it.
+export type VisitDraft = {
+  kind: VisitKind;
+  contact_id: string | null;
+  place_id: string | null;
+  title: string;
+  saved?: string;
+};
 
 export const EMPTY_VISIT: VisitDraft = { kind: 'person', contact_id: null, place_id: null, title: '' };
 
 export function draftToVisit(draft: VisitDraft): Visit | null {
-  const title = draft.title.trim();
+  const title = draft.saved ?? draft.title.trim();
   return title ? { kind: draft.kind, contact_id: draft.contact_id, place_id: draft.place_id, title } : null;
 }
 
@@ -75,17 +82,20 @@ export function PlaceCard({ place, onEdit }: Readonly<{ place: VisitPlace; onEdi
 export function VisitPicker({
   value,
   onChange,
-}: Readonly<{ value: VisitDraft; onChange: (next: VisitDraft) => void }>) {
+  taken,
+}: Readonly<{ value: VisitDraft; onChange: (next: VisitDraft) => void; taken?: ReadonlySet<string> }>) {
   const { t } = useTranslation();
   const router = useRouter();
   const { data: contacts = [] } = useKinContacts();
   const { data: places = [] } = useVisitPlaces();
 
   const person = value.kind === 'person';
-  const typed = value.contact_id || value.place_id ? '' : value.title.trim().toLowerCase();
+  // The name in the box narrows the list whether it was typed or picked, so the one picked stays in view.
+  const typed = value.title.trim().toLowerCase();
   const fitting = places.filter((p) => PLACES_FOR[value.kind].includes(p.type));
   const chosenPlace = value.place_id ? places.find((p) => p.id === value.place_id) : undefined;
   const options = (person ? contacts : fitting)
+    .filter((o) => !taken?.has(`${person ? 'c' : 'p'}:${o.id}`))
     .filter((o) => !typed || o.name.toLowerCase().includes(typed))
     .slice(0, SHOWN_MAX);
   const nearType = PLACES_FOR[value.kind][0];
@@ -127,7 +137,17 @@ export function VisitPicker({
         accessibilityLabel={t(person ? 'visiting.pick.personName' : 'visiting.pick.placeName')}
         placeholder={t(person ? 'visiting.pick.personName' : 'visiting.pick.placeName')}
         value={value.title}
-        onChangeText={(title) => onChange({ kind: value.kind, contact_id: null, place_id: null, title })}
+        onChangeText={(title) => {
+          // A typed name that is a saved person's or place's is that person or place.
+          const known = (person ? contacts : fitting).find((o) => o.name.trim().toLowerCase() === title.trim().toLowerCase());
+          onChange({
+            kind: value.kind,
+            contact_id: person && known ? known.id : null,
+            place_id: !person && known ? known.id : null,
+            title,
+            saved: known?.name,
+          });
+        }}
         maxLength={VISIT_TITLE_MAX}
         autoCapitalize="words"
       />

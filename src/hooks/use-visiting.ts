@@ -86,11 +86,12 @@ export function useRemoveVisitPlan() {
   });
 }
 
-/** The planned visit was made today: it joins the day's log. */
+/** The planned visit was made, today unless a day is given: it joins that day's log. */
 export function useVisitPlanDone() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => api.post(`/visiting/plans/${id}/done`, {}),
+    mutationFn: ({ id, date }: { id: string; date?: string }) =>
+      api.post(`/visiting/plans/${id}/done`, date ? { date } : {}),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: PLANS });
       invalidateAfterLog(queryClient);
