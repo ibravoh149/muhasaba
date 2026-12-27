@@ -3,7 +3,7 @@
 
 export type ChallengeState = 'active' | 'completed' | 'not_completed';
 export type LeaderboardMode = 'ranked' | 'unranked' | 'group';
-export type ChallengeFrequency = 'daily' | 'weekly';
+export type ChallengeFrequency = 'daily' | 'weekly' | 'count';
 export type WeekDay = 'sun' | 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat';
 export type JoinedStatusFilter = 'in_progress' | 'completed' | 'not_completed';
 
@@ -12,6 +12,8 @@ export const WEEK_DAYS: WeekDay[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', '
 export type ChallengeSchedule = {
   frequency: ChallengeFrequency;
   target_days: WeekDay[];
+  // 'count' only: on how many days, any of them, before the end date.
+  target?: number | null;
 };
 
 export type ChallengePerson = {

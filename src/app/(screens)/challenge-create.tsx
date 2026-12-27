@@ -19,6 +19,7 @@ import { format } from 'date-fns';
 
 import { DayChips, type DayKey } from '@/components/frequency-picker';
 import { CATEGORY_IMAGES } from '@/components/goal-config/category-images';
+import { HintedScrollView } from '@/components/more-below';
 import { DatePickerSheet } from '@/components/questionnaire/date-picker-sheet';
 import { SelectOption } from '@/components/select-option';
 import { ThemedButton } from '@/components/themed-button';
@@ -29,9 +30,9 @@ import { useChallenge, useCreateChallenge, useUpdateChallenge } from '@/hooks/us
 import { useUserDeedConfigs } from '@/hooks/use-deed-configs';
 import { getApiError } from '@/lib/api-error';
 import { dateOnly } from '@/lib/challenge-display';
-import { isChallengeGoal,isGoalSetUp } from '@/lib/challenge-goals';
+import { isChallengeGoal, isCountChallengeGoal, isGoalSetUp } from '@/lib/challenge-goals';
 import { flipInRtl } from '@/lib/rtl';
-import type { ChallengeFrequency, LeaderboardMode } from '@/types/challenge';
+import type { ChallengeFrequency, ChallengeSchedule, LeaderboardMode } from '@/types/challenge';
 
 type Visibility = 'public' | 'approval' | 'private';
 
@@ -49,6 +50,9 @@ const LEADERBOARD_MODES: LeaderboardMode[] = ['unranked', 'ranked', 'group'];
 
 // Jumu'ah only happens on Fridays, so the server always schedules it that way.
 const FRIDAY_ONLY_KEYS = new Set(['jumaat']);
+// The server's limit on a challenge's length.
+const MAX_CHALLENGE_DAYS = 90;
+const DEFAULT_TIMES = 4;
 
 function tomorrow(): Date {
   const d = new Date();
@@ -223,6 +227,7 @@ export default function ChallengeCreateScreen() {
   const [visibility, setVisibility] = useState<Visibility>('public');
   const [frequency, setFrequency] = useState<ChallengeFrequency>('daily');
   const [days, setDays] = useState<DayKey[]>([]);
+  const [times, setTimes] = useState(DEFAULT_TIMES);
   const [leaderboardMode, setLeaderboardMode] = useState<LeaderboardMode>('unranked');
 
   const [sheet, setSheet] = useState<'category' | 'visibility' | 'schedule' | 'leaderboard' | null>(null);
@@ -247,7 +252,8 @@ export default function ChallengeCreateScreen() {
     setStartDate(isEdit ? start : today);
     setEndDate(isEdit ? end : addDays(today, lengthDays));
     setVisibility(source.isPrivate ? 'private' : source.requires_approval ? 'approval' : 'public');
-    setFrequency(source.schedule?.frequency ?? 'daily');
+    setFrequency(source.schedule?.frequency === 'weekly' ? 'weekly' : 'daily');
+    setTimes(source.schedule?.target || DEFAULT_TIMES);
     setDays((source.schedule?.target_days ?? []) as DayKey[]);
     setLeaderboardMode(source.leaderboard_mode ?? 'unranked');
     setPrefillDone(true);
@@ -263,6 +269,7 @@ export default function ChallengeCreateScreen() {
     visibility,
     frequency,
     days,
+    times,
     leaderboardMode,
   ]);
   const [blank] = useState(signature);
@@ -310,7 +317,20 @@ export default function ChallengeCreateScreen() {
     : null;
   const selectedCategory = isEdit ? editingCategory : (categories.find((c) => c.id === categoryId) ?? null);
   const fridayOnly = selectedCategory != null && FRIDAY_ONLY_KEYS.has(selectedCategory.key);
-  const scheduleValid = fridayOnly || frequency === 'daily' || days.length > 0;
+  const countGoal = selectedCategory != null && isCountChallengeGoal(selectedCategory.key);
+
+  const durationDays = useMemo(() => {
+    if (!startDate || !endDate) return null;
+    return Math.round((endDate.getTime() - startDate.getTime()) / 86_400_000) + 1;
+  }, [startDate, endDate]);
+  const timesMax = Math.min(durationDays ?? MAX_CHALLENGE_DAYS, MAX_CHALLENGE_DAYS);
+  let scheduleValid = fridayOnly || frequency === 'daily' || days.length > 0;
+  // Shorter dates picked after the number bring it down with them.
+  const shownTimes = Math.max(1, Math.min(times, timesMax));
+  if (countGoal) scheduleValid = timesMax >= 1;
+  const schedulePayload: ChallengeSchedule = countGoal
+    ? { frequency: 'count', target_days: [], target: shownTimes }
+    : { frequency, target_days: frequency === 'weekly' ? days : [] };
 
   const canContinue =
     name.trim().length > 0 &&
@@ -325,12 +345,7 @@ export default function ChallengeCreateScreen() {
   else if (description.trim().length === 0) missingKey = 'challengeCreate.missingDescription';
   else if (selectedCategory == null) missingKey = 'challengeCreate.missingGoal';
   else if (startDate == null || endDate == null) missingKey = 'challengeCreate.missingDates';
-  else if (!scheduleValid) missingKey = 'challengeCreate.missingDays';
-
-  const durationDays = useMemo(() => {
-    if (!startDate || !endDate) return null;
-    return Math.round((endDate.getTime() - startDate.getTime()) / 86_400_000) + 1;
-  }, [startDate, endDate]);
+  else if (!scheduleValid) missingKey = countGoal ? 'challengeCreate.missingCount' : 'challengeCreate.missingDays';
 
   const startPickerMin = useMemo(() => tomorrow(), []);
   const endPickerMin = useMemo(() => (startDate ? addDays(startDate, 1) : tomorrow()), [startDate]);
@@ -346,6 +361,7 @@ export default function ChallengeCreateScreen() {
   }
 
   function scheduleLabel(): string {
+    if (countGoal) return t('challengeCreate.scheduleCount', { count: shownTimes });
     if (fridayOnly) return t('challengeCreate.scheduleFridays');
     if (frequency === 'daily') return t('challengeCreate.scheduleDaily');
     if (days.length === 0) return t('challengeCreate.schedulePickDays');
@@ -371,7 +387,7 @@ export default function ChallengeCreateScreen() {
         end_date: format(endDate, 'yyyy-MM-dd'),
         isPrivate: visibility === 'private',
         requires_approval: visibility === 'approval',
-        schedule: { frequency, target_days: frequency === 'weekly' ? days : [] },
+        schedule: schedulePayload,
         leaderboard_mode: leaderboardMode,
       },
       {
@@ -400,7 +416,7 @@ export default function ChallengeCreateScreen() {
           ...(!datesLocked && {
             start_date: format(startDate, 'yyyy-MM-dd'),
             end_date: format(endDate, 'yyyy-MM-dd'),
-            schedule: { frequency, target_days: frequency === 'weekly' ? days : [] },
+            schedule: schedulePayload,
           }),
         },
       },
@@ -471,7 +487,7 @@ export default function ChallengeCreateScreen() {
 
       <Sheet
         visible={sheet === 'schedule'}
-        title={t('challengeCreate.scheduleSheetTitle')}
+        title={t(countGoal ? 'challengeCreate.scheduleCountTitle' : 'challengeCreate.scheduleSheetTitle')}
         onClose={() => setSheet(null)}
         footer={
           <ThemedButton
@@ -481,19 +497,48 @@ export default function ChallengeCreateScreen() {
           />
         }
       >
-        <SelectOption
-          label={t('challengeCreate.scheduleDaily')}
-          description={t('challengeCreate.scheduleDailyDesc')}
-          selected={frequency === 'daily'}
-          onPress={() => setFrequency('daily')}
-        />
-        <SelectOption
-          label={t('challengeCreate.scheduleWeekly')}
-          description={t('challengeCreate.scheduleWeeklyDesc')}
-          selected={frequency === 'weekly'}
-          onPress={() => setFrequency('weekly')}
-        />
-        {frequency === 'weekly' ? <DayChips selected={days} onChange={setDays} /> : null}
+        {countGoal ? (
+          <>
+            <View style={styles.stepper}>
+              <Pressable
+                style={[styles.step, shownTimes <= 1 && styles.stepOff]}
+                disabled={shownTimes <= 1}
+                onPress={() => setTimes(shownTimes - 1)}
+                accessibilityRole="button"
+                accessibilityLabel={t('kinship.fewer')}
+              >
+                <Ionicons name="remove" size={22} color={Palette.white} />
+              </Pressable>
+              <ThemedText style={styles.stepCount}>{t('challengeCreate.scheduleCount', { count: shownTimes })}</ThemedText>
+              <Pressable
+                style={[styles.step, shownTimes >= timesMax && styles.stepOff]}
+                disabled={shownTimes >= timesMax}
+                onPress={() => setTimes(shownTimes + 1)}
+                accessibilityRole="button"
+                accessibilityLabel={t('kinship.more')}
+              >
+                <Ionicons name="add" size={22} color={Palette.white} />
+              </Pressable>
+            </View>
+            <ThemedText style={styles.fieldHint}>{t('challengeCreate.scheduleCountHint')}</ThemedText>
+          </>
+        ) : (
+          <>
+            <SelectOption
+              label={t('challengeCreate.scheduleDaily')}
+              description={t('challengeCreate.scheduleDailyDesc')}
+              selected={frequency === 'daily'}
+              onPress={() => setFrequency('daily')}
+            />
+            <SelectOption
+              label={t('challengeCreate.scheduleWeekly')}
+              description={t('challengeCreate.scheduleWeeklyDesc')}
+              selected={frequency === 'weekly'}
+              onPress={() => setFrequency('weekly')}
+            />
+            {frequency === 'weekly' ? <DayChips selected={days} onChange={setDays} /> : null}
+          </>
+        )}
       </Sheet>
 
       <Sheet
@@ -553,9 +598,9 @@ export default function ChallengeCreateScreen() {
       <>
         <Stack.Screen options={{ title: t('challengeCreate.title') }} />
 
-        <ScrollView
+        <HintedScrollView
           style={styles.scroll}
-          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 140 }]}
+          contentContainerStyle={[styles.content, { paddingBottom: Spacing.xl }]}
           showsVerticalScrollIndicator={false}
         >
           <StepIndicator step={2} />
@@ -585,8 +630,10 @@ export default function ChallengeCreateScreen() {
             ))}
           </View>
 
-          <ThemedText style={styles.completionNote}>{t('challengeCreate.completionNote')}</ThemedText>
-        </ScrollView>
+          <ThemedText style={styles.completionNote}>
+            {t(countGoal ? 'challengeCreate.completionNoteCount' : 'challengeCreate.completionNote')}
+          </ThemedText>
+        </HintedScrollView>
 
         <View style={[styles.ctaContainer, { paddingBottom: insets.bottom + Spacing.md }]}>
           {createChallenge.isError ? (
@@ -859,6 +906,24 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: Spacing.sm,
   },
+  stepper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: Palette.primaryShade1,
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.sm,
+  },
+  step: {
+    width: 44,
+    height: 44,
+    borderRadius: BorderRadius.full,
+    backgroundColor: Palette.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepOff: { opacity: 0.35 },
+  stepCount: { fontFamily: Fonts.semiBold, fontSize: FontSizes.md, color: Palette.white },
   fieldHint: {
     fontFamily: Fonts.regular,
     fontSize: FontSizes.xs,

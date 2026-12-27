@@ -293,15 +293,19 @@ export default function ChallengeDetailScreen() {
     ? Math.round((myProgress.days_hit / myProgress.days_scheduled) * 100)
     : 0;
 
-  const howItWorks = [
-    challenge.schedule?.frequency === 'weekly'
-      ? t('challengeDetail.howLog', { goal: goalLabel, schedule })
-      : t('challengeDetail.howLogDaily', { goal: goalLabel }),
-    myProgress
-      ? t('challengeDetail.howCompleteMine', { required: myProgress.days_required, scheduled: myProgress.days_scheduled })
-      : t('challengeDetail.howComplete'),
-    t(`challengeCreate.leaderboard_${mode}Desc`),
-  ];
+  const countTarget = challenge.schedule?.frequency === 'count' ? (challenge.schedule.target ?? 0) : null;
+  let howLog = t('challengeDetail.howLogDaily', { goal: goalLabel });
+  if (countTarget != null) howLog = t('challengeDetail.howLogCount', { goal: goalLabel, count: countTarget });
+  else if (challenge.schedule?.frequency === 'weekly') howLog = t('challengeDetail.howLog', { goal: goalLabel, schedule });
+  let howComplete = t('challengeDetail.howComplete');
+  if (countTarget != null) howComplete = t('challengeDetail.howCompleteCount');
+  else if (myProgress) {
+    howComplete = t('challengeDetail.howCompleteMine', {
+      required: myProgress.days_required,
+      scheduled: myProgress.days_scheduled,
+    });
+  }
+  const howItWorks = [howLog, howComplete, t(`challengeCreate.leaderboard_${mode}Desc`)];
 
   const topEntries = leaderboard.data && leaderboard.data.mode !== 'group' ? leaderboard.data.docs.slice(0, 3) : [];
   const participantCount =
@@ -619,9 +623,11 @@ export default function ChallengeDetailScreen() {
               </ThemedText>
             </View>
             <ProgressBar progress={progressPct} height={6} fillColor={Palette.primaryShade3} />
-            <ThemedText style={styles.muted}>
-              {t('challengeDetail.neededToComplete', { count: myProgress.days_required })}
-            </ThemedText>
+            {myProgress.days_hit < myProgress.days_required ? (
+              <ThemedText style={styles.muted}>
+                {t('challengeDetail.neededToComplete', { count: myProgress.days_required })}
+              </ThemedText>
+            ) : null}
           </View>
         )}
 

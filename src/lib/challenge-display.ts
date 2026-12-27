@@ -70,6 +70,7 @@ function weekdayName(day: WeekDay, language: string) {
 
 export function scheduleText(schedule: ChallengeSchedule | undefined, t: TFunction, language: string) {
   if (!schedule || schedule.frequency === 'daily') return t('challengeCreate.scheduleDaily');
+  if (schedule.frequency === 'count') return t('challengeCreate.scheduleCount', { count: schedule.target ?? 0 });
   const days = [...schedule.target_days].sort((a, b) => WEEK_ORDER.indexOf(a) - WEEK_ORDER.indexOf(b));
   return days.map((d) => weekdayName(d, language)).join(', ');
 }
