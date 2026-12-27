@@ -55,6 +55,8 @@ type QuranSessionContextValue = {
   setBaseline: (value: number) => void;
   markPrompted: () => void;
   addSurahs: (ids: number[]) => void;
+  /** Counts pages that were listened to, once the user has said to log them. */
+  addCountedPages: (pages: number[]) => void;
   clearSession: () => Promise<void>;
 };
 
@@ -72,6 +74,7 @@ const QuranSessionContext = createContext<QuranSessionContextValue>({
   setBaseline: () => {},
   markPrompted: () => {},
   addSurahs: () => {},
+  addCountedPages: () => {},
   clearSession: async () => {},
 });
 
@@ -278,6 +281,14 @@ export function QuranSessionProvider({ children }: Readonly<{ children: React.Re
     persist({ ...s, surahsEncountered: merged });
   }
 
+  function addCountedPages(pages: number[]) {
+    const s = sessionRef.current;
+    if (!s) return;
+    const updated = { ...s, countedPages: [...new Set([...s.countedPages, ...pages])] };
+    sessionRef.current = updated;
+    persist(updated);
+  }
+
   async function clearSession() {
     pageEnteredAtRef.current = null;
     isReaderOpenRef.current = false;
@@ -300,7 +311,7 @@ export function QuranSessionProvider({ children }: Readonly<{ children: React.Re
   const isTargetMet = session ? modeMetTarget : false;
 
   const value = useMemo(
-    () => ({ session, pagesRead, liveSeconds, isTargetMet, initSession, openPage, onPageChange, pauseReading, resumeReading, setPageReady, setBaseline, markPrompted, addSurahs, clearSession }),
+    () => ({ session, pagesRead, liveSeconds, isTargetMet, initSession, openPage, onPageChange, pauseReading, resumeReading, setPageReady, setBaseline, markPrompted, addSurahs, addCountedPages, clearSession }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [session, pagesRead, liveSeconds, isTargetMet],
   );

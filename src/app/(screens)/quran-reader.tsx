@@ -1,11 +1,15 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   AppState,
   FlatList,
   type ListViewToken,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   Pressable,
   ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -15,12 +19,13 @@ import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useKeepAwake } from 'expo-keep-awake';
-import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams, usePreventRemove, useRouter } from 'expo-router';
 
 import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { ProgressBar } from '@/components/progress-bar';
+import { ReaderAudio } from '@/components/quran/reader-audio';
 import { SurahFrame } from '@/components/surah-frame';
 import { ThemedButton } from '@/components/themed-button';
 import { ThemedText } from '@/components/themed-text';
@@ -28,6 +33,7 @@ import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/th
 import { useLanguage } from '@/context/language';
 import { type QuranSession, sessionProgress, useQuranSession } from '@/context/quran-session-context';
 import { useLogActivity } from '@/hooks/use-activity-log';
+import { AUDIO_AVAILABLE } from '@/hooks/use-ayah-audio';
 import { useDailySummary } from '@/hooks/use-daily-summary';
 import { mushafFontQuery, useMushafFont, useSurahNamesFont } from '@/hooks/use-mushaf-font';
 import { useQuranChapters } from '@/hooks/use-quran-chapters';
@@ -122,6 +128,8 @@ const DARK_THEME: PaperTheme = {
 const ALL_PAGES_RTL = Array.from({ length: TOTAL_QURAN_PAGES }, (_, i) => TOTAL_QURAN_PAGES - i);
 const VIEWABILITY_CONFIG = { viewAreaCoveragePercentThreshold: 50 };
 const NOOP = () => {};
+// Behind the ayah being recited, on either paper.
+const RECITED = 'rgba(63,163,158,0.24)';
 
 function todayKey(): string {
   const d = new Date();
@@ -280,6 +288,28 @@ function SurahBanner({
   );
 }
 
+// Scrolls a page by itself so the ayah being recited stays in sight.
+function useKeepInSight() {
+  const ref = useRef<ScrollViewInstance>(null);
+  const seen = useRef({ offset: 0, height: 0 });
+  const show = useCallback((top: number, bottom: number) => {
+    const { offset, height } = seen.current;
+    if (height === 0) return;
+    if (top < offset || bottom - top > height) {
+      ref.current?.scrollTo({ y: Math.max(0, top - Spacing.sm), animated: true });
+    } else if (bottom > offset + height) {
+      ref.current?.scrollTo({ y: bottom - height + Spacing.sm, animated: true });
+    }
+  }, []);
+  const onScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    seen.current.offset = e.nativeEvent.contentOffset.y;
+  }, []);
+  const onHeight = useCallback((height: number) => {
+    seen.current.height = height;
+  }, []);
+  return { ref, show, onScroll, onHeight };
+}
+
 // ─── Verse card (translation mode) ───────────────────────────────────────────
 
 function VerseCard({
@@ -287,17 +317,24 @@ function VerseCard({
   theme,
   family,
   textScale,
+  recited,
+  onPlaced,
 }: Readonly<{
   verse: QuranVerse;
   theme: PaperTheme;
   family?: string;
   textScale: number;
+  recited: boolean;
+  onPlaced: (verseKey: string, top: number, height: number) => void;
 }>) {
   const rawTranslation = verse.translations?.[0]?.text;
   const translation = rawTranslation ? stripHtml(rawTranslation) : undefined;
 
   return (
-    <View style={[styles.verseCard, { backgroundColor: theme.cardBg }]}>
+    <View
+      style={[styles.verseCard, { backgroundColor: recited ? RECITED : theme.cardBg }]}
+      onLayout={(e) => onPlaced(verse.verse_key, e.nativeEvent.layout.y, e.nativeEvent.layout.height)}
+    >
       <View style={[styles.verseRefBadge, { backgroundColor: theme.verseRefBg }]}>
         <ThemedText style={[styles.verseRefText, { color: theme.verseRefColor }]}>
           {verse.verse_key}
@@ -376,6 +413,8 @@ function MushafLines({
   scale,
   lineHeight,
   theme,
+  recitedKey,
+  onRecitedAt,
 }: Readonly<{
   verses: QuranVerse[];
   family: string;
@@ -383,13 +422,16 @@ function MushafLines({
   scale: number;
   lineHeight: number;
   theme: PaperTheme;
+  recitedKey: string | null;
+  /** Where on the page the lines of the ayah being recited are. */
+  onRecitedAt: (top: number, bottom: number) => void;
 }>) {
   const lines = useMemo(() => {
-    const byLine = new Map<number, { text: string; end: boolean }[]>();
+    const byLine = new Map<number, { text: string; end: boolean; key: string }[]>();
     for (const verse of verses) {
       for (const word of verse.words ?? []) {
         const line = byLine.get(word.line_number) ?? [];
-        line.push({ text: word.code_v1, end: word.char_type_name === 'end' });
+        line.push({ text: word.code_v1, end: word.char_type_name === 'end', key: verse.verse_key });
         byLine.set(word.line_number, line);
       }
     }
@@ -397,12 +439,30 @@ function MushafLines({
   }, [verses]);
 
   const fontSize = mushafFontSize(width, scale);
+  const placed = useRef({ top: 0, lines: new Map<number, { y: number; height: number }>() });
+  useEffect(() => {
+    if (!recitedKey) return;
+    const spots = lines
+      .filter(([, words]) => words.some((word) => word.key === recitedKey))
+      .map(([lineNumber]) => placed.current.lines.get(lineNumber))
+      .filter((spot) => spot !== undefined);
+    if (spots.length === 0) return;
+    const last = spots[spots.length - 1];
+    onRecitedAt(placed.current.top + spots[0].y, placed.current.top + last.y + last.height);
+  }, [recitedKey, lines, onRecitedAt]);
 
   return (
-    <View>
+    <View
+      onLayout={(e) => {
+        placed.current.top = e.nativeEvent.layout.y;
+      }}
+    >
       {lines.map(([lineNumber, words]) => (
         <Text
           key={lineNumber}
+          onLayout={(e) => {
+            placed.current.lines.set(lineNumber, { y: e.nativeEvent.layout.y, height: e.nativeEvent.layout.height });
+          }}
           numberOfLines={1}
           adjustsFontSizeToFit
           allowFontScaling={false}
@@ -412,8 +472,14 @@ function MushafLines({
           ]}
         >
           {words.map((word, i) =>
-            word.end ? (
-              <Text key={i} style={{ color: theme.verseRefColor }}>
+            word.end || word.key === recitedKey ? (
+              <Text
+                key={i}
+                style={[
+                  word.end ? { color: theme.verseRefColor } : null,
+                  word.key === recitedKey ? styles.recited : null,
+                ]}
+              >
                 {word.text}
               </Text>
             ) : (
@@ -433,16 +499,19 @@ function BlobPageContent({
   verses,
   chapters,
   theme,
+  recitedKey,
 }: Readonly<{
   pageNumber: number;
   verses: QuranVerse[];
   chapters: QuranChapter[] | undefined;
   theme: PaperTheme;
+  recitedKey: string | null;
 }>) {
   const { t } = useTranslation();
   const { width } = useWindowDimensions();
   const hasGlyphs = verses.every((v) => v.words && v.words.length > 0);
   const { family, failed } = useMushafFont(pageNumber, hasGlyphs);
+  const { ref: scroller, show, onScroll, onHeight } = useKeepInSight();
 
   const blobItems = useMemo<BlobItem[]>(() => {
     const result: BlobItem[] = [];
@@ -502,7 +571,13 @@ function BlobPageContent({
       style={[styles.pageScroll, { backgroundColor: theme.pageBg }]}
       contentContainerStyle={[styles.pageContent, styles.pageContentMushaf]}
       showsVerticalScrollIndicator={false}
-      onLayout={(e) => setViewportHeight(e.nativeEvent.layout.height)}
+      ref={scroller}
+      scrollEventThrottle={32}
+      onScroll={onScroll}
+      onLayout={(e) => {
+        onHeight(e.nativeEvent.layout.height);
+        setViewportHeight(e.nativeEvent.layout.height);
+      }}
       onContentSizeChange={(_, contentHeight) => {
         if (!family) return;
         const fixed = Math.round(contentHeight - linesUnit * fitScale * fitLineHeight);
@@ -523,6 +598,8 @@ function BlobPageContent({
               scale={fitScale}
               lineHeight={fitLineHeight}
               theme={theme}
+              recitedKey={recitedKey}
+              onRecitedAt={show}
             />
           );
         }
@@ -530,7 +607,7 @@ function BlobPageContent({
           <ThemedText key={item.key} style={[styles.verseText, { color: theme.arabicText }]}>
             {item.verses.map((v, i) => (
               <Fragment key={v.verse_key}>
-                {v.text_uthmani}
+                <Text style={v.verse_key === recitedKey ? styles.recited : null}>{v.text_uthmani}</Text>
                 {'\u00A0'}
                 {/* Plain Text so the marker keeps AmiriQuran, which draws the number inside U+06DD. */}
                 <Text style={{ color: theme.verseRefColor }}>
@@ -557,16 +634,27 @@ function CardPageContent({
   chapters,
   theme,
   textScale,
+  recitedKey,
 }: Readonly<{
   pageNumber: number;
   verses: QuranVerse[];
   chapters: QuranChapter[] | undefined;
   theme: PaperTheme;
   textScale: number;
+  recitedKey: string | null;
 }>) {
   const { t } = useTranslation();
   const hasGlyphs = verses.every((v) => v.words && v.words.length > 0);
   const { family } = useMushafFont(pageNumber, hasGlyphs);
+  const { ref: scroller, show, onScroll, onHeight } = useKeepInSight();
+  const cards = useRef(new Map<string, { top: number; height: number }>());
+  const place = useCallback((verseKey: string, top: number, height: number) => {
+    cards.current.set(verseKey, { top, height });
+  }, []);
+  useEffect(() => {
+    const card = recitedKey ? cards.current.get(recitedKey) : undefined;
+    if (card) show(card.top, card.top + card.height);
+  }, [recitedKey, show]);
 
   const pageItems = useMemo<PageItem[]>(() => {
     if (!chapters) return verses.map((v) => ({ type: 'verse' as const, verse: v }));
@@ -589,6 +677,10 @@ function CardPageContent({
       style={[styles.pageScroll, { backgroundColor: theme.pageBg }]}
       contentContainerStyle={styles.pageContent}
       showsVerticalScrollIndicator={false}
+      ref={scroller}
+      scrollEventThrottle={32}
+      onScroll={onScroll}
+      onLayout={(e) => onHeight(e.nativeEvent.layout.height)}
     >
       {pageItems.map((item) => {
         if (item.type === 'surah') {
@@ -600,6 +692,8 @@ function CardPageContent({
             theme={theme}
             family={family}
             textScale={textScale}
+            recited={item.verse.verse_key === recitedKey}
+            onPlaced={place}
           />;
       })}
       <ThemedText style={[styles.pageNumber, { color: theme.pageNumColor }]}>
@@ -617,6 +711,7 @@ function QuranPageView({
   translationId,
   theme,
   textScale,
+  recitedKey,
   onReadyChange,
 }: Readonly<{
   pageNumber: number;
@@ -624,6 +719,7 @@ function QuranPageView({
   translationId: number | undefined;
   theme: PaperTheme;
   textScale: number;
+  recitedKey: string | null;
   onReadyChange: (page: number, ready: boolean) => void;
 }>) {
   const { t } = useTranslation();
@@ -665,12 +761,19 @@ function QuranPageView({
         chapters={chapters}
         theme={theme}
         textScale={textScale}
+        recitedKey={recitedKey}
       />
     );
   }
 
   return (
-    <BlobPageContent pageNumber={pageNumber} verses={verses} chapters={chapters} theme={theme} />
+    <BlobPageContent
+      pageNumber={pageNumber}
+      verses={verses}
+      chapters={chapters}
+      theme={theme}
+      recitedKey={recitedKey}
+    />
   );
 }
 
@@ -683,6 +786,7 @@ function TargetMetPrompt({
   onSubmit,
   onKeepReading,
   isLogging,
+  listened = false,
 }: Readonly<{
   mode: string;
   pagesRead: number;
@@ -690,6 +794,8 @@ function TargetMetPrompt({
   onSubmit: () => void;
   onKeepReading: () => void;
   isLogging: boolean;
+  /** Some of the pages were listened to: those are only logged when the user says so. */
+  listened?: boolean;
 }>) {
   const { t } = useTranslation();
   const isPages = mode === 'pages';
@@ -704,7 +810,7 @@ function TargetMetPrompt({
         <Ionicons name="checkmark-circle" size={48} color={Palette.accent} />
         <ThemedText style={styles.promptTitle}>{t('quranReader.targetMetTitle')}</ThemedText>
         <ThemedText style={styles.promptSubtitle}>
-          {t('quranReader.targetMetSubtitle', { value: summaryLabel })}
+          {t(listened ? 'quranReader.listenedSubtitle' : 'quranReader.targetMetSubtitle', { value: summaryLabel })}
         </ThemedText>
         <View style={styles.promptActions}>
           <ThemedButton
@@ -714,7 +820,7 @@ function TargetMetPrompt({
             fullWidth
           />
           <ThemedButton
-            label={t('quranReader.keepReading')}
+            label={t(listened ? 'quranReader.notNow' : 'quranReader.keepReading')}
             variant="secondary"
             onPress={onKeepReading}
             fullWidth
@@ -772,6 +878,7 @@ export default function QuranReaderScreen() {
     setPageReady,
     setBaseline,
     markPrompted,
+    addCountedPages,
     clearSession,
   } = useQuranSession();
   const { data: chapters } = useQuranChapters();
@@ -796,6 +903,21 @@ export default function QuranReaderScreen() {
     if (session && session.baseline === undefined && todaySummary && !summaryFetching) setBaseline(loggedToday);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session, todaySummary, summaryFetching, loggedToday]);
+
+  // Listening. A page that was listened to is counted, but only logged when the user says so.
+  const [audioOpen, setAudioOpen] = useState(false);
+  const [recited, setRecited] = useState<{ verseKey: string | null; playing: boolean }>({
+    verseKey: null,
+    playing: false,
+  });
+  const [listened, setListened] = useState<number[]>([]);
+  const [listenAsked, setListenAsked] = useState(false);
+  const countsPages = hasGoal && session?.mode === 'pages';
+  const unlogged = countsPages ? listened.filter((page) => !session.countedPages.includes(page)) : [];
+  const pagesShown = pagesRead + unlogged.length;
+  const askListened =
+    countsPages && unlogged.length > 0 && !listenAsked && !showPrompt && pagesShown >= session.targetMin;
+  const listRef = useRef<FlatList<number>>(null);
 
   const lastLoggedRef = useRef<number | null>(null);
   const submittedRef = useRef(false);
@@ -829,10 +951,18 @@ export default function QuranReaderScreen() {
 
   const readyPagesRef = useRef(new Map<number, boolean>());
   const setPageReadyRef = useRef<(ready: boolean) => void>(NOOP);
+  // While a pages goal is being listened to, the reading clock stands still: time with the
+  // page open would otherwise count it as read, and that is saved without asking.
+  const heldRef = useRef(false);
   const handleReadyChange = useCallback((page: number, ready: boolean) => {
     readyPagesRef.current.set(page, ready);
-    if (page === currentPageRef.current) setPageReadyRef.current(ready);
+    if (page === currentPageRef.current) setPageReadyRef.current(ready && !heldRef.current);
   }, []);
+  const held = recited.playing && countsPages;
+  useEffect(() => {
+    heldRef.current = held;
+    setPageReadyRef.current(!held && (readyPagesRef.current.get(currentPageRef.current) ?? false));
+  }, [held]);
   useEffect(() => {
     setPageReadyRef.current(readyPagesRef.current.get(currentPageRef.current) ?? false);
     return () => setPageReadyRef.current(true);
@@ -915,7 +1045,7 @@ export default function QuranReaderScreen() {
     if (newPage !== prev) {
       onPageChangeRef.current(prev, newPage);
       currentPageRef.current = newPage;
-      setPageReadyRef.current(readyPagesRef.current.get(newPage) ?? false);
+      setPageReadyRef.current(!heldRef.current && (readyPagesRef.current.get(newPage) ?? false));
       setCurrentPage(newPage);
       saveLastPage(newPage);
       prefetchAheadRef.current(newPage);
@@ -940,11 +1070,70 @@ export default function QuranReaderScreen() {
     });
   }
 
+  function logListened() {
+    addCountedPages(unlogged);
+    setListened([]);
+    setAudioOpen(false);
+    handleSubmit();
+  }
+
+  // Leaving with pages that were listened to and not logged: asked once, never logged unasked.
+  usePreventRemove(countsPages && unlogged.length > 0, ({ repeat }) => {
+    Alert.alert(
+      t('quranReader.leaveListenedTitle'),
+      t('quranReader.leaveListenedBody', { count: unlogged.length }),
+      [
+        {
+          text: t('quranReader.notNow'),
+          style: 'cancel',
+          onPress: () => {
+            setListened([]);
+            repeat();
+          },
+        },
+        {
+          text: t('quranReader.logListened'),
+          onPress: () => {
+            addCountedPages(unlogged);
+            setListened([]);
+            repeat();
+          },
+        },
+      ],
+    );
+  });
+
+  function turnPage() {
+    const next = currentPageRef.current + 1;
+    if (next > TOTAL_QURAN_PAGES) return false;
+    listRef.current?.scrollToIndex({ index: TOTAL_QURAN_PAGES - next, animated: true });
+    return true;
+  }
+
   function handleKeepReading() {
     const s = pauseReading();
     if (s) logSession(s, { onError: alertLogNotSaved });
     resumeReading();
     markPrompted();
+  }
+
+  // The ayahs of the page being read: of its first surah, when a page holds more than one.
+  function practisePage() {
+    const verses =
+      queryClient.getQueryData<QuranVerse[]>(['quran-page', currentPage, effectiveTranslationId ?? 0]) ?? [];
+    const surah = Number(verses[0]?.verse_key.split(':')[0]) || chapterOfPage(chapters, currentPage)?.id;
+    if (!surah) return;
+    const whole = chapters?.find((chapter) => chapter.id === surah)?.verses_count ?? 1;
+    const ayahs = verses.filter((verse) => verse.verse_key.startsWith(`${surah}:`)).map((verse) => verse.verse_number);
+    setAudioOpen(false);
+    router.push({
+      pathname: '/(screens)/memorize-practice',
+      params: {
+        surah: String(surah),
+        from: String(ayahs.length ? Math.min(...ayahs) : 1),
+        to: String(ayahs.length ? Math.max(...ayahs) : whole),
+      },
+    });
   }
 
   function handleBack() {
@@ -960,11 +1149,12 @@ export default function QuranReaderScreen() {
           translationId={effectiveTranslationId}
           theme={theme}
           textScale={textScale}
+          recitedKey={info.item === currentPage ? recited.verseKey : null}
           onReadyChange={handleReadyChange}
         />
       </View>
     ),
-    [width, chapters, effectiveTranslationId, theme, textScale, handleReadyChange],
+    [width, chapters, effectiveTranslationId, theme, textScale, handleReadyChange, currentPage, recited.verseKey],
   );
 
   const keyExtractor = useCallback((n: number) => String(n), []);
@@ -976,7 +1166,7 @@ export default function QuranReaderScreen() {
       <ProgressHeader
         mode={params.mode ?? 'pages'}
         showProgress={hasGoal}
-        pagesRead={pagesRead}
+        pagesRead={pagesShown}
         liveSeconds={liveSeconds}
         targetMin={targetMinNum}
         paperMode={paperMode}
@@ -1012,9 +1202,33 @@ export default function QuranReaderScreen() {
             color={isBookmarked ? Palette.accent : Palette.base400}
           />
         </Pressable>
+        <Pressable
+          onPress={practisePage}
+          hitSlop={10}
+          accessibilityRole="button"
+          accessibilityLabel={t('quranReader.practiseLabel')}
+        >
+          <Ionicons name="headset-outline" size={16} color={Palette.base400} />
+        </Pressable>
+        {AUDIO_AVAILABLE ? (
+          <Pressable
+            onPress={() => setAudioOpen(!audioOpen)}
+            hitSlop={10}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: audioOpen }}
+            accessibilityLabel={t('quranReader.listenLabel')}
+          >
+            <Ionicons
+              name={audioOpen ? 'volume-high' : 'volume-high-outline'}
+              size={16}
+              color={audioOpen ? Palette.primaryShade3 : Palette.base400}
+            />
+          </Pressable>
+        ) : null}
       </View>
 
       <FlatList
+        ref={listRef}
         style={styles.flatList}
         data={ALL_PAGES_RTL}
         renderItem={renderItem}
@@ -1031,6 +1245,29 @@ export default function QuranReaderScreen() {
         maxToRenderPerBatch={3}
         removeClippedSubviews
       />
+
+      {audioOpen && !askListened && !showPrompt ? (
+        <ReaderAudio
+          page={currentPage}
+          translationId={effectiveTranslationId}
+          onState={setRecited}
+          onPageListened={(page) => setListened((pages) => (pages.includes(page) ? pages : [...pages, page]))}
+          onTurnPage={turnPage}
+          onClose={() => setAudioOpen(false)}
+        />
+      ) : null}
+
+      {askListened && (
+        <TargetMetPrompt
+          mode="pages"
+          pagesRead={pagesShown}
+          liveSeconds={liveSeconds}
+          onSubmit={logListened}
+          onKeepReading={() => setListenAsked(true)}
+          isLogging={isLogging}
+          listened
+        />
+      )}
 
       {showPrompt && (
         <TargetMetPrompt
@@ -1179,6 +1416,7 @@ const styles = StyleSheet.create({
   },
 
   // Verse card (translation mode)
+  recited: { backgroundColor: RECITED },
   verseCard: {
     borderRadius: BorderRadius.lg,
     padding: Spacing.md,
