@@ -54,7 +54,8 @@ export function GoalsList({
 
   const first = configs.find((c) => !c.isConfigured) ?? configs[0];
   if (configs.every((c) => !c.isConfigured)) {
-    return <EmptyState onSetGoals={() => first && onNavigate(first)} />;
+    // With no goal at all there is nothing to set up yet: the goals list is where one is added.
+    return <EmptyState onSetGoals={() => (first ? onNavigate(first) : onViewAll?.())} />;
   }
 
   return <TodayCard configs={configs} onLog={onLog} onViewAll={onViewAll} />;
