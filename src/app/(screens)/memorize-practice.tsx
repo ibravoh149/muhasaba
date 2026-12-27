@@ -1,20 +1,23 @@
-import { useEffect, useRef, useState } from 'react';
-import { Alert, Animated, Pressable, type ScrollViewInstance, StyleSheet, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, Animated, AppState, Pressable, type ScrollViewInstance, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import * as Notifications from 'expo-notifications';
 import { Stack, useLocalSearchParams } from 'expo-router';
 
 import { Ionicons } from '@expo/vector-icons';
 
+import { reciterNameKey, ReciterSheet } from '@/components/memorization/reciter-sheet';
 import { HintedScrollView } from '@/components/more-below';
 import { ThemedButton } from '@/components/themed-button';
 import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
 import { AUDIO_AVAILABLE, type Repeat, REPEATS, useAyahAudio } from '@/hooks/use-ayah-audio';
 import { useRangeTimings, useRangeVerses } from '@/hooks/use-memorization';
-import { isRangeSaved, removeRangeAudio, saveRangeAudio } from '@/lib/memorize-offline';
-import { saveSurahForOffline, toArabicNumerals } from '@/lib/quran-api';
+import { useReciter } from '@/hooks/use-reciter';
+import { isRangeSaved, removeOldSaves, removeRangeAudio, saveRangeAudio } from '@/lib/memorize-offline';
+import { saveSurahForOffline, saveTimingsForOffline, toArabicNumerals } from '@/lib/quran-api';
 import { asRanges, type AyahRange, ayahsIn, rangeText, surahName } from '@/lib/surahs';
 
 // How much of each ayah is on show before it is tapped.
@@ -22,6 +25,7 @@ const MODES = ['shown', 'firstWord', 'hidden'] as const;
 type Mode = (typeof MODES)[number];
 
 // A mark that stands alone, such as the one that opens a quarter of a hizb, is not a word.
+const AWAY_NOTICE = 'memorize-practice-away';
 const LINE = 58;
 // Where the list scrolls to for an ayah's card. The first ayah goes back to the very top, so
 // the hint above it is not left half in view.
@@ -125,7 +129,36 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
       ? surahName(range.surah, i18n.language)
       : rangeText(range, i18n.language);
   const verses = useRangeVerses(range);
-  const timings = useRangeTimings(range);
+  const [reciter, setReciter] = useReciter();
+  const [choosingReciter, setChoosingReciter] = useState(false);
+  const timings = useRangeTimings(reciter, range);
+
+  // Leaving the app in the middle of practising leaves a reminder that opens this range again.
+  const rangeLabel = range ? rangeText(range, i18n.language) : '';
+  useEffect(() => {
+    if (!range) return;
+    const clear = () => {
+      Notifications.cancelScheduledNotificationAsync(AWAY_NOTICE).catch(() => {});
+      Notifications.dismissNotificationAsync(AWAY_NOTICE).catch(() => {});
+    };
+    const watching = AppState.addEventListener('change', (state) => {
+      if (state === 'active') clear();
+      if (state !== 'background') return;
+      Notifications.scheduleNotificationAsync({
+        identifier: AWAY_NOTICE,
+        content: {
+          title: t('memorization.practice.awayTitle'),
+          body: t('memorization.practice.awayBody', { range: rangeLabel }),
+          data: { type: 'memorize_practice', surah: range.surah, from: range.from, to: range.to },
+        },
+        trigger: null,
+      }).catch(() => {});
+    });
+    return () => {
+      watching.remove();
+      clear();
+    };
+  }, [range, rangeLabel, t]);
 
   const [mode, setMode] = useState<Mode>('hidden');
   // Ayahs opened by a tap since the mode was last chosen.
@@ -136,30 +169,43 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
   const [gap, setGap] = useState(false);
   const playing = sound.now !== null;
 
-  const [saved, setSaved] = useState(() => !!range && isRangeSaved(range));
+  // Counts the saves and removals, so what is on the phone is looked up again after each.
+  const [stored, setStored] = useState(0);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const saved = useMemo(() => !!range && isRangeSaved(reciter, range), [reciter, range, stored]);
   const [saving, setSaving] = useState<number | null>(null);
+  // The ayah whose recording is being fetched to play it alone.
+  const [fetching, setFetching] = useState<number | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
   const leaving = useRef({ cancelled: false });
   useEffect(() => {
     const signal = leaving.current;
     signal.cancelled = false;
+    removeOldSaves();
     return () => {
       signal.cancelled = true;
     };
   }, []);
 
+  /** Puts the range on the phone: its text, the reciter's recording and word timings. Tells whether it is all there. */
   async function save(target: AyahRange) {
     const signal = leaving.current;
     setSaveFailed(false);
     setSaving(0);
+    let done = false;
     try {
       await saveSurahForOffline(target.surah, ayahsIn(target.surah));
-      await saveRangeAudio(target, setSaving, signal);
-      if (!signal.cancelled) setSaved(isRangeSaved(target));
+      await saveTimingsForOffline(reciter, target.surah, ayahsIn(target.surah));
+      await saveRangeAudio(reciter, target, setSaving, signal);
+      done = !signal.cancelled && isRangeSaved(reciter, target);
     } catch {
       if (!signal.cancelled) setSaveFailed(true);
     }
-    if (!signal.cancelled) setSaving(null);
+    if (!signal.cancelled) {
+      setSaving(null);
+      setStored((count) => count + 1);
+    }
+    return done;
   }
 
   function unsave(target: AyahRange) {
@@ -170,25 +216,71 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
         style: 'destructive',
         onPress: () => {
           sound.stop();
-          removeRangeAudio(target);
-          setSaved(false);
+          removeRangeAudio(reciter, target);
+          setStored((count) => count + 1);
         },
       },
     ]);
   }
 
+  // The recording is put on the phone first and played from there.
+  async function listen(target: AyahRange, ayahs: number[]) {
+    if (playing) {
+      sound.stop();
+      return;
+    }
+    if (saved || (await save(target))) sound.play(reciter, target.surah, ayahs, repeat, gap);
+  }
+
+  async function playOne(target: AyahRange, ayah: number) {
+    if (sound.now === ayah) {
+      sound.stop();
+      return;
+    }
+    const signal = leaving.current;
+    setSaveFailed(false);
+    setFetching(ayah);
+    try {
+      await saveRangeAudio(reciter, { surah: target.surah, from: ayah, to: ayah }, () => {}, signal);
+      if (!signal.cancelled) sound.play(reciter, target.surah, [ayah], repeat, gap);
+    } catch {
+      if (!signal.cancelled) setSaveFailed(true);
+    }
+    if (!signal.cancelled) setFetching(null);
+  }
+
   // The ayah being recited is kept in sight.
   const scroller = useRef<ScrollViewInstance>(null);
   const tops = useRef<Record<number, number>>({});
+  // The ayah being recited and how far down it the word being said is.
+  const spot = useRef<{ ayah: number | null; line: number }>({ ayah: null, line: 0 });
+  function keepInSight() {
+    const { ayah, line } = spot.current;
+    const top = ayah === null ? undefined : tops.current[ayah];
+    if (top === undefined) return;
+    scroller.current?.scrollTo({ y: line >= 2 * LINE ? top + line - 2 * LINE : startOf(top), animated: true });
+  }
+  const sight = useRef(keepInSight);
   useEffect(() => {
-    const top = sound.now === null ? undefined : tops.current[sound.now];
-    if (top !== undefined) scroller.current?.scrollTo({ y: startOf(top), animated: true });
+    sight.current = keepInSight;
+  });
+  useEffect(() => {
+    spot.current = { ayah: sound.now, line: 0 };
+    // The cards are given a moment to take their new sizes: the one just recited shrinks back.
+    const settled = setTimeout(() => sight.current(), 80);
+    return () => clearTimeout(settled);
   }, [sound.now]);
   // In a long ayah the word being recited is kept in sight too, and a repeat goes back to its start.
   function followLine(ayah: number, line: number) {
-    const top = tops.current[ayah];
-    if (top === undefined) return;
-    scroller.current?.scrollTo({ y: line >= 2 * LINE ? top + line - 2 * LINE : startOf(top), animated: true });
+    if (spot.current.ayah !== ayah) return;
+    spot.current.line = line;
+    keepInSight();
+  }
+  // A hidden ayah is taller while it is recited and shrinks back after, which moves the ones below it.
+  function placeCard(ayah: number, top: number) {
+    const moved = tops.current[ayah] !== top;
+    tops.current[ayah] = top;
+    if (moved && spot.current.ayah === ayah) keepInSight();
   }
 
   const list = verses.data ?? [];
@@ -234,22 +326,25 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
             {range && AUDIO_AVAILABLE ? (
               <View style={styles.audio}>
                 <Pressable
-                  style={styles.listen}
+                  style={[styles.listen, saving !== null && styles.off]}
                   onPress={() =>
-                    sound.now === null
-                      ? sound.play(
-                          range.surah,
-                          list.map((verse) => verse.verse_number),
-                          repeat,
-                          gap,
-                        )
-                      : sound.stop()
+                    listen(
+                      range,
+                      list.map((verse) => verse.verse_number),
+                    )
                   }
+                  disabled={saving !== null}
                   accessibilityRole="button"
                 >
-                  <Ionicons name={sound.now === null ? 'play' : 'stop'} size={16} color={Palette.white} />
+                  <Ionicons
+                    name={saving !== null ? 'cloud-download-outline' : playing ? 'stop' : 'play'}
+                    size={16}
+                    color={Palette.white}
+                  />
                   <ThemedText style={styles.listenText}>
-                    {t(sound.now === null ? 'memorization.practice.listen' : 'memorization.practice.stop')}
+                    {saving !== null
+                      ? t('memorization.practice.saving', { percent: Math.round(saving * 100) })
+                      : t(playing ? 'memorization.practice.stop' : 'memorization.practice.listen')}
                   </ThemedText>
                 </Pressable>
                 {REPEATS.map((times) => (
@@ -277,7 +372,17 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
                   </ThemedText>
                 </Pressable>
                 <Pressable
-                  style={[styles.chip, styles.chipWide, styles.save]}
+                  style={[styles.chip, styles.chipWide, styles.save, (playing || saving !== null) && styles.off]}
+                  onPress={() => setChoosingReciter(true)}
+                  disabled={playing || saving !== null}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('memorization.practice.reciterNow', { name: t(reciterNameKey(reciter)) })}
+                >
+                  <Ionicons name="mic-outline" size={16} color={Palette.base300} />
+                  <ThemedText style={styles.chipText}>{t(reciterNameKey(reciter))}</ThemedText>
+                </Pressable>
+                <Pressable
+                  style={[styles.chip, styles.chipWide, styles.save, saving !== null && styles.off]}
                   onPress={() => (saved ? unsave(range) : save(range))}
                   disabled={saving !== null}
                   accessibilityRole="button"
@@ -289,9 +394,7 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
                     color={saved ? Palette.primaryShade3 : Palette.base300}
                   />
                   <ThemedText style={styles.chipText}>
-                    {saving !== null
-                      ? t('memorization.practice.saving', { percent: Math.round(saving * 100) })
-                      : t(saved ? 'memorization.practice.savedShort' : 'memorization.practice.saveShort')}
+                    {t(saved ? 'memorization.practice.savedShort' : 'memorization.practice.saveShort')}
                   </ThemedText>
                 </Pressable>
               </View>
@@ -318,9 +421,7 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
                   <View
                     key={verse.verse_number}
                     style={[styles.ayah, shown || followed ? null : styles.ayahHidden, current ? styles.ayahPlaying : null]}
-                    onLayout={(event) => {
-                      tops.current[verse.verse_number] = event.nativeEvent.layout.y;
-                    }}
+                    onLayout={(event) => placeCard(verse.verse_number, event.nativeEvent.layout.y)}
                   >
                     <Pressable
                       onPress={() => toggle(verse.verse_number)}
@@ -353,11 +454,8 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
                       <Pressable
                         style={styles.ayahPlay}
                         hitSlop={8}
-                        onPress={() =>
-                          current
-                            ? sound.stop()
-                            : sound.play(range.surah, [verse.verse_number], repeat, gap)
-                        }
+                        onPress={() => playOne(range, verse.verse_number)}
+                        disabled={saving !== null || fetching !== null}
                         accessibilityRole="button"
                         accessibilityLabel={t(
                           current ? 'memorization.practice.stopAyah' : 'memorization.practice.playAyah',
@@ -365,7 +463,13 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
                         )}
                       >
                         <Ionicons
-                          name={current ? 'stop-circle-outline' : 'play-circle-outline'}
+                          name={
+                            fetching === verse.verse_number
+                              ? 'cloud-download-outline'
+                              : current
+                                ? 'stop-circle-outline'
+                                : 'play-circle-outline'
+                          }
                           size={24}
                           color={Palette.primaryShade3}
                         />
@@ -391,6 +495,12 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
           </>
         )}
       </View>
+      <ReciterSheet
+        visible={choosingReciter}
+        reciter={reciter}
+        onChoose={setReciter}
+        onClose={() => setChoosingReciter(false)}
+      />
     </>
   );
 }
