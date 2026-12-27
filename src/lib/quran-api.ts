@@ -1,4 +1,11 @@
-import { readSavedSurah, readSavedTimings, saveSurah, saveTimings, type SurahTimings } from './memorize-offline';
+import {
+  readSavedSurah,
+  readSavedTimings,
+  type ReciterId,
+  saveSurah,
+  saveTimings,
+  type SurahTimings,
+} from './memorize-offline';
 import { readSavedChapters, readSavedPage, saveChapters, savePage, trimVerse, WORD_PARAMS } from './quran-offline';
 
 const BASE = 'https://api.quran.com/api/v4';
@@ -93,18 +100,16 @@ export async function fetchSurahRange(surah: number, from: number, to: number): 
   return verses.filter((verse) => verse.verse_number >= from && verse.verse_number <= to);
 }
 
-// Mishary Alafasy, the reciter the ayah recordings are of.
-const RECITATION = 7;
+// Some reciters' timings come as text instead of numbers.
+type TimedAyah = { verse_key: string; segments?: (number | string)[][] };
 
-type TimedAyah = { verse_key: string; segments?: number[][] };
-
-async function fetchTimingPages(surah: number, from: number, to: number): Promise<SurahTimings> {
+async function fetchTimingPages(reciter: ReciterId, surah: number, from: number, to: number): Promise<SurahTimings> {
   const first = Math.floor((from - 1) / CHAPTER_PAGE) + 1;
   const last = Math.floor((to - 1) / CHAPTER_PAGE) + 1;
   const pages = await Promise.all(
     Array.from({ length: last - first + 1 }, async (_v, index) => {
       const res = await fetch(
-        `${BASE}/recitations/${RECITATION}/by_chapter/${surah}?fields=segments&per_page=${CHAPTER_PAGE}&page=${first + index}`,
+        `${BASE}/recitations/${reciter}/by_chapter/${surah}?fields=segments&per_page=${CHAPTER_PAGE}&page=${first + index}`,
       );
       if (!res.ok) throw new Error(`Failed to fetch timings of surah ${surah}`);
       return ((await res.json()) as { audio_files: TimedAyah[] }).audio_files;
@@ -114,18 +119,32 @@ async function fetchTimingPages(surah: number, from: number, to: number): Promis
   for (const file of pages.flat()) {
     timings[Number(file.verse_key.split(':')[1])] = (file.segments ?? [])
       .filter((segment) => segment.length === 4)
-      .map(([word, , start, end]) => [word, start / 1000, end / 1000] as const);
+      .map(([word, , start, end]) => [Number(word), Number(start) / 1000, Number(end) / 1000] as const);
   }
   return timings;
 }
 
-/** When each word of ayahs `from` to `to` is recited, by ayah number. */
-export async function fetchSurahTimings(surah: number, from: number, to: number): Promise<SurahTimings> {
-  return (await readSavedTimings(surah)) ?? (await fetchTimingPages(surah, from, to));
+/** When a reciter says each word of ayahs `from` to `to`, by ayah number. */
+export async function fetchSurahTimings(
+  reciter: ReciterId,
+  surah: number,
+  from: number,
+  to: number,
+): Promise<SurahTimings> {
+  return (await readSavedTimings(reciter, surah)) ?? (await fetchTimingPages(reciter, surah, from, to));
 }
 
-/** Keeps a whole surah's text and word timings on the phone, so its ranges open without a connection. */
+/** Keeps a whole surah's text on the phone, so its ranges open without a connection. */
 export async function saveSurahForOffline(surah: number, ayahs: number) {
   if (!(await readSavedSurah(surah))) await saveSurah(surah, await fetchSurahPages(surah, 1, ayahs));
-  if (!(await readSavedTimings(surah))) await saveTimings(surah, await fetchTimingPages(surah, 1, ayahs));
+}
+
+/** Keeps a reciter's word timings of a whole surah on the phone. The recitation plays without them. */
+export async function saveTimingsForOffline(reciter: ReciterId, surah: number, ayahs: number) {
+  if (await readSavedTimings(reciter, surah)) return;
+  try {
+    await saveTimings(reciter, surah, await fetchTimingPages(reciter, surah, 1, ayahs));
+  } catch {
+    // Without them the ayah is outlined as it plays, but not followed word by word.
+  }
 }

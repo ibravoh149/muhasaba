@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { api } from '@/lib/api';
+import type { ReciterId } from '@/lib/memorize-offline';
 import { fetchSurahRange, fetchSurahTimings } from '@/lib/quran-api';
 import type { AyahRange } from '@/lib/surahs';
 
@@ -32,13 +33,13 @@ export function useRangeVerses(range: AyahRange | null) {
   });
 }
 
-/** When each word of the range is recited. The practice works without it, so it is not retried. */
-export function useRangeTimings(range: AyahRange | null) {
+/** When the reciter says each word of the range. The practice works without it, so it is not retried. */
+export function useRangeTimings(reciter: ReciterId, range: AyahRange | null) {
   return useQuery({
-    queryKey: ['surah-timings', range?.surah, range?.from, range?.to],
+    queryKey: ['surah-timings', reciter, range?.surah, range?.from, range?.to],
     enabled: !!range,
     staleTime: Infinity,
     retry: false,
-    queryFn: () => fetchSurahTimings(range!.surah, range!.from, range!.to),
+    queryFn: () => fetchSurahTimings(reciter, range!.surah, range!.from, range!.to),
   });
 }
