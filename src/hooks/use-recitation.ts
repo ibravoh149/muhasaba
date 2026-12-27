@@ -1,0 +1,184 @@
+import { useEffect, useState } from 'react';
+import { AppState } from 'react-native';
+
+import { requireOptionalNativeModule } from 'expo';
+
+import type { AyahRange } from '@/lib/surahs';
+
+// An app build made before voice was added has no listener in it: the screen then goes
+// without, instead of failing when the package is loaded.
+const voice = requireOptionalNativeModule('Tilawa')
+  ? // eslint-disable-next-line @typescript-eslint/no-require-imports
+    (require('react-native-tilawa') as typeof import('react-native-tilawa'))
+  : null;
+
+export const VOICE_AVAILABLE = voice !== null;
+
+/** A word the listener thinks was said wrong, left out or added: the ayah and the word's place in it, from 0. */
+export type VoiceMark = { ayah: number; word: number };
+
+export type Recitation = {
+  /** `getting`: the listener is being downloaded or loaded. */
+  status: 'off' | 'getting' | 'listening' | 'failed' | 'denied';
+  /** How far the download is, 0 to 1, while there is one. */
+  progress: number | null;
+  /** The word heard last: its ayah and its place in it, from 0. Null until the reciter is found. */
+  at: { ayah: number; word: number } | null;
+  /** The words heard so far, by ayah: their places in it, from 0. They stay after listening ends. */
+  heard: Readonly<Record<number, readonly number[]>>;
+  marks: VoiceMark[];
+  /** What is being recited is from somewhere else in the Qur'an, not this range. */
+  elsewhere: boolean;
+  /** How many words the listener counts in an ayah, or 0 when it is not known. */
+  wordsIn: (ayah: number) => number;
+  start: () => void;
+  stop: () => void;
+  /** For testing without a microphone: listens to a WAV file on the phone as if it were recited. */
+  startFile: (uri: string) => void;
+};
+
+const OFF: Recitation = {
+  status: 'off',
+  progress: null,
+  at: null,
+  heard: {},
+  marks: [],
+  elsewhere: false,
+  wordsIn: () => 0,
+  start: () => {},
+  stop: () => {},
+  startFile: () => {},
+};
+
+function useNoRecitation(_range: AyahRange | null): Recitation {
+  return OFF;
+}
+
+/**
+ * Listens to the range being recited from memory, on the phone, and tells where the reciter is.
+ * The listener (about 33 MB) is fetched the first time it is asked for, then kept.
+ */
+function useVoiceRecitation(range: AyahRange | null): Recitation {
+  const lib = voice!;
+  const [wanted, setWanted] = useState(false);
+  // Once asked for, the listener stays loaded while the screen is open: loading it takes seconds.
+  const [loaded, setLoaded] = useState(false);
+  const model = lib.useTilawaModel({ tier: 'lite', telemetry: false, withText: true, enabled: loaded });
+  const take = lib.useMemorizationSession(model.tilawa, {
+    surah: range?.surah ?? 1,
+    fromAyah: range?.from ?? 1,
+    toAyah: range?.to ?? 1,
+  });
+  const [denied, setDenied] = useState(false);
+
+  const ready = model.status === 'ready';
+  const { startListening, stop: stopListening, status: takeStatus } = take;
+  // The microphone opens as soon as the listener is ready, and once only for each tap.
+  useEffect(() => {
+    if (!wanted || !ready || takeStatus !== 'idle') return;
+    let gone = false;
+    lib
+      .requestMicrophonePermissionsAsync()
+      .then((permission) => {
+        if (gone) return;
+        if (permission.granted) return startListening();
+        setDenied(true);
+        setWanted(false);
+      })
+      .catch(() => {
+        if (!gone) setWanted(false);
+      });
+    return () => {
+      gone = true;
+    };
+  }, [lib, wanted, ready, takeStatus, startListening]);
+
+  useEffect(() => {
+    const watching = AppState.addEventListener('change', (state) => {
+      if (state !== 'background') return;
+      setWanted(false);
+      stopListening().catch(() => {});
+    });
+    return () => watching.remove();
+  }, [stopListening]);
+
+  // Only what the listener is sure it heard counts: it names the words it matched, and takes back
+  // any it later finds were said somewhere else.
+  const position = take.position;
+  const text = model.text;
+  const [seen, setSeen] = useState<{
+    position: typeof position;
+    at: Recitation['at'];
+    heard: Record<number, number[]>;
+    elsewhere: boolean;
+  }>({ position: null, at: null, heard: {}, elsewhere: false });
+  if (position !== seen.position) {
+    const best = position?.state === 'locked' ? position.observed[0] : undefined;
+    // The listener finds the reciter anywhere in the Qur'an, not only in the range asked for.
+    const inRange =
+      !!best &&
+      !!range &&
+      best.word.surah === range.surah &&
+      best.span.start.surah === range.surah &&
+      best.span.start.ayah >= range.from &&
+      best.word.ayah <= range.to;
+    if (!position || !best || !range) {
+      setSeen({ ...seen, position });
+    } else if (!inRange) {
+      setSeen({ ...seen, position, at: null, elsewhere: true });
+    } else {
+      const heard = { ...seen.heard };
+      for (const word of position.withdrawn ?? []) {
+        heard[word.ayah] = (heard[word.ayah] ?? []).filter((place) => place !== word.word - 1);
+      }
+      const { start } = best.span;
+      for (let ayah = start.ayah; ayah <= best.word.ayah; ayah++) {
+        const first = ayah === start.ayah ? start.word : 1;
+        const last = ayah === best.word.ayah ? best.word.word : (text?.ayahWords(range.surah, ayah).length ?? 0);
+        const places = new Set(heard[ayah]);
+        for (let word = first; word <= last; word++) places.add(word - 1);
+        heard[ayah] = [...places];
+      }
+      setSeen({ position, at: { ayah: best.word.ayah, word: best.word.word - 1 }, heard, elsewhere: false });
+    }
+  }
+
+  const failed = model.status === 'error' || take.status === 'error';
+  const listening = take.status === 'listening' || take.status === 'playing';
+  return {
+    status: denied ? 'denied' : failed ? 'failed' : listening ? 'listening' : wanted && (!ready || take.status === 'idle') ? 'getting' : 'off',
+    progress: wanted && model.progress?.stage === 'download' ? model.progress.fraction : null,
+    at: listening ? seen.at : null,
+    heard: seen.heard,
+    elsewhere: listening && seen.elsewhere,
+    marks: take.checks
+      .filter((check) => check.state === 'confirmed' || (check.state === 'suspected' && check.due))
+      .filter((check) => !!range && check.location.surah === range.surah)
+      .map((check) => ({ ayah: check.location.ayah, word: check.location.word - 1 })),
+    wordsIn: (ayah) => (range ? (model.text?.ayahWords(range.surah, ayah).length ?? 0) : 0),
+    start: () => {
+      setDenied(false);
+      setSeen({ position, at: null, heard: {}, elsewhere: false });
+      setLoaded(true);
+      if (failed) {
+        take.reset();
+        if (model.status === 'error') model.reload();
+      } else if (take.status === 'ended') {
+        take.reset();
+      }
+      setWanted(true);
+    },
+    stop: () => {
+      setWanted(false);
+      stopListening().catch(() => {});
+    },
+    startFile: (uri) => {
+      if (!ready) return;
+      setSeen({ position, at: null, heard: {}, elsewhere: false });
+      take.reset();
+      take.startWav(uri, { realtime: true }).catch(() => {});
+    },
+  };
+}
+
+export const useRecitation = VOICE_AVAILABLE ? useVoiceRecitation : useNoRecitation;
