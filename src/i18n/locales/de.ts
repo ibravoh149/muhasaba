@@ -869,6 +869,9 @@ export default {
     },
   },
   challenges: {
+    lateLogTitle: "Gespeichert, aber zu spät für die Herausforderung",
+    lateLogBody_one: "Dieser Tag wurde mehr als 2 Tage zu spät eingetragen und zählt deshalb nicht für die Herausforderung „{{titles}}“. Für dein Ziel zählt er trotzdem.",
+    lateLogBody_other: "Dieser Tag wurde mehr als 2 Tage zu spät eingetragen und zählt deshalb nicht für diese Herausforderungen: {{titles}}. Für dein Ziel zählt er trotzdem.",
     durationDays_one: '{{count}} Tag',
     durationDays_other: '{{count}} Tage',
     daysLeft_one: 'Noch {{count}} Tag',
@@ -1207,6 +1210,8 @@ export default {
     groupParticipants: 'Teilnehmer',
     groupAverage: 'Durchschnittlicher Fortschritt',
     groupDaysHit: 'Gemeinsam eingetragene Tage',
+    groupDaysOf: '{{hit}} von {{total}}',
+    loadMore: 'Mehr anzeigen',
     groupCompleted: 'Abgeschlossen',
   },
   report: {

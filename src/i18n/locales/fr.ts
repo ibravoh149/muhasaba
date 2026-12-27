@@ -869,6 +869,9 @@ export default {
     },
   },
   challenges: {
+    lateLogTitle: "Enregistré, mais trop tard pour le défi",
+    lateLogBody_one: "Ce jour a été enregistré avec plus de 2 jours de retard : il ne compte pas pour le défi « {{titles}} ». Il compte quand même pour ton objectif.",
+    lateLogBody_other: "Ce jour a été enregistré avec plus de 2 jours de retard : il ne compte pas pour ces défis : {{titles}}. Il compte quand même pour ton objectif.",
     durationDays_one: '{{count}} jour',
     durationDays_other: '{{count}} jours',
     daysLeft_one: '{{count}} jour restant',
@@ -1207,6 +1210,8 @@ export default {
     groupParticipants: 'Participants',
     groupAverage: 'Progression moyenne',
     groupDaysHit: 'Jours enregistrés ensemble',
+    groupDaysOf: '{{hit}} sur {{total}}',
+    loadMore: 'Afficher plus',
     groupCompleted: 'Ont réussi',
   },
   report: {

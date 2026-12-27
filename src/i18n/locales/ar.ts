@@ -880,6 +880,12 @@ export default {
     },
   },
   challenges: {
+    lateLogTitle: "تم الحفظ، لكن بعد فوات وقت التحدي",
+    lateLogBody_one: "سُجّل هذا اليوم بعد أكثر من يومين من موعده، فلا يُحتسب في التحدي «{{titles}}». لكنه يُحتسب في هدفك.",
+    lateLogBody_other: "سُجّل هذا اليوم بعد أكثر من يومين من موعده، فلا يُحتسب في هذه التحديات: {{titles}}. لكنه يُحتسب في هدفك.",
+    lateLogBody_two: "سُجّل هذا اليوم بعد أكثر من يومين من موعده، فلا يُحتسب في هذه التحديات: {{titles}}. لكنه يُحتسب في هدفك.",
+    lateLogBody_few: "سُجّل هذا اليوم بعد أكثر من يومين من موعده، فلا يُحتسب في هذه التحديات: {{titles}}. لكنه يُحتسب في هدفك.",
+    lateLogBody_many: "سُجّل هذا اليوم بعد أكثر من يومين من موعده، فلا يُحتسب في هذه التحديات: {{titles}}. لكنه يُحتسب في هدفك.",
     durationDays_zero: '{{count}} يوم',
     durationDays_one: 'يوم واحد',
     durationDays_two: 'يومان',
@@ -1282,6 +1288,8 @@ export default {
     groupParticipants: 'المشاركون',
     groupAverage: 'متوسط التقدم',
     groupDaysHit: 'أيام مسجّلة معًا',
+    groupDaysOf: '{{hit}} من {{total}}',
+    loadMore: 'عرض المزيد',
     groupCompleted: 'أتمّوه',
   },
   report: {

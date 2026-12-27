@@ -871,6 +871,9 @@ export default {
     },
   },
   challenges: {
+    lateLogTitle: "Saved, but too late for the challenge",
+    lateLogBody_one: "This day was logged more than 2 days late, so it doesn’t count for the challenge “{{titles}}”. It still counts for your goal.",
+    lateLogBody_other: "This day was logged more than 2 days late, so it doesn’t count for these challenges: {{titles}}. It still counts for your goal.",
     durationDays_one: '{{count}} day',
     durationDays_other: '{{count}} days',
     daysLeft_one: '{{count}} day left',
@@ -1209,6 +1212,8 @@ export default {
     groupParticipants: 'Participants',
     groupAverage: 'Average progress',
     groupDaysHit: 'Days logged together',
+    groupDaysOf: '{{hit}} of {{total}}',
+    loadMore: 'Show more',
     groupCompleted: 'Completed it',
   },
   report: {
