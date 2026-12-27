@@ -56,7 +56,12 @@ function NotificationDeepLinker() {
   const handled = useRef<string | null>(null);
   // Opened from a notification, the app first passes through its sign-in check, and that
   // redirect to Home would replace a screen opened before it. So wait until it has landed.
-  const group = useSegments()[0];
+  const segments = useSegments();
+  const group = segments[0];
+  const onPractice = useRef(false);
+  useEffect(() => {
+    onPractice.current = (segments as string[]).includes('memorize-practice');
+  });
   const landed = group === '(tabs)' || group === '(screens)' || group === '(questionnaire)' || group === '(goal-config)';
 
   useEffect(() => {
@@ -77,7 +82,20 @@ function NotificationDeepLinker() {
       challenge_id?: string;
       set?: string;
       config_id?: string;
+      surah?: number;
+      from?: number;
+      to?: number;
     } | null;
+    if (data?.type === 'memorize_practice' && data.surah) {
+      // Coming back to the app with the practice still open: it is already where it was left.
+      if (!onPractice.current) {
+        router.push({
+          pathname: '/(screens)/memorize-practice',
+          params: { surah: String(data.surah), from: String(data.from), to: String(data.to) },
+        });
+      }
+      return;
+    }
     if (data?.type === 'adhkar_reminder' && data.set) {
       router.push({ pathname: '/(screens)/adhkar-reader', params: { set: data.set } });
       return;
