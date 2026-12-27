@@ -125,6 +125,8 @@ export function useAyahAudio(
       show(at);
     };
     const playCurrent = () => {
+      // The microphone leaves the phone's sound set up for recording; playing puts it back.
+      audio.setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false }).catch(() => {});
       const current = plan.current;
       if (!current) return;
       setWaiting(false);
