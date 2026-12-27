@@ -7,6 +7,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 
 import { Ionicons } from "@expo/vector-icons";
 
+import { RangeSheet } from "@/components/memorization/surah-sheets";
 import { PressableScale } from "@/components/motion";
 import {
   BorderRadius,
@@ -147,12 +148,25 @@ function QuickTile({ icon, label, onPress }: Readonly<{ icon: keyof typeof Ionic
 export function QuickLinks() {
   const { t } = useTranslation();
   const router = useRouter();
+  const [picking, setPicking] = useState(false);
   return (
     <View style={styles.quickRow}>
       <QuickTile icon="book-outline" label={t("dashboard.quran")} onPress={() => router.push("/(screens)/quran")} />
       <QuickTile icon="library-outline" label={t("dashboard.library")} onPress={() => router.push("/(screens)/library")} />
-      <QuickTile icon="time-outline" label={t("dashboard.prayerTimes")} onPress={() => router.push("/(screens)/prayer-times")} />
+      <QuickTile icon="headset-outline" label={t("dashboard.memorize")} onPress={() => setPicking(true)} />
       <QuickTile icon="stats-chart-outline" label={t("dashboard.history")} onPress={() => router.push("/(screens)/stats")} />
+      <RangeSheet
+        visible={picking}
+        title={t("memorization.practice.pick")}
+        addLabel={t("memorization.practice.start")}
+        onAdd={(range) =>
+          router.push({
+            pathname: "/(screens)/memorize-practice",
+            params: { surah: String(range.surah), from: String(range.from), to: String(range.to) },
+          })
+        }
+        onClose={() => setPicking(false)}
+      />
     </View>
   );
 }
