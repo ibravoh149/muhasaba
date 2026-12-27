@@ -20,6 +20,7 @@ const REASONS = {
   other: 'Other',
 } as const;
 type ReasonKey = keyof typeof REASONS;
+const SEND_BAR = 84;
 
 export function ReportSheet({
   visible,
@@ -74,8 +75,11 @@ export function ReportSheet({
       ) : (
         <ScrollView
           ref={scroll}
-          style={{ maxHeight: height * 0.75 - keyboardInset, marginBottom: keyboardInset }}
+          style={{ maxHeight: Math.max(120, height * 0.75 - keyboardInset - SEND_BAR) }}
           contentContainerStyle={styles.content}
+          onContentSizeChange={() => {
+            if (keyboardInset > 0) scroll.current?.scrollToEnd({ animated: false });
+          }}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator={false}
@@ -95,15 +99,20 @@ export function ReportSheet({
             onChangeText={setDetails}
             maxLength={400}
             multiline
+            style={styles.details}
           />
           {report.error ? <ThemedText style={styles.error}>{t(getApiError(report.error) as never)}</ThemedText> : null}
+        </ScrollView>
+      )}
+      {sent ? null : (
+        <View style={[styles.sendBar, { marginBottom: keyboardInset }]}>
           <ThemedButton
             label={t('report.submit')}
             onPress={submit}
             loading={report.isPending}
             disabled={!reason || (reason === 'other' && details.trim().length === 0)}
           />
-        </ScrollView>
+        </View>
       )}
     </BottomSheet>
   );
@@ -113,8 +122,14 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: Spacing.md,
     paddingTop: Spacing.md,
-    paddingBottom: Spacing.lg,
+    paddingBottom: Spacing.sm,
     gap: Spacing.sm,
+  },
+  details: { maxHeight: 96 },
+  sendBar: {
+    paddingHorizontal: Spacing.md,
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.lg,
   },
   body: {
     fontFamily: Fonts.regular,
