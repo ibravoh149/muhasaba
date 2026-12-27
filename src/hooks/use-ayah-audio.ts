@@ -1,0 +1,204 @@
+import { useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
+
+import { requireOptionalNativeModule } from 'expo';
+
+import { ayahAudioSource, type SurahTimings } from '@/lib/memorize-offline';
+
+// An app build made before audio was added has no player in it: the screen then goes
+// without, instead of failing when the package is loaded.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const audio = requireOptionalNativeModule('ExpoAudio') ? (require('expo-audio') as typeof import('expo-audio')) : null;
+
+export const AUDIO_AVAILABLE = audio !== null;
+export const REPEATS = [1, 3, 5] as const;
+export type Repeat = (typeof REPEATS)[number];
+
+// How often the place in the recitation is read, to follow it word by word.
+const TICK = 80;
+// A recitation that has not moved on for this long has failed without saying so.
+const STALLED = 12000;
+// A long ayah on a slow connection is given longer to start.
+const SLOW_START = 30000;
+
+type Plan = {
+  surah: number;
+  ayahs: number[];
+  index: number;
+  // How many more times the ayah now playing is to be heard.
+  left: number;
+  repeat: number;
+  // Wait as long as the ayah lasted before going on, to recite it back.
+  gap: boolean;
+};
+
+/**
+ * Plays ayahs of one surah, one after another: each as many times as asked, with an
+ * optional silence after it as long as the ayah itself.
+ */
+export function useAyahAudio(timings?: SurahTimings) {
+  // Read as the recitation goes, so timings that arrive after it started are still followed.
+  const known = useRef(timings);
+  useEffect(() => {
+    known.current = timings;
+  });
+  const [now, setNow] = useState<number | null>(null);
+  const [waiting, setWaiting] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [pausing, setPausing] = useState(false);
+  const [word, setWord] = useState<number | null>(null);
+  const plan = useRef<Plan | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const player = useRef<import('expo-audio').AudioPlayer | null>(null);
+  const control = useRef({ start: (_plan: Plan) => {}, stop: () => {} });
+
+  useEffect(() => {
+    if (!audio) return;
+    audio.setAudioModeAsync({ playsInSilentMode: true }).catch(() => {});
+    const made = audio.createAudioPlayer(null);
+    player.current = made;
+
+    let ticker: ReturnType<typeof setInterval> | null = null;
+    // Where the recitation was when last read, and when it last moved.
+    const seen = { time: 0, moved: 0, stale: 0, fresh: false, started: false, word: null as number | null };
+
+    const clearTimer = () => {
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = null;
+    };
+    const show = (next: number | null) => {
+      if (seen.word === next) return;
+      seen.word = next;
+      setWord(next);
+    };
+    const stop = () => {
+      clearTimer();
+      if (ticker) clearInterval(ticker);
+      ticker = null;
+      plan.current = null;
+      made.pause();
+      setNow(null);
+      setWaiting(false);
+      setPausing(false);
+      show(null);
+    };
+    const follow = () => {
+      const current = plan.current;
+      if (!current || timer.current) return;
+      const time = made.currentTime;
+      if (time !== seen.time) {
+        seen.time = time;
+        seen.moved = Date.now();
+      } else if (Date.now() - seen.moved > (seen.started ? STALLED : SLOW_START)) {
+        setFailed(true);
+        stop();
+        return;
+      }
+      // Until the new ayah starts, the player still tells the place it was at in the one before.
+      if (!seen.fresh && (time < 0.5 || Math.abs(time - seen.stale) > 0.05)) seen.fresh = true;
+      if (!seen.fresh) return;
+      if (time > 0) seen.started = true;
+      const words = known.current?.[current.ayahs[current.index]];
+      if (!words?.length) return;
+      let at = -1;
+      for (const [index, start] of words) {
+        if (start > time) break;
+        at = index;
+      }
+      show(at);
+    };
+    const playCurrent = () => {
+      const current = plan.current;
+      if (!current) return;
+      setWaiting(false);
+      setNow(current.ayahs[current.index]);
+      show(null);
+      seen.moved = Date.now();
+      seen.stale = made.currentTime;
+      seen.fresh = false;
+      seen.started = false;
+      made.replace(ayahAudioSource(current.surah, current.ayahs[current.index]));
+      made.play();
+      if (!ticker) ticker = setInterval(follow, TICK);
+    };
+    const advance = () => {
+      const current = plan.current;
+      if (!current) return;
+      if (current.left > 1) {
+        current.left -= 1;
+      } else if (current.index + 1 < current.ayahs.length) {
+        current.index += 1;
+        current.left = current.repeat;
+      } else {
+        stop();
+        return;
+      }
+      playCurrent();
+    };
+
+    const subscription = made.addListener('playbackStatusUpdate', (status) => {
+      if (!plan.current) return;
+      if (status.error) {
+        setFailed(true);
+        stop();
+        return;
+      }
+      if (!status.didJustFinish || timer.current) return;
+      if (plan.current.gap) {
+        setWaiting(true);
+        show(null);
+        timer.current = setTimeout(
+          () => {
+            timer.current = null;
+            advance();
+          },
+          Math.max(1, status.duration || 0) * 1000,
+        );
+      } else {
+        advance();
+      }
+    });
+
+    control.current = {
+      start: (next) => {
+        clearTimer();
+        setFailed(false);
+        setPausing(next.gap);
+        plan.current = next;
+        playCurrent();
+      },
+      stop,
+    };
+
+    // iOS pauses the sound when the app is left, and would carry on by itself on coming back.
+    const leaving = AppState.addEventListener('change', (state) => {
+      if (state === 'background' && plan.current) stop();
+    });
+
+    return () => {
+      clearTimer();
+      if (ticker) clearInterval(ticker);
+      plan.current = null;
+      leaving.remove();
+      subscription.remove();
+      made.remove();
+      player.current = null;
+    };
+  }, []);
+
+  return {
+    /** The ayah being played, or waited after. */
+    now,
+    /** In the silence after an ayah, for reciting it back. */
+    waiting,
+    failed,
+    /** Playing with a silence after each ayah. */
+    pausing,
+    /** The word being recited, by its place in the ayah: -1 before the first, null when it is not known. */
+    word,
+    play: (surah: number, ayahs: number[], repeat: number, gap: boolean) => {
+      if (ayahs.length > 0) control.current.start({ surah, ayahs, index: 0, left: repeat, repeat, gap });
+    },
+    stop: () => control.current.stop(),
+  };
+}
