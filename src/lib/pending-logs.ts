@@ -1,8 +1,10 @@
 import { useSyncExternalStore } from 'react';
+import { Alert } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { isAxiosError } from 'axios';
 
+import i18n from '@/i18n';
 import type { LogDeedPayload } from '@/types/deed';
 
 import { api } from './api';
@@ -64,7 +66,19 @@ export function isTemporaryFailure(error: unknown): boolean {
 const sessionEnded = (error: unknown) => isAxiosError(error) && error.response?.status === 401;
 
 export function postLog(payload: LogDeedPayload) {
-  return api.post('/users-deeds/log', payload, { timeout: LOG_TIMEOUT_MS });
+  return api
+    .post<{ late_for_challenges?: string[] }>('/users-deeds/log', payload, { timeout: LOG_TIMEOUT_MS })
+    .then((response) => {
+      // Saved for the goal, but first logged too long after the day to count for these challenges.
+      const late = response.data?.late_for_challenges;
+      if (Array.isArray(late) && late.length > 0) {
+        Alert.alert(
+          i18n.t('challenges.lateLogTitle'),
+          i18n.t('challenges.lateLogBody', { count: late.length, titles: late.join(', ') }),
+        );
+      }
+      return response;
+    });
 }
 
 /**
