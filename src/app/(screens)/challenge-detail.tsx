@@ -294,6 +294,8 @@ export default function ChallengeDetailScreen() {
     : 0;
 
   const countTarget = challenge.schedule?.frequency === 'count' ? (challenge.schedule.target ?? 0) : null;
+  const openDays = Math.min(daysLeft(challenge.end_date), durationDays(challenge.start_date, challenge.end_date));
+  const outOfReach = countTarget != null && !isJoined && !isEnded && openDays < countTarget;
   let howLog = t('challengeDetail.howLogDaily', { goal: goalLabel });
   if (countTarget != null) howLog = t('challengeDetail.howLogCount', { goal: goalLabel, count: countTarget });
   else if (challenge.schedule?.frequency === 'weekly') howLog = t('challengeDetail.howLog', { goal: goalLabel, schedule });
@@ -767,7 +769,10 @@ export default function ChallengeDetailScreen() {
       {/* ── Fixed CTA ── */}
       <View style={styles.ctaContainer}>
         {actionError ? <ThemedText style={styles.errorText}>{t(getApiError(actionError))}</ThemedText> : null}
-        {!isJoined && !isPending && !isEnded && needsGoalSetup && !actionError ? (
+        {outOfReach && !isPending && !isDraft && !actionError ? (
+          <ThemedText style={styles.goalHint}>{t('errors.challengeNotEnoughDaysLeft')}</ThemedText>
+        ) : null}
+        {!isJoined && !isPending && !isEnded && needsGoalSetup && !outOfReach && !actionError ? (
           <ThemedText style={styles.goalHint}>
             {t(goalConfig ? 'challengeDetail.setupGoalHint' : 'challengeDetail.addGoalHint', { goal: goalLabel })}
           </ThemedText>
@@ -797,7 +802,7 @@ export default function ChallengeDetailScreen() {
           <ThemedButton
             label={t(joinLabelKey('request'))}
             onPress={handleJoin}
-            disabled={joinBusy}
+            disabled={joinBusy || outOfReach}
             icon={<Ionicons name="person-add-outline" size={16} color={Palette.white} />}
           />
         )}
@@ -805,7 +810,7 @@ export default function ChallengeDetailScreen() {
           <ThemedButton
             label={t(joinLabelKey('join'))}
             onPress={handleJoin}
-            disabled={joinBusy}
+            disabled={joinBusy || outOfReach}
             icon={<Ionicons name="person-add-outline" size={16} color={Palette.white} />}
           />
         )}

@@ -9,6 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { PersonAvatar } from '@/components/person-avatar';
 import { ProgressBar } from '@/components/progress-bar';
 import { ReportSheet } from '@/components/report-sheet';
+import { ThemedButton } from '@/components/themed-button';
 import { ThemedText } from '@/components/themed-text';
 import {
   BorderRadius,
@@ -112,7 +113,13 @@ function GroupSummaryCard({ summary }: Readonly<{ summary: GroupSummary }>) {
       label: t('challengeLeaderboard.groupAverage'),
       value: `${Math.round(summary.average_completion_rate * 100)}%`,
     },
-    { icon: 'calendar-outline', label: t('challengeLeaderboard.groupDaysHit'), value: String(summary.total_days_hit) },
+    {
+      icon: 'calendar-outline',
+      label: t('challengeLeaderboard.groupDaysHit'),
+      value: summary.total_days_scheduled
+        ? t('challengeLeaderboard.groupDaysOf', { hit: summary.total_days_hit, total: summary.total_days_scheduled })
+        : String(summary.total_days_hit),
+    },
     { icon: 'trophy-outline', label: t('challengeLeaderboard.groupCompleted'), value: String(summary.completed_count) },
   ];
   return (
@@ -135,7 +142,7 @@ export default function ChallengeLeaderboardScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user } = useAuth();
   const { data: challenge } = useChallenge(id);
-  const { data: board, isPending, error } = useChallengeLeaderboard(id);
+  const { data: board, isPending, error, hasNextPage, isFetchingNextPage, fetchNextPage } = useChallengeLeaderboard(id);
   const removeParticipant = useRemoveParticipant();
   const [reporting, setReporting] = useState<LeaderboardEntry | null>(null);
 
@@ -235,6 +242,15 @@ export default function ChallengeLeaderboardScreen() {
                 />
               </View>
             ))}
+            {hasNextPage ? (
+              <ThemedButton
+                label={t('challengeLeaderboard.loadMore')}
+                variant="secondary"
+                onPress={() => fetchNextPage()}
+                loading={isFetchingNextPage}
+                disabled={isFetchingNextPage}
+              />
+            ) : null}
           </View>
         ) : null}
 

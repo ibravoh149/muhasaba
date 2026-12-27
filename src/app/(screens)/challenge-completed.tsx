@@ -1,7 +1,6 @@
 import { type ComponentRef, useRef } from 'react';
 import { ActivityIndicator, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Image } from 'expo-image';
 import { Redirect, Stack, useLocalSearchParams, useRouter } from 'expo-router';
@@ -59,7 +58,6 @@ function RankBadge({ rank }: Readonly<{ rank: number | null }>) {
 export default function ChallengeCompletedScreen() {
   const { t, i18n } = useTranslation();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user } = useAuth();
   const { data: challenge } = useChallenge(id);
@@ -70,7 +68,7 @@ export default function ChallengeCompletedScreen() {
   if (!challenge) {
     return (
       <>
-        <Stack.Screen options={{ title: t('challengeCompleted.screenTitle'), headerShown: false }} />
+        <Stack.Screen options={{ title: t('challengeCompleted.screenTitle') }} />
         <View style={styles.centered}>
           <ActivityIndicator color={Palette.primary} />
         </View>
@@ -110,10 +108,10 @@ export default function ChallengeCompletedScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: t('challengeCompleted.screenTitle'), headerShown: false }} />
+      <Stack.Screen options={{ title: t('challengeCompleted.screenTitle') }} />
 
       <ScrollView
-        style={[styles.scroll, { marginTop: insets.top }]}
+        style={styles.scroll}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >

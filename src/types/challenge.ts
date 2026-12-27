@@ -158,6 +158,7 @@ export type GroupSummary = {
   participant_count: number;
   average_completion_rate: number;
   total_days_hit: number;
+  total_days_scheduled?: number;
   completed_count: number;
 };
 

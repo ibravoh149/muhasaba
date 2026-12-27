@@ -29,6 +29,7 @@ import type {
 } from '@/types/challenge';
 
 const PAGE_SIZE = 10;
+const LEADERBOARD_PAGE = 50;
 // Challenge data changes because of other people (joins, requests, invites, logs),
 // so it goes stale much sooner than the app's 60s default.
 const SOCIAL_STALE_TIME = 5_000;
@@ -99,17 +100,26 @@ export function useChallengeByCode(code: string | undefined) {
 }
 
 export function useChallengeLeaderboard(id: string | undefined) {
-  return useQuery({
+  const query = useInfiniteQuery({
     staleTime: SOCIAL_STALE_TIME,
     queryKey: [...CHALLENGE_KEY, id, 'leaderboard'],
-    queryFn: () =>
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) =>
       api
         .get<Leaderboard>(`/challenges/${id}/get-participant-leader-board`, {
-          params: { page: 1, limit: 50 },
+          params: { page: pageParam, limit: LEADERBOARD_PAGE },
         })
         .then((r) => r.data),
+    getNextPageParam: (last) => (last.mode !== 'group' && last.hasNextPage ? last.nextPage : undefined),
     enabled: !!id,
   });
+  // Screens read it as one board: the first page's own fields, with every loaded row.
+  const first = query.data?.pages[0];
+  const data: Leaderboard | undefined =
+    first && first.mode !== 'group'
+      ? { ...first, docs: query.data!.pages.flatMap((page) => (page.mode === 'group' ? [] : page.docs)) }
+      : first;
+  return { ...query, data };
 }
 
 export function useProgressCalendar(id: string | undefined, enabled = true) {
