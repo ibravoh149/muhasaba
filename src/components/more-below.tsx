@@ -1,5 +1,14 @@
-import { type RefObject, useEffect, useRef, useState } from 'react';
-import { Keyboard, Pressable, ScrollView, type ScrollViewInstance, type ScrollViewProps, StyleSheet, View } from 'react-native';
+import { type ComponentRef, type RefObject, useEffect, useRef, useState } from 'react';
+import {
+  Keyboard,
+  Pressable,
+  ScrollView,
+  type ScrollViewInstance,
+  type ScrollViewProps,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { LinearGradient } from 'expo-linear-gradient';
@@ -32,21 +41,56 @@ export function HintedScrollView({
   const [more, setMore] = useState(false);
   // With the keyboard up the bar the hint sits on is behind it.
   const [typing, setTyping] = useState(false);
+  // How much of the scroll view the keyboard covers. A page that is not pushed up by a
+  // keyboard-avoiding parent gets this much room at its end, so its last box can scroll clear.
+  const [covered, setCovered] = useState(0);
+  const wrap = useRef<ComponentRef<typeof View>>(null);
+  const limit = useRef<number | null>(null);
+  const bring = useRef(() => {});
+  const room = useRef(0);
   const { t } = useTranslation();
 
   useEffect(() => {
-    const shown = Keyboard.addListener('keyboardDidShow', () => setTyping(true));
-    const hidden = Keyboard.addListener('keyboardDidHide', () => setTyping(false));
+    // A box low on the page ends up behind the keyboard or the bar above it: bring it up.
+    const bringUp = () => {
+      const edge = limit.current;
+      if (edge === null) return;
+      limit.current = null;
+      TextInput.State.currentlyFocusedInput()?.measureInWindow((_x, y, _width, height) => {
+        const over = y + height - edge;
+        if (over > 0) ref.current?.scrollTo({ y: at.current.y + over, animated: true });
+      });
+    };
+    bring.current = bringUp;
+
+    const shown = Keyboard.addListener('keyboardDidShow', (event) => {
+      setTyping(true);
+      const top = event.endCoordinates.screenY;
+      wrap.current?.measureInWindow((_x: number, y: number, _width: number, height: number) => {
+        const under = Math.max(0, Math.round(y + height - top));
+        // Covered: the bar is behind the keyboard too, so only the keyboard is in the way.
+        limit.current = top - (under > 0 ? 0 : bottomInset) - Spacing.md;
+        // No change in size means no content-size event to wait for.
+        if (room.current === under) bringUp();
+        room.current = under;
+        setCovered(under);
+      });
+    });
+    const hidden = Keyboard.addListener('keyboardDidHide', () => {
+      setTyping(false);
+      room.current = 0;
+      setCovered(0);
+    });
     return () => {
       shown.remove();
       hidden.remove();
     };
-  }, []);
+  }, [bottomInset, ref]);
 
   const check = () => setMore(at.current.whole - at.current.shown - at.current.y > SLACK);
 
   return (
-    <View style={styles.wrap}>
+    <View style={styles.wrap} ref={wrap} collapsable={false}>
       <ScrollView
         {...rest}
         ref={ref}
@@ -58,6 +102,7 @@ export function HintedScrollView({
         onContentSizeChange={(_width, height) => {
           at.current.whole = height;
           check();
+          bring.current();
         }}
         onScroll={(event) => {
           at.current.y = event.nativeEvent.contentOffset.y;
@@ -65,6 +110,7 @@ export function HintedScrollView({
         }}
       >
         {children}
+        {covered > 0 ? <View style={{ height: covered }} /> : null}
       </ScrollView>
       {more && !typing ? (
         <View style={[styles.root, { bottom: bottomInset }]} pointerEvents="box-none">
