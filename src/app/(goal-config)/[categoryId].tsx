@@ -13,6 +13,7 @@ import { JumaatConfig } from '@/components/goal-config/jumaat-config';
 import { KindnessConfig } from '@/components/goal-config/kindness-config';
 import { KinshipConfig } from '@/components/goal-config/kinship-config';
 import { LearningConfig } from '@/components/goal-config/learning-config';
+import { MemorizationConfig } from '@/components/goal-config/memorization-config';
 import { PrayerPickerConfig } from '@/components/goal-config/prayer-picker';
 import { QuranConfig } from '@/components/goal-config/quran-config';
 import { TahajjudConfig } from '@/components/goal-config/tahajjud-config';
@@ -96,6 +97,9 @@ export default function GoalConfigScreen() {
       break;
     case 'almsGiving':
       content = <AlmsConfig configId={categoryId} existingConfig={existingConfig} isConfigured={!!goal?.isConfigured} />;
+      break;
+    case 'memorization':
+      content = <MemorizationConfig configId={categoryId} existingConfig={existingConfig} />;
       break;
     case 'kindness':
       content = <KindnessConfig configId={categoryId} existingConfig={existingConfig} />;

@@ -9,6 +9,7 @@ import { JumaatQuestionnaire } from "@/components/questionnaire/jumaat-questionn
 import { KindnessQuestionnaire } from "@/components/questionnaire/kindness-questionnaire";
 import { KinshipQuestionnaire } from "@/components/questionnaire/kinship-questionnaire";
 import { LearningQuestionnaire } from "@/components/questionnaire/learning-questionnaire";
+import { MemorizationQuestionnaire } from "@/components/questionnaire/memorization-questionnaire";
 import { PrayerQuestionnaire } from "@/components/questionnaire/prayer-questionnaire";
 import { QuranQuestionnaire } from "@/components/questionnaire/quran-questionnaire";
 import { TahajjudQuestionnaire } from "@/components/questionnaire/tahajjud-questionnaire";
@@ -57,6 +58,9 @@ export default function QuestionnaireScreen() {
         break;
       case "almsGiving":
         content = <AlmsQuestionnaire configId={categoryId} config={config} />;
+        break;
+      case "memorization":
+        content = <MemorizationQuestionnaire configId={categoryId} config={config} />;
         break;
       case "kindness":
         content = <KindnessQuestionnaire configId={categoryId} config={config} />;

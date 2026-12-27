@@ -12,6 +12,8 @@ export const CATEGORY_IMAGES: Record<string, ImageRequireSource> = {
   adhkar: require('@/assets/images/goals/adhkar.png'),
   almsGiving: require('@/assets/images/goals/almsGiving.png'),
   islamicLearning: require('@/assets/images/goals/islamicLearning.png'),
+  // Its own picture is still to come: the reading goal's stands in.
+  memorization: require('@/assets/images/goals/quran.png'),
   kindness: require('@/assets/images/goals/kindness.png'),
   visitation: require('@/assets/images/goals/visitation.png'),
 };

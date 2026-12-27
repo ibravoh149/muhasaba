@@ -80,7 +80,13 @@ export function PeriodChips({ value, onChange }: Readonly<{ value: Period; onCha
 export function SchedulePicker({
   value,
   onChange,
-}: Readonly<{ value: Schedule; onChange: (next: Schedule) => void }>) {
+  allowCount = true,
+}: Readonly<{
+  value: Schedule;
+  onChange: (next: Schedule) => void;
+  /** Off for a goal that is done on set days only, never "a number of times". */
+  allowCount?: boolean;
+}>) {
   const { t } = useTranslation();
   const times = shownTimes(value);
   const toggleDay = (day: string) =>
@@ -101,12 +107,14 @@ export function SchedulePicker({
           selected={value.how === 'days'}
           onPress={() => onChange({ ...value, how: 'days' })}
         />
-        <SelectOption
-          label={t('alms.setup.numberOfTimes')}
-          description={t('alms.setup.numberOfTimesHint')}
-          selected={value.how === 'count'}
-          onPress={() => onChange({ ...value, how: 'count' })}
-        />
+        {allowCount ? (
+          <SelectOption
+            label={t('alms.setup.numberOfTimes')}
+            description={t('alms.setup.numberOfTimesHint')}
+            selected={value.how === 'count'}
+            onPress={() => onChange({ ...value, how: 'count' })}
+          />
+        ) : null}
       </View>
       {value.how === 'days' ? (
         <>

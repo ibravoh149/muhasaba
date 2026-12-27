@@ -19,6 +19,7 @@ export const CONFIGURABLE_GOALS: readonly string[] = [
   'almsGiving',
   'visitation',
   'kindness',
+  'memorization',
 ];
 
 const FARD_COUNT = 5;
@@ -86,6 +87,10 @@ export function describeTarget(
     case 'kinship': {
       const people = Math.floor(Number(config.target));
       return people > 0 ? `${t('kinship.people', { count: people })} · ${schedule(config, t, language)}` : null;
+    }
+    case 'memorization': {
+      const ayahs = Math.floor(Number(config.target));
+      return ayahs > 0 ? `${t('memorization.newAyahs', { count: ayahs })} · ${schedule(config, t, language)}` : null;
     }
     case 'kindness':
     case 'almsGiving': {

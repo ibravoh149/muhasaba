@@ -62,6 +62,15 @@ type UpdateCategoryPayload =
       };
     })
   | (BasePayload & {
+      key: 'memorization';
+      memorization: {
+        frequency: DeedFrequency;
+        target: number;
+        target_days?: string[];
+        known: number[];
+      };
+    })
+  | (BasePayload & {
       key: 'visitation';
       visitation: { target: number; period: 'week' | 'month'; overdue: 'roll' | 'drop' };
     })
