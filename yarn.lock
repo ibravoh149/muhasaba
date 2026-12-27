@@ -1825,6 +1825,11 @@
   dependencies:
     "@tanstack/query-core" "5.108.9"
 
+"@tilawa/core@^2.5.1":
+  version "2.5.1"
+  resolved "https://registry.yarnpkg.com/@tilawa/core/-/core-2.5.1.tgz#615cbf558d1c4bd71280a06403ec6a97bbafd18c"
+  integrity sha512-25ctGOF6fDzhJnBozdJxM0qR49/g7FsTiv/+Zhrg+Iqbc7hOcZmuwV9ptHy3HkoIhF7y6sCrnGG+1DmtNrsUbw==
+
 "@tybys/wasm-util@^0.10.3":
   version "0.10.3"
   resolved "https://registry.yarnpkg.com/@tybys/wasm-util/-/wasm-util-0.10.3.tgz#015cba9e9dd47ce14d03d2a8c5d547bfb169665d"
@@ -5685,6 +5690,18 @@ onetime@^7.0.0:
   dependencies:
     mimic-function "^5.0.0"
 
+onnxruntime-common@1.24.3:
+  version "1.24.3"
+  resolved "https://registry.yarnpkg.com/onnxruntime-common/-/onnxruntime-common-1.24.3.tgz#fb93319a2d041fc9fe2a209167ba6ef2f1a47fee"
+  integrity sha512-GeuPZO6U/LBJXvwdaqHbuUmoXiEdeCjWi/EG7Y1HNnDwJYuk6WUbNXpF6luSUY8yASul3cmUlLGrCCL1ZgVXqA==
+
+onnxruntime-react-native@1.24.3:
+  version "1.24.3"
+  resolved "https://registry.yarnpkg.com/onnxruntime-react-native/-/onnxruntime-react-native-1.24.3.tgz#732890f94dcbea8b52b86c1ee8be49f4fc4445a3"
+  integrity sha512-vMxFcnO1YDtT6auv719Zk0Zj/EXujqeEzSjTe5W7A915qaRrM4pRfXlI4ye/ExOwcTan7NYVZ/wpLX+YBU2aWQ==
+  dependencies:
+    onnxruntime-common "1.24.3"
+
 open@^8.4.2:
   version "8.4.2"
   resolved "https://registry.yarnpkg.com/open/-/open-8.4.2.tgz#5b5ffe2a8f793dcd2aad73e550cb87b59cb084f9"
@@ -6040,6 +6057,11 @@ react-native-svg@15.16.0:
   dependencies:
     css-select "^5.1.0"
     css-tree "^1.1.3"
+
+react-native-tilawa@0.2.2:
+  version "0.2.2"
+  resolved "https://registry.yarnpkg.com/react-native-tilawa/-/react-native-tilawa-0.2.2.tgz#62eaa312ad7b3843fddf594aac95e47d27fbde2e"
+  integrity sha512-MXM0M1vx+pjFqQ8LHvtW6RWa37n5DxY3aalapjPmz0w0V9YG4XUSDJsZe/XZfi41JBBmI2AeiPdeLqIVKlmg2w==
 
 react-native-view-shot@6.1.1:
   version "6.1.1"

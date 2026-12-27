@@ -78,6 +78,12 @@
       "expo-web-browser",
       "expo-apple-authentication",
       [
+        "react-native-tilawa",
+        {
+          "microphonePermission": "Muhasaba listens to your recitation to follow it while you memorize. The sound stays on your phone."
+        }
+      ],
+      [
         "expo-contacts",
         {
           "contactsPermission": "Muhasaba opens your contacts so you can pick the relatives and friends you want to keep in touch with. Only the people you pick are saved."
