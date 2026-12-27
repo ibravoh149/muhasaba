@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ScrollView, type ScrollViewInstance, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { BottomSheet } from '@/components/bottom-sheet';
@@ -9,6 +9,7 @@ import { ThemedInput } from '@/components/themed-input';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
 import { useReportChallenge } from '@/hooks/use-challenges';
+import { useKeyboardInset } from '@/hooks/use-keyboard-inset';
 import { getApiError } from '@/lib/api-error';
 
 // Sent to the admins as written, so these stay in English whatever the app language.
@@ -38,6 +39,14 @@ export function ReportSheet({
   const [reason, setReason] = useState<ReasonKey | null>(null);
   const [details, setDetails] = useState('');
   const [sent, setSent] = useState(false);
+  const keyboardInset = useKeyboardInset();
+  const { height } = useWindowDimensions();
+  const scroll = useRef<ScrollViewInstance>(null);
+
+  // The details box is at the bottom of the list, so it is brought above the keyboard.
+  useEffect(() => {
+    if (keyboardInset > 0) scroll.current?.scrollToEnd({ animated: true });
+  }, [keyboardInset]);
 
   function close() {
     setReason(null);
@@ -63,7 +72,14 @@ export function ReportSheet({
           <ThemedButton label={t('common.ok')} onPress={close} />
         </View>
       ) : (
-        <View style={styles.content}>
+        <ScrollView
+          ref={scroll}
+          style={{ maxHeight: height * 0.75 - keyboardInset, marginBottom: keyboardInset }}
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          showsVerticalScrollIndicator={false}
+        >
           <ThemedText style={styles.body}>{t('report.body')}</ThemedText>
           {(Object.keys(REASONS) as ReasonKey[]).map((key) => (
             <SelectOption
@@ -87,7 +103,7 @@ export function ReportSheet({
             loading={report.isPending}
             disabled={!reason || (reason === 'other' && details.trim().length === 0)}
           />
-        </View>
+        </ScrollView>
       )}
     </BottomSheet>
   );
