@@ -11,6 +11,7 @@ import { useDailySummary } from '@/hooks/use-daily-summary';
 import { formatMinutes } from '@/lib/format-duration';
 import { asActs } from '@/lib/kindness';
 import { flipInRtl } from '@/lib/rtl';
+import { asRanges, rangeText } from '@/lib/surahs';
 import { asVisits, VISIT_KINDS } from '@/lib/visiting';
 import type { DailySummaryCategory } from '@/types/deed';
 
@@ -127,6 +128,36 @@ function LoggedDetail({ value }: Readonly<{ value: Record<string, unknown> }>) {
             </ThemedText>
           </View>
         ))}
+      </View>
+    );
+  }
+
+  if (Array.isArray(value.new) && Array.isArray(value.revised)) {
+    const parts = [
+      { key: 'new', label: t('memorization.log.newTitle'), ranges: asRanges(value.new) },
+      { key: 'revised', label: t('memorization.log.revisedTitle'), ranges: asRanges(value.revised) },
+    ].filter((part) => part.ranges.length > 0);
+    return (
+      <View style={styles.detailSection}>
+        {parts.length === 0 ? (
+          <View style={styles.detailRow}>
+            <ThemedText style={[styles.detailKey, styles.detailKeyAsIs]}>{t('goals.memorization')}</ThemedText>
+            <ThemedText style={styles.detailVal}>{t('kindness.noneShort')}</ThemedText>
+          </View>
+        ) : (
+          parts.map((part) => (
+            <View key={part.key} style={styles.detailSection}>
+              <ThemedText style={[styles.detailKey, styles.detailKeyAsIs]}>{part.label}</ThemedText>
+              <View style={styles.prayerChips}>
+                {part.ranges.map((range) => (
+                  <View key={`${range.surah}:${range.from}`} style={styles.prayerChip}>
+                    <ThemedText style={styles.prayerChipText}>{rangeText(range, i18n.language)}</ThemedText>
+                  </View>
+                ))}
+              </View>
+            </View>
+          ))
+        )}
       </View>
     );
   }
@@ -336,10 +367,12 @@ function GoalRow({
 
 function GoalGroup({
   title,
+  note,
   items,
   onGoalPress,
 }: Readonly<{
   title: string;
+  note?: string;
   items: DailySummaryCategory[];
   onGoalPress?: (categoryId: string, categoryKey: string) => void;
 }>) {
@@ -347,6 +380,7 @@ function GoalGroup({
   return (
     <View>
       <ThemedText style={styles.groupTitle}>{title}</ThemedText>
+      {note ? <ThemedText style={styles.groupNote}>{note}</ThemedText> : null}
       {items.map((item, i) => (
         <View key={item.category.id}>
           {i > 0 ? <View style={styles.goalDivider} /> : null}
@@ -398,6 +432,8 @@ export function DailySummarySheet({
   const dueLogged = allRows.filter((c) => c.was_expected && c.status !== null);
   const loggedRows = allRows.filter((c) => (c.was_expected && c.status !== null) || countLog(c));
   const openRows = allRows.filter((c) => c.was_expected && c.status === null);
+  // Set up, but this is not one of its days: shown apart, since it leaves the day's score alone.
+  const offRows = allRows.filter((c) => !c.was_expected && !countLog(c) && c.set_up !== false && !c.flexible);
 
   const nothingDue = dueLogged.length + openRows.length === 0;
 
@@ -433,7 +469,7 @@ export function DailySummarySheet({
               <View style={styles.scoreSection}>
                 {isLoading ? (
                   <ThemedText style={styles.loadingText}>{t('dashboard.loading')}</ThemedText>
-                ) : nothingDue && loggedRows.length > 0 ? (
+                ) : nothingDue ? (
                   <ThemedText style={styles.scoreCount}>{t('dashboard.noActivityThisDay')}</ThemedText>
                 ) : (
                   <>
@@ -461,6 +497,12 @@ export function DailySummarySheet({
                   <GoalGroup
                     title={t(isToday ? 'dashboard.groupNotYet' : 'dashboard.statusMissed')}
                     items={openRows}
+                    onGoalPress={onGoalPress}
+                  />
+                  <GoalGroup
+                    title={t('dashboard.groupNotDue')}
+                    note={t('dashboard.groupNotDueNote')}
+                    items={offRows}
                     onGoalPress={onGoalPress}
                   />
                 </>
@@ -509,6 +551,12 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.regular,
     fontSize: FontSizes.sm,
     color: Palette.base400,
+  },
+  groupNote: {
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.xs,
+    color: Palette.base500,
+    marginBottom: Spacing.xs,
   },
   groupTitle: {
     fontFamily: Fonts.medium,

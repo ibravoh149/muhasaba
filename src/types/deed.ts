@@ -54,6 +54,10 @@ export type HeatmapEntry = {
 export type DailySummaryCategory = {
   category: { id: string; name: string; key: string };
   was_expected: boolean;
+  /** False for a goal added but not set up yet. Missing from an older server. */
+  set_up?: boolean;
+  /** A number of times a week or month, on no set day. Missing from an older server. */
+  flexible?: boolean;
   status: DeedStatus | null;
   score: number | null;
   value: Record<string, unknown> | null;
