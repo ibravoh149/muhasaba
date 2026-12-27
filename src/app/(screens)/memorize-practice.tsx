@@ -3,6 +3,7 @@ import { Alert, Animated, AppState, Pressable, type ScrollViewInstance, StyleShe
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { File, Paths } from 'expo-file-system';
 import * as Notifications from 'expo-notifications';
 import { Stack, useLocalSearchParams } from 'expo-router';
 
@@ -15,6 +16,7 @@ import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
 import { AUDIO_AVAILABLE, type Repeat, REPEATS, useAyahAudio } from '@/hooks/use-ayah-audio';
 import { useRangeTimings, useRangeVerses } from '@/hooks/use-memorization';
+import { useRecitation, VOICE_AVAILABLE } from '@/hooks/use-recitation';
 import { useReciter } from '@/hooks/use-reciter';
 import { isRangeSaved, removeOldSaves, removeRangeAudio, saveRangeAudio } from '@/lib/memorize-offline';
 import { saveSurahForOffline, saveTimingsForOffline, toArabicNumerals } from '@/lib/quran-api';
@@ -38,8 +40,9 @@ function Word({
   text,
   lit,
   seen,
+  marked,
   onTop,
-}: Readonly<{ text: string; lit: boolean; seen: boolean; onTop: (top: number) => void }>) {
+}: Readonly<{ text: string; lit: boolean; seen: boolean; marked: boolean; onTop: (top: number) => void }>) {
   const [glow] = useState(() => new Animated.Value(lit ? 1 : 0));
   const [show] = useState(() => new Animated.Value(seen ? 1 : 0));
   useEffect(() => {
@@ -53,6 +56,7 @@ function Word({
       onLayout={(event) => onTop(event.nativeEvent.layout.y)}
       style={[
         styles.word,
+        marked ? styles.marked : null,
         {
           opacity: show,
           color: glow.interpolate({ inputRange: [0, 1], outputRange: [Palette.white, Palette.accent] }),
@@ -73,8 +77,23 @@ function RecitedAyah({
   ayah,
   at,
   shown,
+  lit,
+  seen,
+  marked,
   onLine,
-}: Readonly<{ text: string; ayah: number; at: number; shown: number; onLine: (top: number) => void }>) {
+}: Readonly<{
+  text: string;
+  ayah: number;
+  at: number;
+  shown: number;
+  /** The word to light when it is not `at`: nothing before it is shown because of it. */
+  lit?: number;
+  /** Words to show wherever they are in the ayah, by their place in it. */
+  seen?: readonly number[];
+  /** The words to mark as possibly wrong, by their place in the ayah. */
+  marked?: readonly number[];
+  onLine: (top: number) => void;
+}>) {
   const tops = useRef<number[]>([]);
   const line = useRef(0);
   const heard = useRef(onLine);
@@ -82,11 +101,11 @@ function RecitedAyah({
     heard.current = onLine;
   });
   useEffect(() => {
-    const top = tops.current[at];
+    const top = tops.current[lit ?? at];
     if (top === undefined || top === line.current) return;
     line.current = top;
     heard.current(top);
-  }, [at]);
+  }, [at, lit]);
   const tokens = text.trim().split(/\s+/);
   // Each token's place among the words; a mark goes with the word before it.
   const places = tokens.reduce<number[]>(
@@ -99,8 +118,9 @@ function RecitedAyah({
         <Word
           key={index}
           text={token}
-          lit={isWord(token) && places[index] === at}
-          seen={Math.max(places[index], 0) < shown || places[index] <= at}
+          lit={isWord(token) && places[index] === (lit ?? at)}
+          seen={Math.max(places[index], 0) < shown || places[index] <= at || !!seen?.includes(places[index])}
+          marked={isWord(token) && !!marked?.includes(places[index])}
           onTop={(top) => {
             if (isWord(token)) tops.current[places[index]] = top;
           }}
@@ -168,6 +188,10 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
   const [repeat, setRepeat] = useState<Repeat>(1);
   const [gap, setGap] = useState(false);
   const playing = sound.now !== null;
+  const voice = useRecitation(range);
+  const reciting = voice.status === 'listening';
+  // The ayah being heard from the recording, or the one the reciter has reached.
+  const nowAyah = sound.now ?? voice.at?.ayah ?? null;
 
   // Counts the saves and removals, so what is on the phone is looked up again after each.
   const [stored, setStored] = useState(0);
@@ -229,6 +253,7 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
       sound.stop();
       return;
     }
+    voice.stop();
     if (saved || (await save(target))) sound.play(reciter, target.surah, ayahs, repeat, gap);
   }
 
@@ -238,6 +263,7 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
       return;
     }
     const signal = leaving.current;
+    voice.stop();
     setSaveFailed(false);
     setFetching(ayah);
     try {
@@ -265,11 +291,11 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
     sight.current = keepInSight;
   });
   useEffect(() => {
-    spot.current = { ayah: sound.now, line: 0 };
+    spot.current = { ayah: nowAyah, line: 0 };
     // The cards are given a moment to take their new sizes: the one just recited shrinks back.
     const settled = setTimeout(() => sight.current(), 80);
     return () => clearTimeout(settled);
-  }, [sound.now]);
+  }, [nowAyah]);
   // In a long ayah the word being recited is kept in sight too, and a repeat goes back to its start.
   function followLine(ayah: number, line: number) {
     if (spot.current.ayah !== ayah) return;
@@ -286,6 +312,21 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
   const list = verses.data ?? [];
   const next = list.find((verse) => !open.includes(verse.verse_number));
   const toggle = (ayah: number) => setOpen(open.includes(ayah) ? open.filter((n) => n !== ayah) : [...open, ayah]);
+
+  function recite() {
+    if (voice.status === 'listening' || voice.status === 'getting') {
+      voice.stop();
+      return;
+    }
+    sound.stop();
+    voice.start();
+  }
+
+  /** A word's place among our words of an ayah, from its place in the listener's own count of them. */
+  function placeIn(ayah: number, ours: number, word: number) {
+    const theirs = voice.wordsIn(ayah);
+    return theirs > 0 && theirs !== ours ? Math.min(ours - 1, Math.round((word * ours) / theirs)) : word;
+  }
 
   function choose(nextMode: Mode) {
     setMode(nextMode);
@@ -347,6 +388,27 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
                       : t(playing ? 'memorization.practice.stop' : 'memorization.practice.listen')}
                   </ThemedText>
                 </Pressable>
+                {VOICE_AVAILABLE ? (
+                  <Pressable
+                    style={[styles.listen, styles.recite, (playing || saving !== null) && styles.off]}
+                    onPress={recite}
+                    // Development builds only: a long press listens to Documents/voice-test.wav instead of the microphone.
+                    onLongPress={__DEV__ ? () => voice.startFile(new File(Paths.document, 'voice-test.wav').uri) : undefined}
+                    disabled={playing || saving !== null}
+                    accessibilityRole="button"
+                  >
+                    <Ionicons
+                      name={reciting ? 'stop' : voice.status === 'getting' ? 'hourglass-outline' : 'mic'}
+                      size={16}
+                      color={Palette.white}
+                    />
+                    <ThemedText style={styles.listenText}>
+                      {voice.status === 'getting' && voice.progress !== null
+                        ? t('memorization.practice.voiceGetting', { percent: Math.round(voice.progress * 100) })
+                        : t(reciting ? 'memorization.practice.stop' : 'memorization.practice.recite')}
+                    </ThemedText>
+                  </Pressable>
+                ) : null}
                 {REPEATS.map((times) => (
                   <Pressable
                     key={times}
@@ -400,6 +462,17 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
               </View>
             ) : null}
             {sound.failed ? <ThemedText style={styles.hint}>{t('memorization.practice.audioFailed')}</ThemedText> : null}
+            {voice.status === 'failed' ? (
+              <ThemedText style={[styles.hint, styles.hintInset]}>{t('memorization.practice.voiceFailed')}</ThemedText>
+            ) : null}
+            {voice.status === 'denied' ? (
+              <ThemedText style={[styles.hint, styles.hintInset]}>{t('memorization.practice.voiceDenied')}</ThemedText>
+            ) : null}
+            {reciting ? (
+              <ThemedText style={[styles.hint, styles.hintInset]}>
+                {t(voice.elsewhere ? 'memorization.practice.voiceElsewhere' : 'memorization.practice.voiceHint')}
+              </ThemedText>
+            ) : null}
             {saveFailed ? <ThemedText style={styles.hint}>{t('memorization.practice.saveFailed')}</ThemedText> : null}
             {gap || sound.pausing ? (
               <ThemedText style={styles.hint}>{sound.waiting ? t('memorization.practice.yourTurn') : ' '}</ThemedText>
@@ -414,9 +487,13 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
               {mode === 'shown' ? null : <ThemedText style={styles.hint}>{t('memorization.practice.tapHint')}</ThemedText>}
               {list.map((verse) => {
                 const shown = mode === 'shown' || open.includes(verse.verse_number);
-                const current = sound.now === verse.verse_number;
+                const current = nowAyah === verse.verse_number;
                 // Followed word by word while it is recited, when its timings are known.
-                const followed = current && !!timings.data?.[verse.verse_number]?.length;
+                const heard = sound.now === null ? voice.heard[verse.verse_number] : undefined;
+                const voiced = reciting || !!heard?.length;
+                const followed = voiced || (current && !!timings.data?.[verse.verse_number]?.length);
+                const ours = verse.text_uthmani.trim().split(/\s+/).filter(isWord).length;
+                const place = (word: number) => placeIn(verse.verse_number, ours, word);
                 return (
                   <View
                     key={verse.verse_number}
@@ -439,8 +516,17 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
                         <RecitedAyah
                           text={verse.text_uthmani}
                           ayah={verse.verse_number}
-                          at={sound.word ?? -1}
+                          at={voiced ? -1 : (sound.word ?? -1)}
+                          lit={voiced && current && voice.at ? place(voice.at.word) : undefined}
                           shown={shown ? Infinity : mode === 'firstWord' ? 1 : 0}
+                          seen={voiced ? heard?.map(place) : undefined}
+                          marked={
+                            voiced
+                              ? voice.marks
+                                  .filter((mark) => mark.ayah === verse.verse_number)
+                                  .map((mark) => place(mark.word))
+                              : undefined
+                          }
                           onLine={(line) => followLine(verse.verse_number, line)}
                         />
                       ) : (
@@ -458,7 +544,7 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
                         disabled={saving !== null || fetching !== null}
                         accessibilityRole="button"
                         accessibilityLabel={t(
-                          current ? 'memorization.practice.stopAyah' : 'memorization.practice.playAyah',
+                          sound.now === verse.verse_number ? 'memorization.practice.stopAyah' : 'memorization.practice.playAyah',
                           { ayah: verse.verse_number },
                         )}
                       >
@@ -466,7 +552,7 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
                           name={
                             fetching === verse.verse_number
                               ? 'cloud-download-outline'
-                              : current
+                              : sound.now === verse.verse_number
                                 ? 'stop-circle-outline'
                                 : 'play-circle-outline'
                           }
@@ -548,6 +634,9 @@ const styles = StyleSheet.create({
     direction: 'rtl',
     columnGap: Spacing.sm,
   },
+  hintInset: { marginHorizontal: Spacing.lg },
+  marked: { textDecorationLine: 'underline', textDecorationColor: Palette.danger },
+  recite: { backgroundColor: Palette.primaryShade3 },
   word: { fontFamily: 'AmiriQuran', fontSize: 26, lineHeight: LINE, color: Palette.white },
   audio: {
     flexDirection: 'row',
