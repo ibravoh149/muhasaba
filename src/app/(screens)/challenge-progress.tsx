@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -8,6 +8,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { format } from 'date-fns';
 
 import { ChallengeNotFound } from '@/components/challenge-not-found';
+import { HintedScrollView } from '@/components/more-below';
 import { ProgressBar } from '@/components/progress-bar';
 import { ThemedButton } from '@/components/themed-button';
 import { ThemedText } from '@/components/themed-text';
@@ -57,6 +58,7 @@ const WEEKDAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
 
 function isScheduledDay(date: Date, schedule: ChallengeSchedule | undefined) {
   if (!schedule || schedule.frequency === 'daily') return true;
+  if (schedule.frequency === 'count') return false;
   return schedule.target_days.includes(WEEKDAY_KEYS[date.getDay()]);
 }
 
@@ -154,7 +156,7 @@ export default function ChallengeProgressScreen() {
     <>
       <Stack.Screen options={{ title: challenge.title }} />
 
-      <ScrollView
+      <HintedScrollView
         style={styles.scroll}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
@@ -191,8 +193,20 @@ export default function ChallengeProgressScreen() {
 
         {/* ── Calendar grid ── */}
         <View style={styles.grid}>
-          {weeks.map((week) => (
-            <View key={week.find(Boolean)?.date.toISOString()} style={styles.gridRow}>
+          {weeks.map((week, wi) => {
+            // The first row names its month; a row holding a 1st names the month that starts in it (both, when it is the first row).
+            const first = week.find(Boolean);
+            const opens = week.filter((cell) => !!cell && ((wi === 0 && cell === first) || cell.date.getDate() === 1));
+            return (
+            <View key={week.find(Boolean)?.date.toISOString()} style={styles.gridWeek}>
+              {opens.length > 0 ? (
+                <ThemedText style={styles.monthLabel} accessibilityRole="header">
+                  {opens
+                    .map((cell) => new Intl.DateTimeFormat(lang, { month: 'long', year: 'numeric' }).format(cell?.date))
+                    .join(' – ')}
+                </ThemedText>
+              ) : null}
+            <View style={styles.gridRow}>
               {week.map((cell, di) => (
                 <View
                   key={cell ? cell.date.toISOString() : `pad-${di}`}
@@ -217,12 +231,17 @@ export default function ChallengeProgressScreen() {
                 </View>
               ))}
             </View>
-          ))}
+            </View>
+            );
+          })}
         </View>
 
         {/* ── Legend ── */}
         <View style={styles.legend}>
-          {LEGEND.map((item) => (
+          {LEGEND.filter(
+            // A count challenge has no day that is owed, so none is missed or upcoming.
+            (item) => challenge.schedule?.frequency !== 'count' || (item.kind !== 'missed' && item.kind !== 'upcoming'),
+          ).map((item) => (
             <View key={item.kind} style={styles.legendItem}>
               <View
                 style={[
@@ -235,7 +254,7 @@ export default function ChallengeProgressScreen() {
             </View>
           ))}
         </View>
-      </ScrollView>
+      </HintedScrollView>
 
       <View style={[styles.ctaContainer, { paddingBottom: insets.bottom + Spacing.md }]}>
         {canUpdateToday ? (
@@ -257,6 +276,13 @@ export default function ChallengeProgressScreen() {
 
 const styles = StyleSheet.create({
   scroll: { flex: 1 },
+  gridWeek: { gap: Spacing.xs },
+  monthLabel: {
+    fontFamily: Fonts.medium,
+    fontSize: FontSizes.sm,
+    color: Palette.base400,
+    marginTop: Spacing.sm,
+  },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.md, padding: Spacing.lg },
   gridCellUpcoming: {
     borderWidth: 1,
