@@ -3,7 +3,7 @@ import { AppState } from 'react-native';
 
 import { requireOptionalNativeModule } from 'expo';
 
-import { ayahAudioSource, type SurahTimings } from '@/lib/memorize-offline';
+import { ayahAudioSource, type ReciterId, type SurahTimings } from '@/lib/memorize-offline';
 
 // An app build made before audio was added has no player in it: the screen then goes
 // without, instead of failing when the package is loaded.
@@ -22,8 +22,11 @@ const STALLED = 12000;
 const SLOW_START = 30000;
 
 type Plan = {
+  reciter: ReciterId;
   surah: number;
   ayahs: number[];
+  // The surah of each ayah, when they are not all of one surah.
+  surahs?: number[];
   index: number;
   // How many more times the ayah now playing is to be heard.
   left: number;
@@ -36,7 +39,20 @@ type Plan = {
  * Plays ayahs of one surah, one after another: each as many times as asked, with an
  * optional silence after it as long as the ayah itself.
  */
-export function useAyahAudio(timings?: SurahTimings) {
+export function useAyahAudio(
+  timings?: SurahTimings,
+  events?: {
+    /** An ayah has been heard to its end for the last time asked; told its place in the list. */
+    onAyahEnd?: (index: number) => void;
+    /** The whole list has been played, not stopped. */
+    onEnd?: () => void;
+  },
+) {
+  const heard = useRef(events);
+  useEffect(() => {
+    heard.current = events;
+  });
+  const [index, setIndex] = useState<number | null>(null);
   // Read as the recitation goes, so timings that arrive after it started are still followed.
   const known = useRef(timings);
   useEffect(() => {
@@ -78,6 +94,7 @@ export function useAyahAudio(timings?: SurahTimings) {
       plan.current = null;
       made.pause();
       setNow(null);
+      setIndex(null);
       setWaiting(false);
       setPausing(false);
       show(null);
@@ -112,12 +129,15 @@ export function useAyahAudio(timings?: SurahTimings) {
       if (!current) return;
       setWaiting(false);
       setNow(current.ayahs[current.index]);
+      setIndex(current.index);
       show(null);
       seen.moved = Date.now();
       seen.stale = made.currentTime;
       seen.fresh = false;
       seen.started = false;
-      made.replace(ayahAudioSource(current.surah, current.ayahs[current.index]));
+      made.replace(
+        ayahAudioSource(current.reciter, current.surahs?.[current.index] ?? current.surah, current.ayahs[current.index]),
+      );
       made.play();
       if (!ticker) ticker = setInterval(follow, TICK);
     };
@@ -127,10 +147,13 @@ export function useAyahAudio(timings?: SurahTimings) {
       if (current.left > 1) {
         current.left -= 1;
       } else if (current.index + 1 < current.ayahs.length) {
+        heard.current?.onAyahEnd?.(current.index);
         current.index += 1;
         current.left = current.repeat;
       } else {
+        heard.current?.onAyahEnd?.(current.index);
         stop();
+        heard.current?.onEnd?.();
         return;
       }
       playCurrent();
@@ -196,8 +219,24 @@ export function useAyahAudio(timings?: SurahTimings) {
     pausing,
     /** The word being recited, by its place in the ayah: -1 before the first, null when it is not known. */
     word,
-    play: (surah: number, ayahs: number[], repeat: number, gap: boolean) => {
-      if (ayahs.length > 0) control.current.start({ surah, ayahs, index: 0, left: repeat, repeat, gap });
+    play: (reciter: ReciterId, surah: number, ayahs: number[], repeat: number, gap: boolean) => {
+      if (ayahs.length > 0) control.current.start({ reciter, surah, ayahs, index: 0, left: repeat, repeat, gap });
+    },
+    /** The place in the list of the ayah being played. */
+    index,
+    /** Plays ayahs that may be of different surahs, each once. */
+    playList: (reciter: ReciterId, items: { surah: number; ayah: number }[]) => {
+      if (items.length === 0) return;
+      control.current.start({
+        reciter,
+        surah: items[0].surah,
+        ayahs: items.map((item) => item.ayah),
+        surahs: items.map((item) => item.surah),
+        index: 0,
+        left: 1,
+        repeat: 1,
+        gap: false,
+      });
     },
     stop: () => control.current.stop(),
   };
