@@ -1449,6 +1449,12 @@ export default {
     },
     practice: {
       listen: "Écouter",
+      recite: "Réciter",
+      voiceGetting: "{{percent}} %",
+      voiceFailed: "La voix n'a pas pu démarrer. Vérifie ta connexion et réessaie.",
+      voiceDenied: "Autorise le micro pour Muhasaba dans les Réglages pour réciter.",
+      voiceHint: "Récite à voix haute : les mots apparaissent quand tu les dis. Un soulignement rouge signale un mot peut-être erroné. Hafs uniquement pour l'instant.",
+      voiceElsewhere: "Ça ne ressemble pas à ces ayahs. Reprends à partir de l'une d'elles.",
       stop: "Arrêter",
       repeat_one: "Chaque verset une fois",
       repeat_other: "Chaque verset {{count}} fois",

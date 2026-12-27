@@ -1451,6 +1451,12 @@ export default {
     },
     practice: {
       listen: "Listen",
+      recite: "Recite",
+      voiceGetting: "{{percent}}%",
+      voiceFailed: "Voice couldn't start. Check your connection and try again.",
+      voiceDenied: "Allow the microphone for Muhasaba in Settings to recite.",
+      voiceHint: "Recite aloud: words appear as you say them. A red underline means a word may be off. Hafs only for now.",
+      voiceElsewhere: "That doesn't sound like these ayahs. Start again from one of them.",
       stop: "Stop",
       repeat_one: "Each ayah once",
       repeat_other: "Each ayah {{count}} times",

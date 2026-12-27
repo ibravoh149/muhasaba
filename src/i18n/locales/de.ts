@@ -1449,6 +1449,12 @@ export default {
     },
     practice: {
       listen: "Anhören",
+      recite: "Rezitieren",
+      voiceGetting: "{{percent}} %",
+      voiceFailed: "Die Stimmerkennung konnte nicht starten. Prüf deine Verbindung und versuch es noch mal.",
+      voiceDenied: "Erlaube Muhasaba in den Einstellungen das Mikrofon, um zu rezitieren.",
+      voiceHint: "Rezitiere laut: Die Wörter erscheinen, wenn du sie sprichst. Rot unterstrichen heißt, ein Wort stimmt vielleicht nicht. Vorerst nur Hafs.",
+      voiceElsewhere: "Das klingt nicht nach diesen Ayat. Fang noch mal bei einer von ihnen an.",
       stop: "Stopp",
       repeat_one: "Jede Aya einmal",
       repeat_other: "Jede Aya {{count}}-mal",
