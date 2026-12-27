@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
 
 import { BottomSheet } from '@/components/bottom-sheet';
+import { HintedScrollView } from '@/components/more-below';
 import { ProgressBar } from '@/components/progress-bar';
 import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
@@ -437,6 +438,10 @@ export function DailySummarySheet({
 
   const nothingDue = dueLogged.length + openRows.length === 0;
 
+  // The full list fills a sheet of fixed height, so it can show that more is below; one
+  // goal's sheet is as tall as its content and has nothing to hint at.
+  const Scroller = filterCategoryId ? ScrollView : HintedScrollView;
+
   const rows = filterCategoryId
     ? (data?.categories ?? []).filter(c => c.category.id === filterCategoryId)
     : allRows.filter((c) => c.was_expected || countLog(c));
@@ -453,7 +458,7 @@ export function DailySummarySheet({
         </View>
       }
     >
-      <ScrollView showsVerticalScrollIndicator={false} bounces={false}>
+      <Scroller showsVerticalScrollIndicator={false} bounces={false} {...(filterCategoryId ? {} : { surface: 'sheet' as const })}>
         <View style={styles.content}>
 
           {filterCategoryId ? (
@@ -511,7 +516,7 @@ export function DailySummarySheet({
           )}
 
         </View>
-      </ScrollView>
+      </Scroller>
     </BottomSheet>
   );
 }

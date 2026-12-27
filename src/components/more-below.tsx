@@ -19,7 +19,11 @@ import { Palette, Spacing } from '@/constants/theme';
 
 const SLACK = 24;
 const FADE = 56;
-const CLEAR = 'rgba(18, 26, 26, 0)';
+// The colour the content fades into, and the same colour with no opacity to fade from.
+const FADES = {
+  page: ['rgba(18, 26, 26, 0)', Palette.background],
+  sheet: ['rgba(24, 36, 36, 0)', Palette.primaryShade1],
+} as const;
 
 /**
  * A vertical scroll view that shows when there is more below what is on screen: its bottom
@@ -28,12 +32,15 @@ const CLEAR = 'rgba(18, 26, 26, 0)';
 export function HintedScrollView({
   scrollRef,
   bottomInset = 0,
+  surface = 'page',
   children,
   ...rest
 }: Readonly<Omit<ScrollViewProps, 'onLayout' | 'onScroll' | 'onContentSizeChange'> & {
     scrollRef?: RefObject<ScrollViewInstance | null>;
     // The height of a bar drawn over the bottom of the scroll view, so the hint sits above it.
     bottomInset?: number;
+    // What it is drawn on: a bottom sheet is a shade lighter than a page.
+    surface?: keyof typeof FADES;
   }>) {
   const own = useRef<ScrollViewInstance>(null);
   const ref = scrollRef ?? own;
@@ -114,7 +121,7 @@ export function HintedScrollView({
       </ScrollView>
       {more && !typing ? (
         <View style={[styles.root, { bottom: bottomInset }]} pointerEvents="box-none">
-          <LinearGradient colors={[CLEAR, Palette.background]} style={styles.fade} pointerEvents="none" />
+          <LinearGradient colors={FADES[surface]} style={styles.fade} pointerEvents="none" />
           {/* No hit slop: only the circle itself takes the tap, the rest goes to what is under it. */}
           <Pressable
             style={styles.arrow}
