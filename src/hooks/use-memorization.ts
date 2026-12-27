@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { api } from '@/lib/api';
+import { fetchSurahRange } from '@/lib/quran-api';
+import type { AyahRange } from '@/lib/surahs';
 
 export type MemorizationProgress = {
   total: number;
@@ -17,5 +19,15 @@ export function useMemorizationProgress() {
       const { data } = await api.get<MemorizationProgress>('/users-deeds/memorization/progress');
       return data;
     },
+  });
+}
+
+/** The text of a range. It never changes, so it is not fetched twice while it is in memory; it is not written to the phone's saved cache, which a whole surah would bloat. */
+export function useRangeVerses(range: AyahRange | null) {
+  return useQuery({
+    queryKey: ['surah-range', range?.surah, range?.from, range?.to],
+    enabled: !!range,
+    staleTime: Infinity,
+    queryFn: () => fetchSurahRange(range!.surah, range!.from, range!.to),
   });
 }

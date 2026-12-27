@@ -167,6 +167,7 @@ export function RangeSheet({
   visible,
   title,
   firstSpan,
+  addLabel,
   onAdd,
   onClose,
 }: Readonly<{
@@ -174,6 +175,8 @@ export function RangeSheet({
   title: string;
   /** How many ayahs a newly picked surah starts with; the whole surah when left out. */
   firstSpan?: number;
+  /** The button's words when the range is not being added to a list. */
+  addLabel?: string;
   onAdd: (range: AyahRange) => void;
   onClose: () => void;
 }>) {
@@ -225,7 +228,7 @@ export function RangeSheet({
               <ThemedText style={styles.change}>{t('memorization.log.wholeSurah')}</ThemedText>
             </Pressable>
             <ThemedButton
-              label={t('memorization.log.addCount', { count: range.to - range.from + 1 })}
+              label={addLabel ?? t('memorization.log.addCount', { count: range.to - range.from + 1 })}
               onPress={() => {
                 onAdd(range);
                 close();

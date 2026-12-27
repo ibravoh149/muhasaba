@@ -20,7 +20,7 @@ export const queryClient = new QueryClient({
 });
 
 // Too big for the phone's key-value store, kept elsewhere, or pointless once stale.
-const NOT_SAVED = new Set(['quran-page', 'quran-page-saved-arabic', 'mushaf-font', 'library', 'people-search']);
+const NOT_SAVED = new Set(['quran-page', 'quran-page-saved-arabic', 'mushaf-font', 'library', 'people-search', 'surah-range']);
 
 function shouldSave(query: Query): boolean {
   return query.state.status === 'success' && !NOT_SAVED.has(String(query.queryKey[0]));

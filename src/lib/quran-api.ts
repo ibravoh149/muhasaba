@@ -68,3 +68,24 @@ export async function readSavedArabicPage(page: number): Promise<QuranVerse[] | 
 export function toArabicNumerals(n: number): string {
   return String(n).replace(/\d/g, (d) => String.fromCharCode(0x0660 + Number(d)));
 }
+
+const CHAPTER_PAGE = 50;
+
+/** The Arabic of ayahs `from` to `to` of one surah, in order. */
+export async function fetchSurahRange(surah: number, from: number, to: number): Promise<QuranVerse[]> {
+  const first = Math.floor((from - 1) / CHAPTER_PAGE) + 1;
+  const last = Math.floor((to - 1) / CHAPTER_PAGE) + 1;
+  const pages = await Promise.all(
+    Array.from({ length: last - first + 1 }, async (_v, index) => {
+      const res = await fetch(
+        `${BASE}/verses/by_chapter/${surah}?fields=text_uthmani&per_page=${CHAPTER_PAGE}&page=${first + index}`,
+      );
+      if (!res.ok) throw new Error(`Failed to fetch surah ${surah}`);
+      return ((await res.json()) as { verses: QuranVerse[] }).verses;
+    }),
+  );
+  return pages
+    .flat()
+    .filter((verse) => verse.verse_number >= from && verse.verse_number <= to)
+    .map(trimVerse);
+}

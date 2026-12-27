@@ -25,7 +25,7 @@ import { dateKeyOf } from '@/lib/visiting';
 import type { UserDeedConfig } from '@/types/deed';
 
 type Phase = 'form' | 'success' | 'reflection';
-type Kind = 'new' | 'revised';
+type Kind = 'new' | 'revised' | 'practice';
 
 function Ranges({
   title,
@@ -33,12 +33,14 @@ function Ranges({
   addLabel,
   onAdd,
   onRemove,
+  onPractise,
 }: Readonly<{
   title: string;
   ranges: AyahRange[];
   addLabel: string;
   onAdd: () => void;
   onRemove: (index: number) => void;
+  onPractise: (range: AyahRange) => void;
 }>) {
   const { t, i18n } = useTranslation();
   return (
@@ -52,6 +54,14 @@ function Ranges({
               {t('memorization.ayahs', { count: range.to - range.from + 1 })}
             </ThemedText>
           </View>
+          <Pressable
+            onPress={() => onPractise(range)}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={t('memorization.practice.open', { range: rangeText(range, i18n.language) })}
+          >
+            <Ionicons name="eye-off-outline" size={22} color={Palette.primaryShade3} />
+          </Pressable>
           <Pressable
             onPress={() => onRemove(index)}
             hitSlop={8}
@@ -105,7 +115,17 @@ export function MemorizationQuestionnaire({
   const canSubmit = none || fresh.length > 0 || revised.length > 0;
   const newCount = countAyahs(fresh);
 
+  const practise = (range: AyahRange) =>
+    router.push({
+      pathname: '/(screens)/memorize-practice',
+      params: { surah: String(range.surah), from: String(range.from), to: String(range.to) },
+    });
+
   function add(range: AyahRange) {
+    if (adding === 'practice') {
+      practise(range);
+      return;
+    }
     setNone(false);
     if (adding === 'new') setFresh(asRanges([...fresh, range]));
     else setRevised(asRanges([...revised, range]));
@@ -168,6 +188,15 @@ export function MemorizationQuestionnaire({
         </View>
       ) : null}
 
+      <Pressable style={styles.practise} onPress={() => setAdding('practice')} accessibilityRole="button">
+        <Ionicons name="eye-off-outline" size={20} color={Palette.white} />
+        <View style={styles.practiseText}>
+          <ThemedText style={styles.practiseTitle}>{t('memorization.practice.title')}</ThemedText>
+          <ThemedText style={styles.hint}>{t('memorization.practice.about')}</ThemedText>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={Palette.base400} />
+      </Pressable>
+
       <View style={styles.block}>
         <ThemedText style={styles.question}>{t('memorization.log.question')}</ThemedText>
         <ThemedText style={styles.hint}>{t('memorization.log.hint', { count: target })}</ThemedText>
@@ -185,6 +214,7 @@ export function MemorizationQuestionnaire({
         addLabel={t('memorization.log.addNew')}
         onAdd={() => setAdding('new')}
         onRemove={(index) => setFresh(fresh.filter((_r, i) => i !== index))}
+        onPractise={practise}
       />
 
       <Ranges
@@ -193,6 +223,7 @@ export function MemorizationQuestionnaire({
         addLabel={t('memorization.log.addRevised')}
         onAdd={() => setAdding('revised')}
         onRemove={(index) => setRevised(revised.filter((_r, i) => i !== index))}
+        onPractise={practise}
       />
         </>
       )}
@@ -201,8 +232,15 @@ export function MemorizationQuestionnaire({
 
       <RangeSheet
         visible={adding !== null}
-        title={t(adding === 'revised' ? 'memorization.log.addRevised' : 'memorization.log.addNew')}
-        firstSpan={adding === 'new' ? target : undefined}
+        title={t(
+          adding === 'practice'
+            ? 'memorization.practice.pick'
+            : adding === 'revised'
+              ? 'memorization.log.addRevised'
+              : 'memorization.log.addNew',
+        )}
+        firstSpan={adding === 'revised' ? undefined : target}
+        addLabel={adding === 'practice' ? t('memorization.practice.start') : undefined}
         onAdd={add}
         onClose={() => setAdding(null)}
       />
@@ -223,6 +261,16 @@ const styles = StyleSheet.create({
   },
   cardLabel: { fontFamily: Fonts.medium, fontSize: FontSizes.sm, color: Palette.base300 },
   cardValue: { fontFamily: Fonts.semiBold, fontSize: FontSizes.lg, color: Palette.white },
+  practise: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    backgroundColor: Palette.primaryShade1,
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.md,
+  },
+  practiseText: { flex: 1, gap: 2 },
+  practiseTitle: { fontFamily: Fonts.semiBold, fontSize: FontSizes.md, color: Palette.white },
   range: {
     flexDirection: 'row',
     alignItems: 'center',
