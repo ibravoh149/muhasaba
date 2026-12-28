@@ -9,19 +9,26 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 
 import { Ionicons } from '@expo/vector-icons';
 
+import { BottomSheet } from '@/components/bottom-sheet';
 import { reciterNameKey, ReciterSheet } from '@/components/memorization/reciter-sheet';
 import { HintedScrollView } from '@/components/more-below';
+import { SelectOption } from '@/components/select-option';
 import { ThemedButton } from '@/components/themed-button';
 import { ThemedText } from '@/components/themed-text';
 import { BorderRadius, Fonts, FontSizes, Palette, Spacing } from '@/constants/theme';
+import { useLogActivity } from '@/hooks/use-activity-log';
 import { AUDIO_AVAILABLE, type Repeat, REPEATS, useAyahAudio } from '@/hooks/use-ayah-audio';
+import { useDailySummary } from '@/hooks/use-daily-summary';
+import { useUserDeedConfigs } from '@/hooks/use-deed-configs';
 import { useRangeTimings, useRangeVerses } from '@/hooks/use-memorization';
-import { useRecitation, VOICE_AVAILABLE } from '@/hooks/use-recitation';
+import { useRecitation, VOICE_AVAILABLE, type VoiceMark } from '@/hooks/use-recitation';
 import { useReciter } from '@/hooks/use-reciter';
 import { warnFeedback } from '@/lib/device-extras';
+import { alertLogNotSaved } from '@/lib/log-error';
 import { isRangeSaved, removeOldSaves, removeRangeAudio, saveRangeAudio } from '@/lib/memorize-offline';
 import { saveSurahForOffline, saveTimingsForOffline, toArabicNumerals } from '@/lib/quran-api';
 import { asRanges, type AyahRange, ayahsIn, rangeText, surahName } from '@/lib/surahs';
+import { dateKeyOf } from '@/lib/visiting';
 
 // How much of each ayah is on show before it is tapped.
 const MODES = ['shown', 'firstWord', 'hidden'] as const;
@@ -33,6 +40,24 @@ const LINE = 58;
 // Where the list scrolls to for an ayah's card. The first ayah goes back to the very top, so
 // the hint above it is not left half in view.
 const startOf = (top: number) => (top < LINE ? 0 : top - Spacing.sm);
+// How many times an ayah is recited without a slip before the next one is taught.
+const CLEAN_REPEATS = 3;
+/** Being taught: one ayah at a time is heard, then said from memory, then joined to the ones before it. */
+type Teach = {
+  /** The place in the range of the ayah being taught. */
+  index: number;
+  /** The ayahs up to this one are being said together. */
+  joining: boolean;
+  clean: number;
+  phase: 'hear' | 'say';
+  /** The ayahs being played in the `hear` phase. */
+  hearing: number[];
+  /** They are played again because of a slip. */
+  again: boolean;
+  /** The listening is being started after a recording, not straight after a clean pass. */
+  fresh: boolean;
+  done: boolean;
+};
 const isWord = (token: string) => /[\u0621-\u064a]/.test(token);
 const firstWord = (text: string) => text.trim().split(/\s+/).find(isWord) ?? '';
 
@@ -175,6 +200,7 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
   const verses = useRangeVerses(range);
   const [reciter, setReciter] = useReciter();
   const [choosingReciter, setChoosingReciter] = useState(false);
+  const [choosingOptions, setChoosingOptions] = useState(false);
   const timings = useRangeTimings(reciter, range);
 
   // Leaving the app in the middle of practising leaves a reminder that opens this range again.
@@ -212,7 +238,15 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
   const [repeat, setRepeat] = useState<Repeat>(1);
   const [gap, setGap] = useState(false);
   const playing = sound.now !== null;
-  const voice = useRecitation(range);
+  const [teach, setTeach] = useState<Teach | null>(null);
+  // While an ayah is taught the listener is told to expect only what is being said, so words that
+  // also open a neighbouring ayah are not placed there.
+  const taughtAyah = teach && !teach.done ? verses.data?.[teach.index]?.verse_number : undefined;
+  const voice = useRecitation(
+    range && taughtAyah !== undefined
+      ? { surah: range.surah, from: teach?.joining ? range.from : taughtAyah, to: taughtAyah }
+      : range,
+  );
   const reciting = voice.status === 'listening';
   // Reciting has the screen to itself, from the tap until it is stopped.
   const inRecite = reciting || voice.status === 'getting';
@@ -220,6 +254,14 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
   const [peeks, setPeeks] = useState<{ ayah: number; word: number }[]>([]);
   const [took, setTook] = useState({ from: 0, to: 0 });
   const [summing, setSumming] = useState(false);
+  // Each start and stop of the teaching gets a number, so a recording fetched for an earlier one is not played.
+  const teachRun = useRef(0);
+  // The recording of the ayah being taught has begun: its end is then the reciter's turn.
+  const teachPlayed = useRef(false);
+  // Development builds only: the reciter's turns are taken from WAV files in Documents instead of the microphone.
+  const teachFiles = useRef(false);
+  // The file for the turn about to begin: it is started once the listener knows which ayahs to expect.
+  const teachFile = useRef<string | null>(null);
   const mistakes = voice.marks.length;
   useEffect(() => {
     if (mistakes > 0) warnFeedback();
@@ -375,6 +417,12 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
   const away = useRef(() => {});
   useEffect(() => {
     away.current = () => {
+      if (teach && !teach.done) {
+        teachRun.current++;
+        sound.stop();
+        setTeach(null);
+        return;
+      }
       if (!reciting) return;
       setTook({ from: took.from, to: Date.now() });
       setSumming(true);
@@ -438,7 +486,7 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
   );
   const seconds = Math.max(0, Math.round((took.to - took.from) / 1000));
   // One row for each ayah's doubted words and one for its peeked words, in the ayah's order.
-  const rowsOf = (items: { ayah: number; word: number }[], peeked: boolean) =>
+  const rowsOf = (items: { ayah: number; word: number }[], kind: 'peeked' | VoiceMark['kind']) =>
     list.flatMap((verse) => {
       const words = wordsOf(verse.verse_number);
       const places = [...new Set(items.filter((item) => item.ayah === verse.verse_number).map((item) => item.word))];
@@ -447,13 +495,217 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
         .sort((a, b) => a - b)
         .map((place, index, all) => `${index > 0 && place > all[index - 1] + 1 ? '… ' : ''}${words[place] ?? ''}`)
         .join(' ');
-      return [{ ayah: verse.verse_number, text, peeked }];
+      return [{ ayah: verse.verse_number, text, kind }];
     });
-  const missed = rowsOf(
-    voice.marks.map((mark) => ({ ayah: mark.ayah, word: placeIn(mark.ayah, wordsOf(mark.ayah).length, mark.word) })),
-    false,
+  const missed = (['wrong', 'skipped', 'added', 'jumped'] as const).flatMap((kind) =>
+    rowsOf(
+      voice.marks
+        .filter((mark) => mark.kind === kind)
+        .map((mark) => ({ ayah: mark.ayah, word: placeIn(mark.ayah, wordsOf(mark.ayah).length, mark.word) })),
+      kind,
+    ),
   );
-  const shownOnRequest = rowsOf(peeks, true);
+  const shownOnRequest = rowsOf(peeks, 'peeked');
+
+  // What was recited can be added to today's memorization log as revision, with what is there already.
+  const goal = useUserDeedConfigs().data?.find(
+    (config) => config.category_id.key === 'memorization' && config.isConfigured && !config.paused_at,
+  );
+  const todayKey = dateKeyOf(new Date());
+  const today = useDailySummary(goal ? todayKey : null);
+  const { mutate: logActivity, isPending: counting } = useLogActivity();
+  const logged = today.data?.categories.find((item) => item.category.id === goal?.category_id.id)?.value as
+    | { new?: unknown; revised?: unknown }
+    | null
+    | undefined;
+  const newToday = asRanges(logged?.new);
+  const revisedToday = asRanges(logged?.revised);
+  const counted =
+    !!range &&
+    [...newToday, ...revisedToday].some(
+      (item) => item.surah === range.surah && item.from <= range.from && item.to >= range.to,
+    );
+  function countRevision() {
+    if (!goal || !range) return;
+    logActivity(
+      {
+        category_id: goal.category_id.id,
+        user_deed_config_id: goal.id,
+        date: todayKey,
+        value: { new: newToday, revised: asRanges([...revisedToday, range]) },
+      },
+      { onError: alertLogNotSaved },
+    );
+  }
+
+  function removeVoice() {
+    Alert.alert(t('memorization.practice.voiceRemoveTitle'), t('memorization.practice.voiceRemoveBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('memorization.practice.remove'), style: 'destructive', onPress: voice.remove },
+    ]);
+  }
+
+  const teaching = teach !== null && !teach.done;
+  const teachTargets = !teach
+    ? []
+    : (teach.joining ? list.slice(0, teach.index + 1) : list.slice(teach.index, teach.index + 1)).map(
+        (verse) => verse.verse_number,
+      );
+  const judging = teaching && teach.phase === 'say' && reciting;
+  // A slip is a word marked in the ayahs being said, or going on to another ayah before they are all said.
+  const strayed = judging && (voice.elsewhere || (!!voice.at && !teachTargets.includes(voice.at.ayah)));
+  const slipAt = !judging
+    ? null
+    : (voice.marks.find((mark) => teachTargets.includes(mark.ayah))?.ayah ?? (strayed ? teachTargets[0] : null));
+  const cleanNow =
+    judging &&
+    slipAt === null &&
+    teachTargets.every((ayah) => {
+      const theirs = voice.wordsIn(ayah);
+      return theirs > 0 && new Set(voice.heard[ayah]).size >= theirs;
+    });
+
+  async function teachHear(state: Teach) {
+    if (!range) return;
+    const run = ++teachRun.current;
+    const signal = leaving.current;
+    teachPlayed.current = false;
+    voice.stop();
+    sound.stop();
+    setTeach(state);
+    setSaveFailed(false);
+    try {
+      for (const ayah of state.hearing) {
+        await saveRangeAudio(reciter, { surah: range.surah, from: ayah, to: ayah }, () => {}, signal);
+      }
+      if (signal.cancelled || run !== teachRun.current) return;
+      teachPlayed.current = true;
+      sound.play(reciter, range.surah, state.hearing, 1, false);
+    } catch {
+      if (signal.cancelled || run !== teachRun.current) return;
+      setSaveFailed(true);
+      setTeach(null);
+    }
+  }
+
+  function teachAyah(index: number) {
+    const verse = list[index];
+    if (!verse) return;
+    setOpen([]);
+    setPeeks([]);
+    setSumming(false);
+    teachHear({
+      index,
+      joining: false,
+      clean: 0,
+      phase: 'hear',
+      hearing: [verse.verse_number],
+      again: false,
+      fresh: true,
+      done: false,
+    });
+  }
+
+  function teachListen(state: Teach, again: boolean) {
+    const next = { ...state, fresh: !again };
+    setTeach(next);
+    if (teachFiles.current) {
+      const ayah = list[next.index]?.verse_number;
+      teachFile.current = new File(Paths.document, next.joining ? `teach-join-${ayah}.wav` : `teach-${ayah}.wav`).uri;
+    } else if (again) {
+      voice.restart();
+    } else {
+      voice.start();
+    }
+  }
+
+  function stopTeaching() {
+    teachRun.current++;
+    voice.stop();
+    sound.stop();
+    voice.clear();
+    setTeach(null);
+  }
+
+  const teachStep = useRef((_event: 'played' | 'slip' | 'clean' | 'lost') => {});
+  useEffect(() => {
+    teachStep.current = (event) => {
+      if (!teach || teach.done) return;
+      if (event === 'lost') {
+        teachRun.current++;
+        sound.stop();
+        setTeach(null);
+      } else if (event === 'played') {
+        if (teach.phase !== 'hear' || !teachPlayed.current) return;
+        teachPlayed.current = false;
+        teachListen({ ...teach, phase: 'say', again: false }, false);
+      } else if (event === 'slip') {
+        if (slipAt !== null) {
+          warnFeedback();
+          teachHear({ ...teach, phase: 'hear', hearing: strayed ? teachTargets : [slipAt], again: true });
+        }
+      } else if (teach.joining || (teach.clean + 1 >= CLEAN_REPEATS && teach.index === 0)) {
+        if (teach.index >= list.length - 1) {
+          teachRun.current++;
+          voice.stop();
+          setTeach({ ...teach, done: true });
+        } else {
+          teachAyah(teach.index + 1);
+        }
+      } else if (teach.clean + 1 >= CLEAN_REPEATS) {
+        teachListen({ ...teach, joining: true, clean: 0 }, true);
+      } else {
+        teachListen({ ...teach, clean: teach.clean + 1 }, true);
+      }
+    };
+  });
+  const { startFile } = voice;
+  useEffect(() => {
+    if (!teachFile.current) return;
+    startFile(teachFile.current);
+    teachFile.current = null;
+  });
+  const wasPlaying = useRef(false);
+  useEffect(() => {
+    if (wasPlaying.current && !playing) teachStep.current('played');
+    wasPlaying.current = playing;
+  }, [playing]);
+  useEffect(() => {
+    if (slipAt !== null) teachStep.current('slip');
+  }, [slipAt]);
+  useEffect(() => {
+    if (cleanNow) teachStep.current('clean');
+  }, [cleanNow]);
+  const voiceLost = voice.status === 'denied' || voice.status === 'failed';
+  useEffect(() => {
+    if (voiceLost) teachStep.current('lost');
+  }, [voiceLost]);
+
+  // The listening has been off for a while in the middle of a turn, not just between two of them.
+  const [idleIn, setIdleIn] = useState<Teach | null>(null);
+  const idle = teaching && teach.phase === 'say' && voice.status === 'off';
+  useEffect(() => {
+    if (!idle) return;
+    const waited = setTimeout(() => setIdleIn(teach), 1500);
+    return () => clearTimeout(waited);
+  }, [idle, teach]);
+
+  function countRow(earned: boolean) {
+    if (!goal || !today.isSuccess || !(counted || earned)) return null;
+    return counted ? (
+      <View style={styles.counted}>
+        <Ionicons name="checkmark-circle" size={16} color={Palette.primaryShade3} />
+        <ThemedText style={styles.statLabel}>{t('memorization.practice.countedRevision')}</ThemedText>
+      </View>
+    ) : (
+      <ThemedButton
+        label={t('memorization.practice.countRevision')}
+        onPress={countRevision}
+        disabled={counting}
+        variant="secondary"
+      />
+    );
+  }
 
   function choose(nextMode: Mode) {
     setMode(nextMode);
@@ -464,7 +716,7 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
     <>
       <Stack.Screen options={{ title }} />
       <View style={styles.root}>
-        <View style={[styles.modes, inRecite || summing ? styles.gone : null]}>
+        <View style={[styles.modes, inRecite || summing || teach ? styles.gone : null]}>
           {MODES.map((item) => (
             <Pressable
               key={item}
@@ -488,6 +740,15 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
           <View style={styles.failed}>
             <ThemedText style={styles.note}>{t('memorization.practice.failed')}</ThemedText>
             <ThemedButton label={t('memorization.practice.retry')} onPress={() => verses.refetch()} fullWidth={false} />
+          </View>
+        ) : teach?.done ? (
+          <View style={styles.list}>
+            <View style={styles.summary}>
+              <ThemedText style={styles.summaryTitle}>{t('memorization.practice.teachDoneTitle')}</ThemedText>
+              <ThemedText style={styles.summaryText}>{t(list.length > 1 ? 'memorization.practice.teachDoneText' : 'memorization.practice.teachDoneOne')}</ThemedText>
+            </View>
+            {countRow(true)}
+            <ThemedButton label={t('memorization.practice.summaryDone')} onPress={stopTeaching} />
           </View>
         ) : summing ? (
           <HintedScrollView contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
@@ -529,7 +790,7 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
               >
                 <View style={styles.missedText}>
                   <ThemedText style={styles.missedTitle}>
-                    {t(item.peeked ? 'memorization.practice.peekedWord' : 'memorization.practice.doubtedWord', {
+                    {t(`memorization.practice.row_${item.kind}`, {
                       ayah: item.ayah,
                     })}
                   </ThemedText>
@@ -539,11 +800,12 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
                     </ThemedText>
                   ) : null}
                 </View>
-                <ThemedText style={[styles.missedWord, item.peeked ? styles.peeked : styles.markedText]}>
+                <ThemedText style={[styles.missedWord, item.kind === 'peeked' ? styles.peeked : styles.markedText]}>
                   {item.text}
                 </ThemedText>
               </Pressable>
             ))}
+            {countRow(recited >= total * 0.8)}
             <ThemedButton label={t('memorization.practice.reciteAgain')} onPress={recite} />
             <Pressable style={styles.plain} onPress={endSummary} accessibilityRole="button">
               <ThemedText style={styles.plainText}>{t('memorization.practice.summaryDone')}</ThemedText>
@@ -551,98 +813,6 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
           </HintedScrollView>
         ) : (
           <>
-            {range && VOICE_AVAILABLE && !inRecite ? (
-              <Pressable
-                style={[styles.reciteBig, (playing || saving !== null) && styles.off]}
-                onPress={recite}
-                // Development builds only: a long press listens to Documents/voice-test.wav instead of the microphone.
-                onLongPress={__DEV__ ? () => voice.startFile(new File(Paths.document, 'voice-test.wav').uri) : undefined}
-                disabled={playing || saving !== null}
-                accessibilityRole="button"
-              >
-                <View style={styles.reciteBigTitle}>
-                  <Ionicons name="mic" size={18} color={Palette.white} />
-                  <ThemedText style={styles.reciteBigText}>{t('memorization.practice.reciteBig')}</ThemedText>
-                </View>
-                <ThemedText style={styles.reciteBigSub}>{t('memorization.practice.reciteBigSub')}</ThemedText>
-              </Pressable>
-            ) : null}
-            {range && AUDIO_AVAILABLE && !inRecite ? (
-              <View style={styles.audio}>
-                <Pressable
-                  style={[styles.listen, saving !== null && styles.off]}
-                  onPress={() =>
-                    listen(
-                      range,
-                      list.map((verse) => verse.verse_number),
-                    )
-                  }
-                  disabled={saving !== null}
-                  accessibilityRole="button"
-                >
-                  <Ionicons
-                    name={saving !== null ? 'cloud-download-outline' : playing ? 'stop' : 'play'}
-                    size={16}
-                    color={Palette.white}
-                  />
-                  <ThemedText style={styles.listenText}>
-                    {saving !== null
-                      ? t('memorization.practice.saving', { percent: Math.round(saving * 100) })
-                      : t(playing ? 'memorization.practice.stop' : 'memorization.practice.listen')}
-                  </ThemedText>
-                </Pressable>
-                {REPEATS.map((times) => (
-                  <Pressable
-                    key={times}
-                    style={[styles.chip, repeat === times && styles.chipOn, playing && styles.off]}
-                    onPress={() => setRepeat(times)}
-                    disabled={playing}
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: repeat === times }}
-                    accessibilityLabel={t('memorization.practice.repeat', { count: times })}
-                  >
-                    <ThemedText style={[styles.chipText, repeat === times && styles.chipTextOn]}>{times}×</ThemedText>
-                  </Pressable>
-                ))}
-                <Pressable
-                  style={[styles.chip, styles.chipWide, gap && styles.chipOn, playing && styles.off]}
-                  onPress={() => setGap(!gap)}
-                  disabled={playing}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: gap }}
-                >
-                  <ThemedText style={[styles.chipText, gap && styles.chipTextOn]}>
-                    {t('memorization.practice.gap')}
-                  </ThemedText>
-                </Pressable>
-                <Pressable
-                  style={[styles.chip, styles.chipWide, styles.save, (playing || saving !== null) && styles.off]}
-                  onPress={() => setChoosingReciter(true)}
-                  disabled={playing || saving !== null}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('memorization.practice.reciterNow', { name: t(reciterNameKey(reciter)) })}
-                >
-                  <Ionicons name="mic-outline" size={16} color={Palette.base300} />
-                  <ThemedText style={styles.chipText}>{t(reciterNameKey(reciter))}</ThemedText>
-                </Pressable>
-                <Pressable
-                  style={[styles.chip, styles.chipWide, styles.save, saving !== null && styles.off]}
-                  onPress={() => (saved ? unsave(range) : save(range))}
-                  disabled={saving !== null}
-                  accessibilityRole="button"
-                  accessibilityLabel={t(saved ? 'memorization.practice.saved' : 'memorization.practice.save')}
-                >
-                  <Ionicons
-                    name={saved ? 'checkmark-circle' : 'cloud-download-outline'}
-                    size={16}
-                    color={saved ? Palette.primaryShade3 : Palette.base300}
-                  />
-                  <ThemedText style={styles.chipText}>
-                    {t(saved ? 'memorization.practice.savedShort' : 'memorization.practice.saveShort')}
-                  </ThemedText>
-                </Pressable>
-              </View>
-            ) : null}
             {sound.failed ? <ThemedText style={styles.hint}>{t('memorization.practice.audioFailed')}</ThemedText> : null}
             {voice.status === 'failed' ? (
               <ThemedText style={[styles.hint, styles.hintInset]}>{t('memorization.practice.voiceFailed')}</ThemedText>
@@ -658,31 +828,42 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
 
             <HintedScrollView
               scrollRef={scroller}
-              contentContainerStyle={styles.list}
+              contentContainerStyle={[styles.list, mode === 'shown' || inRecite || teaching ? null : styles.listUnderPill]}
               showsVerticalScrollIndicator={false}
             >
-              {mode === 'shown' || inRecite ? null : (
+              {mode === 'shown' || inRecite || teaching ? null : (
                 <ThemedText style={styles.hint}>{t('memorization.practice.tapHint')}</ThemedText>
               )}
               {list.map((verse) => {
-                const shown = mode === 'shown' || open.includes(verse.verse_number);
-                const current = nowAyah === verse.verse_number;
+                const shown = teaching
+                  ? teach.phase === 'hear' && teach.hearing.includes(verse.verse_number)
+                  : mode === 'shown' || open.includes(verse.verse_number);
+                const current =
+                  teaching && teach.phase === 'say'
+                    ? (voice.at && teachTargets.includes(voice.at.ayah) ? voice.at.ayah : teachTargets[0]) ===
+                      verse.verse_number
+                    : nowAyah === verse.verse_number;
                 // Followed word by word while it is recited, when its timings are known.
                 const heard = sound.now === null ? voice.heard[verse.verse_number] : undefined;
-                const voiced = inRecite || !!heard?.length;
+                const taught = teaching && teachTargets.includes(verse.verse_number);
+                const voiced = teaching ? teach.phase === 'say' && taught : inRecite || !!heard?.length;
                 const followed = voiced || (current && !!timings.data?.[verse.verse_number]?.length);
                 const ours = verse.text_uthmani.trim().split(/\s+/).filter(isWord).length;
                 const place = (word: number) => placeIn(verse.verse_number, ours, word);
                 return (
                   <View
                     key={verse.verse_number}
-                    style={[styles.ayah, shown || followed ? null : styles.ayahHidden, current ? styles.ayahPlaying : null]}
+                    style={[
+                      styles.ayah,
+                      (teaching ? taught : shown || followed) ? null : styles.ayahHidden,
+                      current ? styles.ayahPlaying : null,
+                    ]}
                     onLayout={(event) => placeCard(verse.verse_number, event.nativeEvent.layout.y)}
                   >
                     <Pressable
                       onPress={() => toggle(verse.verse_number)}
-                      disabled={mode === 'shown' || inRecite}
-                      accessibilityRole={mode === 'shown' || inRecite ? 'text' : 'button'}
+                      disabled={mode === 'shown' || inRecite || teaching}
+                      accessibilityRole={mode === 'shown' || inRecite || teaching ? 'text' : 'button'}
                       accessibilityLabel={
                         mode === 'shown'
                           ? undefined
@@ -697,11 +878,11 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
                           ayah={verse.verse_number}
                           at={voiced ? -1 : (sound.word ?? -1)}
                           lit={voiced && current && voice.at ? place(voice.at.word) : undefined}
-                          shown={shown ? Infinity : mode === 'firstWord' ? 1 : 0}
+                          shown={shown ? Infinity : mode === 'firstWord' && !teaching ? 1 : 0}
                           seen={voiced ? heard?.map(place) : undefined}
                           peeked={peeks.filter((item) => item.ayah === verse.verse_number).map((item) => item.word)}
                           marked={
-                            voiced
+                            voiced || teaching
                               ? voice.marks
                                   .filter((mark) => mark.ayah === verse.verse_number)
                                   .map((mark) => place(mark.word))
@@ -711,12 +892,12 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
                         />
                       ) : (
                         <ThemedText style={styles.arabic}>
-                          {shown ? verse.text_uthmani : mode === 'firstWord' ? `${firstWord(verse.text_uthmani)} …` : '…'}
+                          {shown ? verse.text_uthmani : mode === 'firstWord' && !teaching ? `${firstWord(verse.text_uthmani)} …` : '…'}
                           {`  ﴿${toArabicNumerals(verse.verse_number)}﴾`}
                         </ThemedText>
                       )}
                     </Pressable>
-                    {range && AUDIO_AVAILABLE && !inRecite ? (
+                    {range && AUDIO_AVAILABLE && !inRecite && !teaching ? (
                       <Pressable
                         style={styles.ayahPlay}
                         hitSlop={8}
@@ -746,7 +927,68 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
               })}
             </HintedScrollView>
 
-            {inRecite ? (
+            {teaching ? (
+              <View style={[styles.bar, { paddingBottom: insets.bottom + Spacing.md }]}>
+                <ThemedText style={[styles.barText, reciting && voice.elsewhere ? styles.barWarn : null]}>
+                  {teach.phase === 'hear'
+                    ? t(teach.again ? 'memorization.practice.teachAgain' : 'memorization.practice.teachHear', {
+                        ayah: teach.hearing.join(', '),
+                      })
+                    : voice.status === 'off' && idleIn === teach
+                      ? t('memorization.practice.teachPaused')
+                      : !reciting && voice.progress !== null && voice.progress < 1
+                        ? t('memorization.practice.voiceDownloading', { percent: Math.round(voice.progress * 100) })
+                        : !reciting && teach.fresh
+                          ? t('memorization.practice.voicePreparing')
+                          : reciting && voice.elsewhere
+                            ? t('memorization.practice.voiceElsewhere')
+                            : teach.joining
+                          ? t('memorization.practice.teachJoin', {
+                              from: teachTargets[0],
+                              to: teachTargets[teachTargets.length - 1],
+                            })
+                          : t('memorization.practice.teachSay', {
+                              ayah: teachTargets[0],
+                              done: teach.clean,
+                              of: CLEAN_REPEATS,
+                            })}
+                </ThemedText>
+                <View style={styles.barRow}>
+                  <View style={styles.barSide}>
+                    <Pressable
+                      style={styles.barButton}
+                      onPress={() => teachHear({ ...teach, phase: 'hear', hearing: teachTargets, again: false })}
+                      accessibilityRole="button"
+                    >
+                      <Ionicons name="play" size={16} color={Palette.base300} />
+                      <ThemedText style={styles.chipText}>{t('memorization.practice.teachHearAgain')}</ThemedText>
+                    </Pressable>
+                  </View>
+                  <Pressable
+                    style={[
+                      styles.barStop,
+                      { borderWidth: reciting ? Math.max(2, Math.min(10, ((voice.level ?? -60) + 60) / 5)) : 2 },
+                    ]}
+                    onPress={stopTeaching}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('memorization.practice.stop')}
+                  >
+                    <Ionicons name="stop" size={24} color={Palette.white} />
+                  </Pressable>
+                  <View style={[styles.barSide, styles.barSideEnd]}>
+                    <Pressable
+                      style={[styles.barButton, teach.index >= list.length - 1 && styles.off]}
+                      onPress={() => teachAyah(teach.index + 1)}
+                      disabled={teach.index >= list.length - 1}
+                      accessibilityRole="button"
+                    >
+                      <Ionicons name="play-skip-forward" size={16} color={Palette.base300} />
+                      <ThemedText style={styles.chipText}>{t('memorization.practice.teachSkip')}</ThemedText>
+                    </Pressable>
+                  </View>
+                </View>
+              </View>
+            ) : inRecite ? (
               <View style={[styles.bar, { paddingBottom: insets.bottom + Spacing.md }]}>
                 <ThemedText style={[styles.barText, voice.elsewhere ? styles.barWarn : null]}>
                   {!reciting
@@ -796,16 +1038,110 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
                   </View>
                 </View>
               </View>
-            ) : mode === 'shown' ? null : (
-              <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.md }]}>
-                {next ? (
-                  <ThemedButton
-                    label={t('memorization.practice.revealNext')}
-                    onPress={() => setOpen([...open, next.verse_number])}
-                  />
-                ) : (
-                  <ThemedButton label={t('memorization.practice.hideAll')} onPress={() => setOpen([])} />
+            ) : (
+              <View style={[styles.dock, { paddingBottom: insets.bottom + Spacing.sm }]}>
+                {mode === 'shown' ? null : (
+                  <Pressable
+                    style={styles.pill}
+                    onPress={() => setOpen(next ? [...open, next.verse_number] : [])}
+                    accessibilityRole="button"
+                  >
+                    <ThemedText style={styles.pillText}>
+                      {t(next ? 'memorization.practice.revealNext' : 'memorization.practice.hideAll')}
+                    </ThemedText>
+                  </Pressable>
                 )}
+                {range && AUDIO_AVAILABLE ? (
+                  <View style={styles.dockInfo}>
+                    <ThemedText style={styles.dockInfoText} numberOfLines={1}>
+                      {[t(reciterNameKey(reciter)), `${repeat}×`, saved ? t('memorization.practice.savedShort') : null]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </ThemedText>
+                    <Pressable
+                      style={[styles.dockOptions, (playing || saving !== null) && styles.off]}
+                      onPress={() => setChoosingOptions(true)}
+                      disabled={playing || saving !== null}
+                      hitSlop={8}
+                      accessibilityRole="button"
+                    >
+                      <ThemedText style={styles.dockInfoText}>{t('memorization.practice.options')}</ThemedText>
+                      <Ionicons name="chevron-forward" size={12} color={Palette.base400} />
+                    </Pressable>
+                  </View>
+                ) : null}
+                <View style={styles.dockRow}>
+                  <View style={styles.dockSide}>
+                    {range && AUDIO_AVAILABLE ? (
+                      <Pressable
+                        style={[styles.dockItem, saving !== null && styles.off]}
+                        onPress={() =>
+                          listen(
+                            range,
+                            list.map((verse) => verse.verse_number),
+                          )
+                        }
+                        disabled={saving !== null}
+                        accessibilityRole="button"
+                      >
+                        <View style={styles.dockRound}>
+                          <Ionicons
+                            name={saving !== null ? 'cloud-download-outline' : playing ? 'stop' : 'play'}
+                            size={20}
+                            color={Palette.white}
+                          />
+                        </View>
+                        <ThemedText style={styles.dockLabel}>
+                          {saving !== null
+                            ? t('memorization.practice.saving', { percent: Math.round(saving * 100) })
+                            : t(playing ? 'memorization.practice.stop' : 'memorization.practice.listen')}
+                        </ThemedText>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                  {range && VOICE_AVAILABLE ? (
+                    <Pressable
+                      style={[styles.dockItem, (playing || saving !== null) && styles.off]}
+                      onPress={recite}
+                      // Development builds only: a long press listens to Documents/voice-test.wav instead of the microphone.
+                      onLongPress={__DEV__ ? () => voice.startFile(new File(Paths.document, 'voice-test.wav').uri) : undefined}
+                      disabled={playing || saving !== null}
+                      accessibilityRole="button"
+                      accessibilityLabel={t('memorization.practice.reciteBig')}
+                    >
+                      <View style={[styles.dockRound, styles.dockMain]}>
+                        <Ionicons name="mic" size={28} color={Palette.white} />
+                      </View>
+                      <ThemedText style={styles.dockLabel}>{t('memorization.practice.recite')}</ThemedText>
+                    </Pressable>
+                  ) : null}
+                  <View style={styles.dockSide}>
+                    {range && AUDIO_AVAILABLE && VOICE_AVAILABLE ? (
+                      <Pressable
+                        style={[styles.dockItem, (playing || saving !== null) && styles.off]}
+                        onPress={async () => {
+                          teachFiles.current = false;
+                          if (await voice.permit()) teachAyah(0);
+                        }}
+                        onLongPress={
+                          __DEV__
+                            ? () => {
+                                teachFiles.current = true;
+                                teachAyah(0);
+                              }
+                            : undefined
+                        }
+                        disabled={playing || saving !== null}
+                        accessibilityRole="button"
+                      >
+                        <View style={styles.dockRound}>
+                          <Ionicons name="school" size={20} color={Palette.white} />
+                        </View>
+                        <ThemedText style={styles.dockLabel}>{t('memorization.practice.teach')}</ThemedText>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                </View>
               </View>
             )}
           </>
@@ -815,8 +1151,77 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
         visible={choosingReciter}
         reciter={reciter}
         onChoose={setReciter}
-        onClose={() => setChoosingReciter(false)}
+        onClose={() => {
+          setChoosingReciter(false);
+          setChoosingOptions(true);
+        }}
       />
+      <BottomSheet
+        visible={choosingOptions}
+        onClose={() => setChoosingOptions(false)}
+        title={t('memorization.practice.optionsTitle')}
+      >
+        <View style={styles.options}>
+          <Pressable
+            style={styles.option}
+            onPress={() => {
+              setChoosingOptions(false);
+              setChoosingReciter(true);
+            }}
+            accessibilityRole="button"
+          >
+            <ThemedText style={styles.optionLabel}>{t('memorization.practice.reciter')}</ThemedText>
+            <View style={styles.optionValue}>
+              <ThemedText style={styles.optionText}>{t(reciterNameKey(reciter))}</ThemedText>
+              <Ionicons name="chevron-forward" size={14} color={Palette.base400} />
+            </View>
+          </Pressable>
+          <View style={styles.option}>
+            <ThemedText style={styles.optionLabel}>{t('memorization.practice.repeatEach')}</ThemedText>
+            <View style={styles.optionValue}>
+              {REPEATS.map((times) => (
+                <Pressable
+                  key={times}
+                  style={[styles.chip, styles.optionChip, repeat === times && styles.chipOn]}
+                  onPress={() => setRepeat(times)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: repeat === times }}
+                  accessibilityLabel={t('memorization.practice.repeat', { count: times })}
+                >
+                  <ThemedText style={[styles.chipText, repeat === times && styles.chipTextOn]}>{times}×</ThemedText>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+          <SelectOption label={t('memorization.practice.gap')} selected={gap} onPress={() => setGap(!gap)} multiSelect />
+          {range ? (
+            <Pressable
+              style={[styles.option, styles.optionStack, saving !== null && styles.off]}
+              onPress={() => (saved ? unsave(range) : save(range))}
+              disabled={saving !== null}
+              accessibilityRole="button"
+            >
+              <ThemedText style={styles.optionLabel}>{t('memorization.practice.audioOnPhone')}</ThemedText>
+              <ThemedText style={styles.optionText}>
+                {saving !== null
+                  ? t('memorization.practice.saving', { percent: Math.round(saving * 100) })
+                  : t(saved ? 'memorization.practice.downloadedRemove' : 'memorization.practice.saveShort')}
+              </ThemedText>
+            </Pressable>
+          ) : null}
+          {VOICE_AVAILABLE ? (
+            <Pressable style={[styles.option, styles.optionStack]} onPress={removeVoice} disabled={!voice.onPhone} accessibilityRole="button">
+              <ThemedText style={styles.optionLabel}>{t('memorization.practice.voiceListener')}</ThemedText>
+              <ThemedText style={styles.optionText}>
+                {t(voice.onPhone ? 'memorization.practice.voiceOnPhoneRemove' : 'memorization.practice.voiceNotOnPhone')}
+              </ThemedText>
+            </Pressable>
+          ) : null}
+          {VOICE_AVAILABLE ? (
+            <ThemedText style={styles.optionNote}>{t('memorization.practice.reciteBigSub')}</ThemedText>
+          ) : null}
+        </View>
+      </BottomSheet>
     </>
   );
 }
@@ -856,7 +1261,6 @@ const styles = StyleSheet.create({
   ayahPlaying: { borderWidth: 1, borderColor: Palette.primaryShade3 },
   ayahPlay: { alignSelf: 'flex-start' },
   off: { opacity: 0.45 },
-  save: { flexDirection: 'row', gap: Spacing.xs },
   words: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -869,19 +1273,6 @@ const styles = StyleSheet.create({
   marked: { color: Palette.danger, backgroundColor: 'rgba(239,68,68,0.14)', borderRadius: BorderRadius.sm },
   markedText: { color: Palette.danger },
   peeked: { color: Palette.primaryShade4 },
-  reciteBig: {
-    marginHorizontal: Spacing.lg,
-    marginBottom: Spacing.sm,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.md,
-    borderRadius: BorderRadius.lg,
-    backgroundColor: Palette.primaryShade3,
-    alignItems: 'center',
-    gap: 2,
-  },
-  reciteBigTitle: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
-  reciteBigText: { fontFamily: Fonts.medium, fontSize: FontSizes.md, color: Palette.white },
-  reciteBigSub: { fontFamily: Fonts.regular, fontSize: FontSizes.xs, color: Palette.white, textAlign: 'center' },
   bar: {
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.md,
@@ -947,27 +1338,10 @@ const styles = StyleSheet.create({
     textAlign: 'right',
     writingDirection: 'rtl',
   },
+  counted: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.xs },
   plain: { alignItems: 'center', paddingVertical: Spacing.sm },
   plainText: { fontFamily: Fonts.medium, fontSize: FontSizes.sm, color: Palette.base400 },
   word: { fontFamily: 'AmiriQuran', fontSize: 26, lineHeight: LINE, color: Palette.white },
-  audio: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: Spacing.xs,
-    marginHorizontal: Spacing.lg,
-    marginBottom: Spacing.sm,
-  },
-  listen: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-    backgroundColor: Palette.primary,
-    borderRadius: BorderRadius.full,
-    paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.md,
-  },
-  listenText: { fontFamily: Fonts.medium, fontSize: FontSizes.sm, color: Palette.white },
   chip: {
     minWidth: 40,
     alignItems: 'center',
@@ -976,7 +1350,6 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm,
     paddingHorizontal: Spacing.sm,
   },
-  chipWide: { paddingHorizontal: Spacing.md },
   chipOn: { backgroundColor: Palette.primaryShade3 },
   chipText: { fontFamily: Fonts.medium, fontSize: FontSizes.sm, color: Palette.base300 },
   chipTextOn: { color: Palette.white },
@@ -988,9 +1361,62 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     writingDirection: 'rtl',
   },
-  footer: {
+  listUnderPill: { paddingBottom: Spacing.xl + 48 },
+  dock: {
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.sm,
+    gap: Spacing.sm,
+    backgroundColor: Palette.primaryShade1,
+    borderTopLeftRadius: BorderRadius.lg,
+    borderTopRightRadius: BorderRadius.lg,
+  },
+  pill: {
+    position: 'absolute',
+    end: Spacing.lg,
+    top: -48,
+    borderRadius: BorderRadius.full,
+    backgroundColor: Palette.primary,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+  },
+  pillText: { fontFamily: Fonts.medium, fontSize: FontSizes.sm, color: Palette.white },
+  dockInfo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.sm },
+  dockInfoText: { flexShrink: 1, fontFamily: Fonts.regular, fontSize: FontSizes.xs, color: Palette.base400 },
+  dockOptions: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  dockRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center' },
+  dockSide: { flex: 1, alignItems: 'center' },
+  dockItem: { alignItems: 'center', gap: Spacing.xs, minWidth: 72 },
+  dockRound: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: Palette.background,
   },
+  dockMain: { width: 64, height: 64, borderRadius: 32, backgroundColor: Palette.primaryShade3 },
+  dockLabel: { fontFamily: Fonts.medium, fontSize: FontSizes.xs, color: Palette.base300, textAlign: 'center' },
+  options: { gap: Spacing.sm, paddingHorizontal: Spacing.lg, paddingBottom: Spacing.lg },
+  option: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
+    minHeight: 52,
+    borderRadius: BorderRadius.lg,
+    backgroundColor: Palette.primaryShade1,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+  },
+  optionLabel: { flexShrink: 1, fontFamily: Fonts.semiBold, fontSize: FontSizes.md, color: Palette.white },
+  optionValue: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
+  optionText: {
+    flexShrink: 1,
+    fontFamily: Fonts.regular,
+    fontSize: FontSizes.sm,
+    color: Palette.base400,
+  },
+  optionStack: { flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', gap: 2 },
+  optionChip: { backgroundColor: Palette.background },
+  optionNote: { fontFamily: Fonts.regular, fontSize: FontSizes.xs, color: Palette.base400 },
 });
