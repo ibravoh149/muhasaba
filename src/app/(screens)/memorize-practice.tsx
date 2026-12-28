@@ -1,5 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Animated, AppState, Pressable, type ScrollViewInstance, StyleSheet, View } from 'react-native';
+import {
+  Alert,
+  Animated,
+  AppState,
+  Easing,
+  I18nManager,
+  Pressable,
+  type ScrollViewInstance,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -180,6 +191,50 @@ function RecitedAyah({
   );
 }
 
+/** A clean pass: its number appears in the middle of the screen, then drops into the counter below. */
+function PassBurst({
+  label,
+  drop,
+  aside,
+  onDone,
+}: Readonly<{ label: string | null; drop: number; aside: number; onDone: () => void }>) {
+  const [at] = useState(() => new Animated.Value(0));
+  const done = useRef(onDone);
+  useEffect(() => {
+    done.current = onDone;
+  });
+  useEffect(() => {
+    Animated.sequence([
+      Animated.spring(at, { toValue: 1, friction: 5, tension: 120, useNativeDriver: true }),
+      Animated.delay(350),
+      Animated.timing(at, { toValue: 2, duration: 380, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+    ]).start(() => done.current());
+  }, [at]);
+  return (
+    <View style={styles.burstLayer} pointerEvents="none">
+      <Animated.View
+        style={[
+          styles.burst,
+          {
+            opacity: at.interpolate({ inputRange: [0, 0.4, 1.7, 2], outputRange: [0, 1, 1, 0] }),
+            transform: [
+              { translateY: at.interpolate({ inputRange: [0, 1, 2], outputRange: [0, 0, drop] }) },
+              { translateX: at.interpolate({ inputRange: [0, 1, 2], outputRange: [0, 0, aside] }) },
+              { scale: at.interpolate({ inputRange: [0, 1, 2], outputRange: [0.4, 1, 0.3] }) },
+            ],
+          },
+        ]}
+      >
+        {label === null ? (
+          <Ionicons name="checkmark" size={52} color={Palette.white} />
+        ) : (
+          <ThemedText style={styles.burstText}>{label}</ThemedText>
+        )}
+      </Animated.View>
+    </View>
+  );
+}
+
 export default function MemorizePracticeScreen() {
   const params = useLocalSearchParams<{ surah: string; from: string; to: string }>();
   const range =
@@ -191,6 +246,7 @@ export default function MemorizePracticeScreen() {
 function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
   const { t, i18n } = useTranslation();
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const whole = !!range && range.from === 1 && range.to === ayahsIn(range.surah);
   const title = !range
     ? t('memorization.practice.title')
@@ -246,6 +302,7 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
     range && taughtAyah !== undefined
       ? { surah: range.surah, from: teach?.joining ? range.from : taughtAyah, to: taughtAyah }
       : range,
+    taughtAyah !== undefined,
   );
   const reciting = voice.status === 'listening';
   // Reciting has the screen to itself, from the tap until it is stopped.
@@ -260,6 +317,17 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
   const teachPlayed = useRef(false);
   // Development builds only: the reciter's turns are taken from WAV files in Documents instead of the microphone.
   const teachFiles = useRef(false);
+  // The clean pass being celebrated: `shown` is the count the counter shows until it has landed.
+  const [burst, setBurst] = useState<{ id: number; label: string | null; shown: number; aside: number } | null>(
+    null,
+  );
+  /** Celebrates a clean pass. `circle` is the counter's circle it drops into, from 0, when there is one. */
+  function celebrate(label: string | null, shown: number, circle: number | null) {
+    // One that has only just begun is left to finish.
+    if (burst && Date.now() - burst.id < 1200) return;
+    const step = circle === null ? 0 : (circle - (CLEAN_REPEATS - 1) / 2) * (40 + Spacing.sm);
+    setBurst({ id: Date.now(), label, shown, aside: I18nManager.isRTL ? -step : step });
+  }
   // The file for the turn about to begin: it is started once the listener knows which ayahs to expect.
   const teachFile = useRef<string | null>(null);
   const mistakes = voice.marks.length;
@@ -624,6 +692,7 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
     voice.stop();
     sound.stop();
     voice.clear();
+    setBurst(null);
     setTeach(null);
   }
 
@@ -645,6 +714,7 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
           teachHear({ ...teach, phase: 'hear', hearing: strayed ? teachTargets : [slipAt], again: true });
         }
       } else if (teach.joining || (teach.clean + 1 >= CLEAN_REPEATS && teach.index === 0)) {
+        celebrate(null, teach.clean, teach.joining ? null : teach.clean);
         if (teach.index >= list.length - 1) {
           teachRun.current++;
           voice.stop();
@@ -653,8 +723,10 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
           teachAyah(teach.index + 1);
         }
       } else if (teach.clean + 1 >= CLEAN_REPEATS) {
+        celebrate(null, teach.clean, teach.clean);
         teachListen({ ...teach, joining: true, clean: 0 }, true);
       } else {
+        celebrate(String(teach.clean + 1), teach.clean, teach.clean);
         teachListen({ ...teach, clean: teach.clean + 1 }, true);
       }
     };
@@ -689,6 +761,15 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
     const waited = setTimeout(() => setIdleIn(teach), 1500);
     return () => clearTimeout(waited);
   }, [idle, teach]);
+
+  // Listening for a while in a turn without making out where the reciter is.
+  const [unheardIn, setUnheardIn] = useState<Teach | null>(null);
+  const unheard = judging && !voice.at;
+  useEffect(() => {
+    if (!unheard) return;
+    const waited = setTimeout(() => setUnheardIn(teach), 9000);
+    return () => clearTimeout(waited);
+  }, [unheard, teach]);
 
   function countRow(earned: boolean) {
     if (!goal || !today.isSuccess || !(counted || earned)) return null;
@@ -928,7 +1009,27 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
             </HintedScrollView>
 
             {teaching ? (
-              <View style={[styles.bar, { paddingBottom: insets.bottom + Spacing.md }]}>
+              // Each bar has its own key: a button still held when the bars swap must not become the new bar's button.
+              <View key="teach" style={[styles.bar, { paddingBottom: insets.bottom + Spacing.md }]}>
+                {teach.joining ? null : (
+                  <View
+                    style={styles.passes}
+                    accessibilityLabel={t('memorization.practice.teachPasses', { done: teach.clean, of: CLEAN_REPEATS })}
+                  >
+                    {Array.from({ length: CLEAN_REPEATS }, (_, pass) => {
+                      const passed = pass < (burst ? Math.min(burst.shown, teach.clean) : teach.clean);
+                      return (
+                        <View key={pass} style={[styles.pass, passed && styles.passOn]}>
+                          {passed ? (
+                            <Ionicons name="checkmark" size={20} color={Palette.white} />
+                          ) : (
+                            <ThemedText style={styles.passText}>{pass + 1}</ThemedText>
+                          )}
+                        </View>
+                      );
+                    })}
+                  </View>
+                )}
                 <ThemedText style={[styles.barText, reciting && voice.elsewhere ? styles.barWarn : null]}>
                   {teach.phase === 'hear'
                     ? t(teach.again ? 'memorization.practice.teachAgain' : 'memorization.practice.teachHear', {
@@ -942,16 +1043,14 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
                           ? t('memorization.practice.voicePreparing')
                           : reciting && voice.elsewhere
                             ? t('memorization.practice.voiceElsewhere')
-                            : teach.joining
-                          ? t('memorization.practice.teachJoin', {
-                              from: teachTargets[0],
-                              to: teachTargets[teachTargets.length - 1],
-                            })
-                          : t('memorization.practice.teachSay', {
-                              ayah: teachTargets[0],
-                              done: teach.clean,
-                              of: CLEAN_REPEATS,
-                            })}
+                            : unheard && unheardIn === teach
+                              ? t('memorization.practice.teachUnheard')
+                              : teach.joining
+                                ? t('memorization.practice.teachJoin', {
+                                    from: teachTargets[0],
+                                    to: teachTargets[teachTargets.length - 1],
+                                  })
+                                : t('memorization.practice.teachSay', { ayah: teachTargets[0] })}
                 </ThemedText>
                 <View style={styles.barRow}>
                   <View style={styles.barSide}>
@@ -989,7 +1088,7 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
                 </View>
               </View>
             ) : inRecite ? (
-              <View style={[styles.bar, { paddingBottom: insets.bottom + Spacing.md }]}>
+              <View key="recite" style={[styles.bar, { paddingBottom: insets.bottom + Spacing.md }]}>
                 <ThemedText style={[styles.barText, voice.elsewhere ? styles.barWarn : null]}>
                   {!reciting
                     ? voice.progress === null || voice.progress >= 1
@@ -1039,7 +1138,7 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
                 </View>
               </View>
             ) : (
-              <View style={[styles.dock, { paddingBottom: insets.bottom + Spacing.sm }]}>
+              <View key="dock" style={[styles.dock, { paddingBottom: insets.bottom + Spacing.sm }]}>
                 {mode === 'shown' ? null : (
                   <Pressable
                     style={styles.pill}
@@ -1147,6 +1246,9 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
           </>
         )}
       </View>
+      {burst ? (
+        <PassBurst key={burst.id} label={burst.label} aside={burst.aside} drop={height / 2 - 170 - insets.bottom} onDone={() => setBurst(null)} />
+      ) : null}
       <ReciterSheet
         visible={choosingReciter}
         reciter={reciter}
@@ -1284,6 +1386,28 @@ const styles = StyleSheet.create({
   barText: { fontFamily: Fonts.regular, fontSize: FontSizes.sm, color: Palette.base300, textAlign: 'center' },
   barWarn: { color: Palette.accent },
   barRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  passes: { flexDirection: 'row', justifyContent: 'center', gap: Spacing.sm },
+  pass: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: Palette.primaryShade3,
+  },
+  passOn: { backgroundColor: Palette.primaryShade3 },
+  passText: { fontFamily: Fonts.semiBold, fontSize: FontSizes.md, color: Palette.base300 },
+  burstLayer: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, alignItems: 'center', justifyContent: 'center' },
+  burst: {
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Palette.primaryShade3,
+  },
+  burstText: { fontFamily: Fonts.semiBold, fontSize: 56, lineHeight: 66, color: Palette.white },
   barSide: { flex: 1, alignItems: 'flex-start' },
   barSideEnd: { alignItems: 'flex-end' },
   barButton: {
