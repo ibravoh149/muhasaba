@@ -31,8 +31,14 @@ export type Recitation = {
   elsewhere: boolean;
   /** How many words the listener counts in an ayah, or 0 when it is not known. */
   wordsIn: (ayah: number) => number;
+  /** How loud the microphone hears, in dBFS, while listening. */
+  level: number | null;
   start: () => void;
   stop: () => void;
+  /** Forgets what was heard and listens from the start again. */
+  restart: () => void;
+  /** Forgets what was heard. */
+  clear: () => void;
   /** For testing without a microphone: listens to a WAV file on the phone as if it were recited. */
   startFile: (uri: string) => void;
 };
@@ -45,8 +51,11 @@ const OFF: Recitation = {
   marks: [],
   elsewhere: false,
   wordsIn: () => 0,
+  level: null,
   start: () => {},
   stop: () => {},
+  restart: () => {},
+  clear: () => {},
   startFile: () => {},
 };
 
@@ -156,6 +165,16 @@ function useVoiceRecitation(range: AyahRange | null): Recitation {
       .filter((check) => !!range && check.location.surah === range.surah)
       .map((check) => ({ ayah: check.location.ayah, word: check.location.word - 1 })),
     wordsIn: (ayah) => (range ? (model.text?.ayahWords(range.surah, ayah).length ?? 0) : 0),
+    level: listening ? take.level : null,
+    restart: () => {
+      setSeen({ position, at: null, heard: {}, elsewhere: false });
+      take.reset();
+      setWanted(true);
+    },
+    clear: () => {
+      setSeen({ position, at: null, heard: {}, elsewhere: false });
+      take.reset();
+    },
     start: () => {
       setDenied(false);
       setSeen({ position, at: null, heard: {}, elsewhere: false });
