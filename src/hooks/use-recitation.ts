@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { requireOptionalNativeModule } from 'expo';
+import { Directory, Paths } from 'expo-file-system';
 
 import type { AyahRange } from '@/lib/surahs';
 
@@ -14,8 +15,18 @@ const voice = requireOptionalNativeModule('Tilawa')
 
 export const VOICE_AVAILABLE = voice !== null;
 
+// About what the listener's two files weigh together.
+const LISTENER_BYTES = 33_000_000;
+
 /** A word the listener thinks was said wrong, left out or added: the ayah and the word's place in it, from 0. */
-export type VoiceMark = { ayah: number; word: number };
+export type VoiceMark = { ayah: number; word: number; kind: 'wrong' | 'skipped' | 'added' | 'jumped' };
+
+const KINDS: Record<string, VoiceMark['kind'] | undefined> = {
+  wrong_word: 'wrong',
+  omitted_word: 'skipped',
+  added_word: 'added',
+  skipped_passage: 'jumped',
+};
 
 export type Recitation = {
   /** `getting`: the listener is being downloaded or loaded. */
@@ -39,6 +50,12 @@ export type Recitation = {
   restart: () => void;
   /** Forgets what was heard. */
   clear: () => void;
+  /** The listener's files are on this phone. */
+  onPhone: boolean;
+  /** Takes the listener's files off this phone: it is fetched again the next time it is asked for. */
+  remove: () => void;
+  /** Asks for the microphone, and tells whether it may be used. */
+  permit: () => Promise<boolean>;
   /** For testing without a microphone: listens to a WAV file on the phone as if it were recited. */
   startFile: (uri: string) => void;
 };
@@ -56,6 +73,9 @@ const OFF: Recitation = {
   stop: () => {},
   restart: () => {},
   clear: () => {},
+  onPhone: false,
+  remove: () => {},
+  permit: async () => false,
   startFile: () => {},
 };
 
@@ -83,7 +103,10 @@ function useVoiceRecitation(range: AyahRange | null): Recitation {
   const ready = model.status === 'ready';
   const { startListening, stop: stopListening, status: takeStatus } = take;
   // The microphone opens as soon as the listener is ready, and once only for each tap.
+  const { reset: resetTake } = take;
   useEffect(() => {
+    // Asked for again while the last listening was still closing: it starts once that has ended.
+    if (wanted && ready && takeStatus === 'ended') resetTake();
     if (!wanted || !ready || takeStatus !== 'idle') return;
     let gone = false;
     lib
@@ -100,7 +123,7 @@ function useVoiceRecitation(range: AyahRange | null): Recitation {
     return () => {
       gone = true;
     };
-  }, [lib, wanted, ready, takeStatus, startListening]);
+  }, [lib, wanted, ready, takeStatus, startListening, resetTake]);
 
   useEffect(() => {
     const watching = AppState.addEventListener('change', (state) => {
@@ -152,18 +175,53 @@ function useVoiceRecitation(range: AyahRange | null): Recitation {
     }
   }
 
+  // Counts the removals, so what is on the phone is looked up again after each.
+  const [removed, setRemoved] = useState(0);
+  const onPhone = useMemo(() => {
+    const kept = new Directory(Paths.document, 'tilawa');
+    return kept.exists && kept.list().length > 0;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [removed, ready]);
+
+  // The listener comes as two files: one figure for both, so the percent never starts again.
+  const [fetched, setFetched] = useState<{
+    progress: typeof model.progress;
+    files: Record<string, { loaded: number; total: number }>;
+  }>({ progress: null, files: {} });
+  if (model.progress !== fetched.progress) {
+    const step = model.progress;
+    setFetched({
+      progress: step,
+      files:
+        step?.stage === 'download' && !step.fromCache
+          ? { ...fetched.files, [step.key ?? '']: { loaded: step.loaded, total: step.total } }
+          : fetched.files,
+    });
+  }
+  const parts = Object.values(fetched.files);
+  const fetchedShare =
+    parts.reduce((sum, file) => sum + file.loaded, 0) /
+    Math.max(
+      LISTENER_BYTES,
+      parts.reduce((sum, file) => sum + file.total, 0),
+    );
+
   const failed = model.status === 'error' || take.status === 'error';
   const listening = take.status === 'listening' || take.status === 'playing';
   return {
-    status: denied ? 'denied' : failed ? 'failed' : listening ? 'listening' : wanted && (!ready || take.status === 'idle') ? 'getting' : 'off',
-    progress: wanted && model.progress?.stage === 'download' ? model.progress.fraction : null,
+    status: denied ? 'denied' : failed ? 'failed' : listening ? 'listening' : wanted ? 'getting' : 'off',
+    progress: wanted && model.progress?.stage === 'download' && parts.length > 0 ? Math.min(1, fetchedShare) : null,
     at: listening ? seen.at : null,
     heard: seen.heard,
     elsewhere: listening && seen.elsewhere,
     marks: take.checks
       .filter((check) => check.state === 'confirmed' || (check.state === 'suspected' && check.due))
       .filter((check) => !!range && check.location.surah === range.surah)
-      .map((check) => ({ ayah: check.location.ayah, word: check.location.word - 1 })),
+      .map((check) => ({
+        ayah: check.location.ayah,
+        word: check.location.word - 1,
+        kind: KINDS[check.errorClass] ?? 'wrong',
+      })),
     wordsIn: (ayah) => (range ? (model.text?.ayahWords(range.surah, ayah).length ?? 0) : 0),
     level: listening ? take.level : null,
     restart: () => {
@@ -190,6 +248,26 @@ function useVoiceRecitation(range: AyahRange | null): Recitation {
     stop: () => {
       setWanted(false);
       stopListening().catch(() => {});
+    },
+    onPhone,
+    remove: () => {
+      setWanted(false);
+      setSeen({ position, at: null, heard: {}, elsewhere: false });
+      take.reset();
+      setLoaded(false);
+      setFetched({ progress: model.progress, files: {} });
+      lib
+        .clearTilawaAssets()
+        .catch(() => {})
+        .finally(() => setRemoved((count) => count + 1));
+    },
+    permit: async () => {
+      const allowed = await lib
+        .requestMicrophonePermissionsAsync()
+        .then((permission) => permission.granted)
+        .catch(() => false);
+      setDenied(!allowed);
+      return allowed;
     },
     startFile: (uri) => {
       if (!ready) return;
