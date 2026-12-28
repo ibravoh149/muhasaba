@@ -28,6 +28,14 @@ export function doneFeedback() {
     .catch(() => {});
 }
 
+/** A signal that something was not right, without looking at the screen. */
+export function warnFeedback() {
+  if (Platform.OS === 'web') return;
+  void loadHaptics()
+    .then((h) => h?.notificationAsync(h.NotificationFeedbackType.Warning))
+    .catch(() => {});
+}
+
 export type PickedPhone = { number: string; label: string | null };
 export type PickedContact = { name: string; phones: PickedPhone[] };
 
