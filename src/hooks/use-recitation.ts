@@ -79,7 +79,7 @@ const OFF: Recitation = {
   startFile: () => {},
 };
 
-function useNoRecitation(_range: AyahRange | null): Recitation {
+function useNoRecitation(_range: AyahRange | null, _narrow?: boolean): Recitation {
   return OFF;
 }
 
@@ -87,7 +87,11 @@ function useNoRecitation(_range: AyahRange | null): Recitation {
  * Listens to the range being recited from memory, on the phone, and tells where the reciter is.
  * The listener (about 33 MB) is fetched the first time it is asked for, then kept.
  */
-function useVoiceRecitation(range: AyahRange | null): Recitation {
+/**
+ * `narrow`: only this range is expected, so when what is said could be several places, the one in
+ * the range is taken.
+ */
+function useVoiceRecitation(range: AyahRange | null, narrow = false): Recitation {
   const lib = voice!;
   const [wanted, setWanted] = useState(false);
   // Once asked for, the listener stays loaded while the screen is open: loading it takes seconds.
@@ -145,15 +149,18 @@ function useVoiceRecitation(range: AyahRange | null): Recitation {
     elsewhere: boolean;
   }>({ position: null, at: null, heard: {}, elsewhere: false });
   if (position !== seen.position) {
-    const best = position?.state === 'locked' ? position.observed[0] : undefined;
     // The listener finds the reciter anywhere in the Qur'an, not only in the range asked for.
-    const inRange =
-      !!best &&
+    const within = (found: NonNullable<typeof position>['observed'][number]) =>
       !!range &&
-      best.word.surah === range.surah &&
-      best.span.start.surah === range.surah &&
-      best.span.start.ayah >= range.from &&
-      best.word.ayah <= range.to;
+      found.word.surah === range.surah &&
+      found.span.start.surah === range.surah &&
+      found.span.start.ayah >= range.from &&
+      found.word.ayah <= range.to;
+    const sure = position?.state === 'locked';
+    const best =
+      (narrow && (sure || position?.state === 'ambiguous') ? position.observed.find(within) : undefined) ??
+      (sure ? position.observed[0] : undefined);
+    const inRange = !!best && within(best);
     if (!position || !best || !range) {
       setSeen({ ...seen, position });
     } else if (!inRange) {
