@@ -102,7 +102,8 @@ export function useChallengeByCode(code: string | undefined) {
 export function useChallengeLeaderboard(id: string | undefined) {
   const query = useInfiniteQuery({
     staleTime: SOCIAL_STALE_TIME,
-    queryKey: [...CHALLENGE_KEY, id, 'leaderboard'],
+    // Not 'leaderboard': phones still hold the board saved under that name before it came in pages.
+    queryKey: [...CHALLENGE_KEY, id, 'leaderboard-pages'],
     initialPageParam: 1,
     queryFn: ({ pageParam }) =>
       api
