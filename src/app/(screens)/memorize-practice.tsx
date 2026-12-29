@@ -53,6 +53,10 @@ const LINE = 58;
 const startOf = (top: number) => (top < LINE ? 0 : top - Spacing.sm);
 // How many times an ayah is recited without a slip before the next one is taught.
 const CLEAN_REPEATS = 3;
+// How far under the loudest of a turn, in decibels, the microphone counts as quiet.
+const QUIET_BELOW = 18;
+// Under this level, in decibels, there is no voice at all, however quiet the whole turn was.
+const QUIET_FLOOR = -50;
 /** Being taught: one ayah at a time is heard, then said from memory, then joined to the ones before it. */
 type Teach = {
   /** The place in the range of the ayah being taught. */
@@ -67,6 +71,10 @@ type Teach = {
   again: boolean;
   /** The listening is being started after a recording, not straight after a clean pass. */
   fresh: boolean;
+  /** A moment's notice that a new ayah comes, before it is played. */
+  intro: boolean;
+  /** The pass before was said with a peek, so it did not count. */
+  helped: boolean;
   done: boolean;
 };
 const isWord = (token: string) => /[\u0621-\u064a]/.test(token);
@@ -534,6 +542,7 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
     const from = voice.at ? { ayah: voice.at.ayah, word: placeIn(voice.at.ayah, wordsOf(voice.at.ayah).length, voice.at.word) + 1 } : null;
     for (const verse of list) {
       const ayah = verse.verse_number;
+      if (teach && !teachTargets.includes(ayah)) continue;
       if (from && ayah < from.ayah) continue;
       const count = wordsOf(ayah).length;
       for (let word = from && ayah === from.ayah ? from.word : 0; word < count; word++) {
@@ -643,6 +652,11 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
     setTeach(state);
     setSaveFailed(false);
     try {
+      if (state.intro) {
+        await new Promise((resolve) => setTimeout(resolve, 2600));
+        if (signal.cancelled || run !== teachRun.current) return;
+        setTeach({ ...state, intro: false });
+      }
       for (const ayah of state.hearing) {
         await saveRangeAudio(reciter, { surah: range.surah, from: ayah, to: ayah }, () => {}, signal);
       }
@@ -656,7 +670,7 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
     }
   }
 
-  function teachAyah(index: number) {
+  function teachAyah(index: number, intro = false) {
     const verse = list[index];
     if (!verse) return;
     setOpen([]);
@@ -670,12 +684,15 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
       hearing: [verse.verse_number],
       again: false,
       fresh: true,
+      intro,
+      helped: false,
       done: false,
     });
   }
 
-  function teachListen(state: Teach, again: boolean) {
-    const next = { ...state, fresh: !again };
+  function teachListen(state: Teach, again: boolean, helped = false) {
+    const next = { ...state, fresh: !again, helped };
+    setPeeks([]);
     setTeach(next);
     if (teachFiles.current) {
       const ayah = list[next.index]?.verse_number;
@@ -711,8 +728,10 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
       } else if (event === 'slip') {
         if (slipAt !== null) {
           warnFeedback();
-          teachHear({ ...teach, phase: 'hear', hearing: strayed ? teachTargets : [slipAt], again: true });
+          teachHear({ ...teach, phase: 'hear', hearing: strayed ? teachTargets : [slipAt], again: true, intro: false });
         }
+      } else if (peeks.length > 0) {
+        teachListen(teach, true, true);
       } else if (teach.joining || (teach.clean + 1 >= CLEAN_REPEATS && teach.index === 0)) {
         celebrate(null, teach.clean, teach.joining ? null : teach.clean);
         if (teach.index >= list.length - 1) {
@@ -720,7 +739,7 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
           voice.stop();
           setTeach({ ...teach, done: true });
         } else {
-          teachAyah(teach.index + 1);
+          teachAyah(teach.index + 1, true);
         }
       } else if (teach.clean + 1 >= CLEAN_REPEATS) {
         celebrate(null, teach.clean, teach.clean);
@@ -745,9 +764,28 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
   useEffect(() => {
     if (slipAt !== null) teachStep.current('slip');
   }, [slipAt]);
+  // The listener reaches a word as it starts, so the last one may still be being said: a pass waits
+  // for the voice to go quiet, or a few seconds where the room is too loud to tell.
+  const level = voice.level;
+  const [peak, setPeak] = useState<{ turn: Teach | null; level: number }>({ turn: null, level: 0 });
+  if (judging && level !== null && (peak.turn !== teach || level > peak.level)) setPeak({ turn: teach, level });
+  const voiced =
+    cleanNow && level !== null && level > QUIET_FLOOR && peak.turn === teach && level > peak.level - QUIET_BELOW;
+  const [settled, setSettled] = useState<Teach | null>(null);
   useEffect(() => {
-    if (cleanNow) teachStep.current('clean');
-  }, [cleanNow]);
+    if (!cleanNow || voiced) return;
+    const waited = setTimeout(() => setSettled(teach), 700);
+    return () => clearTimeout(waited);
+  }, [cleanNow, voiced, teach]);
+  useEffect(() => {
+    if (!cleanNow) return;
+    const waited = setTimeout(() => setSettled(teach), 4000);
+    return () => clearTimeout(waited);
+  }, [cleanNow, teach]);
+  const passed = cleanNow && settled === teach;
+  useEffect(() => {
+    if (passed) teachStep.current('clean');
+  }, [passed]);
   const voiceLost = voice.status === 'denied' || voice.status === 'failed';
   useEffect(() => {
     if (voiceLost) teachStep.current('lost');
@@ -1032,9 +1070,14 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
                 )}
                 <ThemedText style={[styles.barText, reciting && voice.elsewhere ? styles.barWarn : null]}>
                   {teach.phase === 'hear'
-                    ? t(teach.again ? 'memorization.practice.teachAgain' : 'memorization.practice.teachHear', {
-                        ayah: teach.hearing.join(', '),
-                      })
+                    ? t(
+                        teach.intro
+                          ? 'memorization.practice.teachNext'
+                          : teach.again
+                            ? 'memorization.practice.teachAgain'
+                            : 'memorization.practice.teachHear',
+                        { ayah: teach.hearing.join(', ') },
+                      )
                     : voice.status === 'off' && idleIn === teach
                       ? t('memorization.practice.teachPaused')
                       : !reciting && voice.progress !== null && voice.progress < 1
@@ -1045,18 +1088,38 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
                             ? t('memorization.practice.voiceElsewhere')
                             : unheard && unheardIn === teach
                               ? t('memorization.practice.teachUnheard')
-                              : teach.joining
+                              : teach.helped && !voice.at
+                                ? t('memorization.practice.teachPeeked')
+                                : teach.joining
                                 ? t('memorization.practice.teachJoin', {
                                     from: teachTargets[0],
                                     to: teachTargets[teachTargets.length - 1],
                                   })
                                 : t('memorization.practice.teachSay', { ayah: teachTargets[0] })}
                 </ThemedText>
+                {judging ? (
+                  <Pressable style={styles.plain} onPress={peek} hitSlop={8} accessibilityRole="button">
+                    <View style={styles.peekRow}>
+                      <Ionicons name="eye-outline" size={16} color={Palette.primaryShade4} />
+                      <ThemedText style={styles.selfPass}>{t('memorization.practice.teachPeek')}</ThemedText>
+                    </View>
+                  </Pressable>
+                ) : null}
+                {unheard && unheardIn === teach ? (
+                  <Pressable
+                    style={styles.plain}
+                    onPress={() => teachStep.current('clean')}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                  >
+                    <ThemedText style={styles.selfPass}>{t('memorization.practice.teachSelfPass')}</ThemedText>
+                  </Pressable>
+                ) : null}
                 <View style={styles.barRow}>
                   <View style={styles.barSide}>
                     <Pressable
                       style={styles.barButton}
-                      onPress={() => teachHear({ ...teach, phase: 'hear', hearing: teachTargets, again: false })}
+                      onPress={() => teachHear({ ...teach, phase: 'hear', hearing: teachTargets, again: false, intro: false })}
                       accessibilityRole="button"
                     >
                       <Ionicons name="play" size={16} color={Palette.base300} />
@@ -1076,9 +1139,9 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
                   </Pressable>
                   <View style={[styles.barSide, styles.barSideEnd]}>
                     <Pressable
-                      style={[styles.barButton, teach.index >= list.length - 1 && styles.off]}
-                      onPress={() => teachAyah(teach.index + 1)}
-                      disabled={teach.index >= list.length - 1}
+                      style={[styles.barButton, !teach.intro && teach.index >= list.length - 1 && styles.off]}
+                      onPress={() => teachAyah(teach.intro ? teach.index : teach.index + 1)}
+                      disabled={!teach.intro && teach.index >= list.length - 1}
                       accessibilityRole="button"
                     >
                       <Ionicons name="play-skip-forward" size={16} color={Palette.base300} />
@@ -1464,6 +1527,8 @@ const styles = StyleSheet.create({
   },
   counted: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.xs },
   plain: { alignItems: 'center', paddingVertical: Spacing.sm },
+  peekRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
+  selfPass: { fontFamily: Fonts.medium, fontSize: FontSizes.sm, color: Palette.primaryShade4 },
   plainText: { fontFamily: Fonts.medium, fontSize: FontSizes.sm, color: Palette.base400 },
   word: { fontFamily: 'AmiriQuran', fontSize: 26, lineHeight: LINE, color: Palette.white },
   chip: {
