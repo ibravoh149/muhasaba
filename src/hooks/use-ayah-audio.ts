@@ -20,6 +20,8 @@ const TICK = 80;
 const STALLED = 12000;
 // A long ayah on a slow connection is given longer to start.
 const SLOW_START = 30000;
+// A recording on the phone that has not started by then is started again, twice at most.
+const STUCK_START = 3000;
 
 type Plan = {
   reciter: ReciterId;
@@ -76,7 +78,16 @@ export function useAyahAudio(
 
     let ticker: ReturnType<typeof setInterval> | null = null;
     // Where the recitation was when last read, and when it last moved.
-    const seen = { time: 0, moved: 0, stale: 0, fresh: false, started: false, word: null as number | null };
+    const seen = {
+      time: 0,
+      moved: 0,
+      stale: 0,
+      fresh: false,
+      started: false,
+      word: null as number | null,
+      source: '',
+      kicks: 0,
+    };
 
     const clearTimer = () => {
       if (timer.current) clearTimeout(timer.current);
@@ -99,6 +110,13 @@ export function useAyahAudio(
       setPausing(false);
       show(null);
     };
+    // The microphone leaves the phone's sound set up for measuring, which plays quietly. Only a mode
+    // that does not mix with other apps' sound makes expo-audio put the phone back to normal playing.
+    const setMode = () => {
+      audio
+        .setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false, interruptionMode: 'doNotMix' })
+        .catch(() => {});
+    };
     const follow = () => {
       const current = plan.current;
       if (!current || timer.current) return;
@@ -106,6 +124,17 @@ export function useAyahAudio(
       if (time !== seen.time) {
         seen.time = time;
         seen.moved = Date.now();
+      } else if (!seen.started && seen.source.startsWith('file') && Date.now() - seen.moved > STUCK_START) {
+        if (seen.kicks >= 2) {
+          setFailed(true);
+          stop();
+          return;
+        }
+        seen.kicks += 1;
+        seen.moved = Date.now();
+        setMode();
+        made.replace(seen.source);
+        made.play();
       } else if (Date.now() - seen.moved > (seen.started ? STALLED : SLOW_START)) {
         setFailed(true);
         stop();
@@ -125,11 +154,7 @@ export function useAyahAudio(
       show(at);
     };
     const playCurrent = () => {
-      // The microphone leaves the phone's sound set up for measuring, which plays quietly. Only a mode
-      // that does not mix with other apps' sound makes expo-audio put the phone back to normal playing.
-      audio
-        .setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false, interruptionMode: 'doNotMix' })
-        .catch(() => {});
+      setMode();
       const current = plan.current;
       if (!current) return;
       setWaiting(false);
@@ -140,9 +165,13 @@ export function useAyahAudio(
       seen.stale = made.currentTime;
       seen.fresh = false;
       seen.started = false;
-      made.replace(
-        ayahAudioSource(current.reciter, current.surahs?.[current.index] ?? current.surah, current.ayahs[current.index]),
+      seen.source = ayahAudioSource(
+        current.reciter,
+        current.surahs?.[current.index] ?? current.surah,
+        current.ayahs[current.index],
       );
+      seen.kicks = 0;
+      made.replace(seen.source);
       made.play();
       if (!ticker) ticker = setInterval(follow, TICK);
     };
