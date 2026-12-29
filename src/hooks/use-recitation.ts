@@ -17,6 +17,8 @@ export const VOICE_AVAILABLE = voice !== null;
 
 // About what the listener's two files weigh together.
 const LISTENER_BYTES = 33_000_000;
+// How many words on from the last one a place the listener is unsure of may be.
+const AHEAD = 4;
 
 /** A word the listener thinks was said wrong, left out or added: the ayah and the word's place in it, from 0. */
 export type VoiceMark = { ayah: number; word: number; kind: 'wrong' | 'skipped' | 'added' | 'jumped' };
@@ -157,9 +159,18 @@ function useVoiceRecitation(range: AyahRange | null, narrow = false): Recitation
       found.span.start.ayah >= range.from &&
       found.word.ayah <= range.to;
     const sure = position?.state === 'locked';
+    // A place the listener is not sure of is taken only when it is a few words on from the last one:
+    // a guess further ahead would count words that have not been said yet.
+    const near = (found: NonNullable<typeof position>['observed'][number]) => {
+      const last = seen.at;
+      if (!last) return found.word.ayah === range?.from && found.word.word <= AHEAD;
+      if (found.word.ayah === last.ayah) return found.word.word - 1 <= last.word + AHEAD;
+      return found.word.ayah === last.ayah + 1 && found.word.word <= AHEAD;
+    };
     const best =
-      (narrow && (sure || position?.state === 'ambiguous') ? position.observed.find(within) : undefined) ??
-      (sure ? position.observed[0] : undefined);
+      (narrow && (sure || position?.state === 'ambiguous')
+        ? position.observed.find((found) => within(found) && (sure || near(found)))
+        : undefined) ?? (sure ? position.observed[0] : undefined);
     const inRange = !!best && within(best);
     if (!position || !best || !range) {
       setSeen({ ...seen, position });
