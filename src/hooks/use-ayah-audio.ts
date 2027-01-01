@@ -16,6 +16,8 @@ export type Repeat = (typeof REPEATS)[number];
 
 // How often the place in the recitation is read, to follow it word by word.
 const TICK = 80;
+// A stretch of a recording starts and ends inside it, so it fades in and out, not cut.
+const FADE = 0.3;
 // A recitation that has not moved on for this long has failed without saying so.
 const STALLED = 12000;
 // A long ayah on a slow connection is given longer to start.
@@ -35,6 +37,8 @@ type Plan = {
   repeat: number;
   // Wait as long as the ayah lasted before going on, to recite it back.
   gap: boolean;
+  // Only this stretch of the recording is played, in seconds: for a part of one ayah.
+  stretch?: { from: number; until: number };
 };
 
 /**
@@ -87,6 +91,7 @@ export function useAyahAudio(
       word: null as number | null,
       source: '',
       kicks: 0,
+      sought: false,
     };
 
     const clearTimer = () => {
@@ -99,6 +104,7 @@ export function useAyahAudio(
       setWord(next);
     };
     const stop = () => {
+      made.volume = 1;
       clearTimer();
       if (ticker) clearInterval(ticker);
       ticker = null;
@@ -117,10 +123,55 @@ export function useAyahAudio(
         .setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false, interruptionMode: 'doNotMix' })
         .catch(() => {});
     };
+    const finished = (lasted: number) => {
+      if (!plan.current || timer.current) return;
+      if (plan.current.gap) {
+        setWaiting(true);
+        show(null);
+        timer.current = setTimeout(
+          () => {
+            timer.current = null;
+            advance();
+          },
+          Math.max(1, lasted) * 1000,
+        );
+      } else {
+        advance();
+      }
+    };
     const follow = () => {
       const current = plan.current;
       if (!current || timer.current) return;
+      const stretch = current.stretch;
+      if (stretch && !seen.sought) {
+        if (made.isLoaded) {
+          seen.sought = true;
+          seen.moved = Date.now();
+          made.volume = 0;
+          made
+            .seekTo(Math.max(0, stretch.from - FADE / 2))
+            .then(() => {
+              if (plan.current === current) made.play();
+            })
+            .catch(() => {});
+        } else if (Date.now() - seen.moved > STALLED) {
+          setFailed(true);
+          stop();
+        }
+        return;
+      }
       const time = made.currentTime;
+      if (stretch && time >= stretch.until) {
+        made.pause();
+        made.volume = 1;
+        finished(stretch.until - stretch.from);
+        return;
+      }
+      if (stretch) {
+        const rising = (time - (stretch.from - FADE / 2)) / (FADE / 2);
+        const falling = (stretch.until - time) / FADE;
+        made.volume = Math.max(0, Math.min(1, rising, falling));
+      }
       if (time !== seen.time) {
         seen.time = time;
         seen.moved = Date.now();
@@ -132,9 +183,10 @@ export function useAyahAudio(
         }
         seen.kicks += 1;
         seen.moved = Date.now();
+        seen.sought = false;
         setMode();
         made.replace(seen.source);
-        made.play();
+        if (!stretch) made.play();
       } else if (Date.now() - seen.moved > (seen.started ? STALLED : SLOW_START)) {
         setFailed(true);
         stop();
@@ -171,8 +223,10 @@ export function useAyahAudio(
         current.ayahs[current.index],
       );
       seen.kicks = 0;
+      seen.sought = false;
+      made.volume = current.stretch ? 0 : 1;
       made.replace(seen.source);
-      made.play();
+      if (!current.stretch) made.play();
       if (!ticker) ticker = setInterval(follow, TICK);
     };
     const advance = () => {
@@ -200,20 +254,7 @@ export function useAyahAudio(
         stop();
         return;
       }
-      if (!status.didJustFinish || timer.current) return;
-      if (plan.current.gap) {
-        setWaiting(true);
-        show(null);
-        timer.current = setTimeout(
-          () => {
-            timer.current = null;
-            advance();
-          },
-          Math.max(1, status.duration || 0) * 1000,
-        );
-      } else {
-        advance();
-      }
+      if (status.didJustFinish) finished(status.duration || 0);
     });
 
     control.current = {
@@ -255,6 +296,10 @@ export function useAyahAudio(
     word,
     play: (reciter: ReciterId, surah: number, ayahs: number[], repeat: number, gap: boolean) => {
       if (ayahs.length > 0) control.current.start({ reciter, surah, ayahs, index: 0, left: repeat, repeat, gap });
+    },
+    /** Plays a stretch of one ayah's recording once, between two times in seconds. */
+    playStretch: (reciter: ReciterId, surah: number, ayah: number, from: number, until: number) => {
+      control.current.start({ reciter, surah, ayahs: [ayah], index: 0, left: 1, repeat: 1, gap: false, stretch: { from, until } });
     },
     /** The place in the list of the ayah being played. */
     index,
