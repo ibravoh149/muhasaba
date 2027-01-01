@@ -21,7 +21,13 @@ const LISTENER_BYTES = 33_000_000;
 const AHEAD = 4;
 
 /** A word the listener thinks was said wrong, left out or added: the ayah and the word's place in it, from 0. */
-export type VoiceMark = { ayah: number; word: number; kind: 'wrong' | 'skipped' | 'added' | 'jumped' };
+export type VoiceMark = {
+  ayah: number;
+  word: number;
+  kind: 'wrong' | 'skipped' | 'added' | 'jumped';
+  /** The listener has settled on it, and is no longer only suspecting it. */
+  sure: boolean;
+};
 
 const KINDS: Record<string, VoiceMark['kind'] | undefined> = {
   wrong_word: 'wrong',
@@ -193,6 +199,26 @@ function useVoiceRecitation(range: AyahRange | null, narrow = false): Recitation
     }
   }
 
+  // Development builds only: what the listener makes of the recitation, for reading in the bundler's log.
+  const checks = take.checks;
+  useEffect(() => {
+    if (!__DEV__ || !position) return;
+    const top = position.observed[0];
+    console.log(
+      '[voice]',
+      (position.timeMs / 1000).toFixed(1),
+      position.state,
+      top ? `${top.word.surah}:${top.word.ayah}:${top.word.word} from ${top.span.start.ayah}:${top.span.start.word}` : '-',
+      top ? `c${top.confidence.toFixed(2)} per${top.per.toFixed(2)}` : '',
+      `others ${position.observed.length - 1}`,
+    );
+  }, [position]);
+  useEffect(() => {
+    if (!__DEV__ || checks.length === 0) return;
+    const last = checks[checks.length - 1];
+    console.log('[voice] check', last.errorClass, last.state, `${last.location.ayah}:${last.location.word}`, `of ${checks.length}`);
+  }, [checks]);
+
   // Counts the removals, so what is on the phone is looked up again after each.
   const [removed, setRemoved] = useState(0);
   const onPhone = useMemo(() => {
@@ -239,6 +265,7 @@ function useVoiceRecitation(range: AyahRange | null, narrow = false): Recitation
         ayah: check.location.ayah,
         word: check.location.word - 1,
         kind: KINDS[check.errorClass] ?? 'wrong',
+        sure: check.state === 'confirmed',
       })),
     wordsIn: (ayah) => (range ? (model.text?.ayahWords(range.surah, ayah).length ?? 0) : 0),
     level: listening ? take.level : null,
