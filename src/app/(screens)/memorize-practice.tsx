@@ -34,6 +34,7 @@ import { useUserDeedConfigs } from '@/hooks/use-deed-configs';
 import { useRangeTimings, useRangeVerses } from '@/hooks/use-memorization';
 import { useRecitation, VOICE_AVAILABLE, type VoiceMark } from '@/hooks/use-recitation';
 import { useReciter } from '@/hooks/use-reciter';
+import { TEACH_PASSES, useTeachPasses } from '@/hooks/use-teach-passes';
 import { warnFeedback } from '@/lib/device-extras';
 import { alertLogNotSaved } from '@/lib/log-error';
 import { isRangeSaved, removeOldSaves, removeRangeAudio, saveRangeAudio } from '@/lib/memorize-offline';
@@ -52,7 +53,8 @@ const LINE = 58;
 // the hint above it is not left half in view.
 const startOf = (top: number) => (top < LINE ? 0 : top - Spacing.sm);
 // How many times an ayah is recited without a slip before the next one is taught.
-const CLEAN_REPEATS = 3;
+// More passes than this do not fit as circles in a row: they show as one count.
+const PASS_CIRCLES = 5;
 // How far under the loudest of a turn, in decibels, the microphone counts as quiet.
 const QUIET_BELOW = 18;
 // Under this level, in decibels, there is no voice at all, however quiet the whole turn was.
@@ -75,10 +77,68 @@ type Teach = {
   intro: boolean;
   /** The pass before was said with a peek, so it did not count. */
   helped: boolean;
+  /** A long ayah is first taught in parts: the part being said, alone or joined to the ones before it. */
+  span: Span | null;
   done: boolean;
 };
+/** Words of an ayah by their places in it, from 0: `part` of `of` parts, from 0. */
+type Span = { from: number; to: number; part: number; of: number; joined: boolean };
+// An ayah of more words than this is taught in parts of a few words, cut at the pause marks where it can be.
+const LONG_AYAH = 12;
+const PART_MIN = 4;
+const PART_MAX = 8;
 const isWord = (token: string) => /[\u0621-\u064a]/.test(token);
 const firstWord = (text: string) => text.trim().split(/\s+/).find(isWord) ?? '';
+// Short words that lead into the next one: a part never ends on one of them.
+const LEADING = new Set(
+  'من ما في لا عن الي علي ان ثم او بل قد لم لن هل كل فما وما ومن الا اذا لما حتي مع يا ولا فلا وان بما لمن وفي ومما مما فان انما ولم فلما ولكن الذي التي الذين'.split(' '),
+);
+const leads = (token: string) =>
+  LEADING.has(
+    token
+      .replace(/[\u0622\u0623\u0625\u0671]/g, '\u0627')
+      .replace(/\u0649/g, '\u064a')
+      .replace(/[^\u0621-\u064a]/g, ''),
+  );
+/** The parts a long ayah is taught in, as the places of each one's first and last word. None for a short ayah. */
+function partsOf(text: string): { from: number; to: number }[] {
+  const tokens = text.trim().split(/\s+/);
+  const words = tokens.filter(isWord);
+  if (words.length <= LONG_AYAH) return [];
+  // The stretches between pause marks, as how many words each has.
+  const runs: number[] = [];
+  let run = 0;
+  for (const token of tokens) {
+    if (isWord(token)) {
+      run += 1;
+    } else if (run > 0) {
+      runs.push(run);
+      run = 0;
+    }
+  }
+  if (run > 0) runs.push(run);
+  // A stretch too short to be a part joins the shorter of its neighbours.
+  for (let at = runs.findIndex((size) => size < PART_MIN); at >= 0 && runs.length > 1; at = runs.findIndex((size) => size < PART_MIN)) {
+    const into = at === 0 ? 1 : at === runs.length - 1 || runs[at - 1] <= runs[at + 1] ? at - 1 : at + 1;
+    runs[Math.min(at, into)] = runs[at] + runs[into];
+    runs.splice(Math.max(at, into), 1);
+  }
+  const parts: { from: number; to: number }[] = [];
+  let from = 0;
+  for (const size of runs) {
+    // A stretch too long for one part is cut into even ones.
+    const pieces = size > PART_MAX ? Math.ceil(size / (PART_MAX - 1)) : 1;
+    let start = from;
+    for (let piece = 1; piece <= pieces; piece++) {
+      let end = piece === pieces ? from + size - 1 : from + Math.round((size * piece) / pieces) - 1;
+      for (let back = 0; back < 2 && piece < pieces && leads(words[end]) && end - start >= PART_MIN; back++) end -= 1;
+      parts.push({ from: start, to: end });
+      start = end + 1;
+    }
+    from += size;
+  }
+  return parts.length > 1 ? parts : [];
+}
 
 /** One word of the ayah being recited: it fades in when it is reached and glows while it is said. */
 function Word({
@@ -133,6 +193,7 @@ function RecitedAyah({
   seen,
   marked,
   peeked,
+  only,
   onLine,
 }: Readonly<{
   text: string;
@@ -147,6 +208,8 @@ function RecitedAyah({
   marked?: readonly number[];
   /** The words shown on request, by their place in the ayah. */
   peeked?: readonly number[];
+  /** Only these words show, by their places in the ayah: the part being taught. */
+  only?: { from: number; to: number };
   onLine: (top: number) => void;
 }>) {
   const tops = useRef<number[]>([]);
@@ -175,10 +238,12 @@ function RecitedAyah({
           text={token}
           lit={isWord(token) && places[index] === (lit ?? at)}
           seen={
-            Math.max(places[index], 0) < shown ||
-            places[index] <= at ||
-            !!seen?.includes(places[index]) ||
-            !!peeked?.includes(places[index])
+            only
+              ? Math.max(places[index], 0) >= only.from && places[index] <= only.to
+              : Math.max(places[index], 0) < shown ||
+                places[index] <= at ||
+                !!seen?.includes(places[index]) ||
+                !!peeked?.includes(places[index])
           }
           tone={
             !isWord(token)
@@ -263,6 +328,7 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
       : rangeText(range, i18n.language);
   const verses = useRangeVerses(range);
   const [reciter, setReciter] = useReciter();
+  const [passes, setPasses] = useTeachPasses();
   const [choosingReciter, setChoosingReciter] = useState(false);
   const [choosingOptions, setChoosingOptions] = useState(false);
   const timings = useRangeTimings(reciter, range);
@@ -333,7 +399,7 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
   function celebrate(label: string | null, shown: number, circle: number | null) {
     // One that has only just begun is left to finish.
     if (burst && Date.now() - burst.id < 1200) return;
-    const step = circle === null ? 0 : (circle - (CLEAN_REPEATS - 1) / 2) * (40 + Spacing.sm);
+    const step = circle === null || passes > PASS_CIRCLES ? 0 : (circle - (passes - 1) / 2) * (40 + Spacing.sm);
     setBurst({ id: Date.now(), label, shown, aside: I18nManager.isRTL ? -step : step });
   }
   // The file for the turn about to begin: it is started once the listener knows which ayahs to expect.
@@ -546,6 +612,7 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
       if (from && ayah < from.ayah) continue;
       const count = wordsOf(ayah).length;
       for (let word = from && ayah === from.ayah ? from.word : 0; word < count; word++) {
+        if (teach?.span && (word < teach.span.from || word > teach.span.to)) continue;
         if (known(ayah, word)) continue;
         setPeeks([...peeks, { ayah, word }]);
         return;
@@ -633,14 +700,29 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
   const strayed = judging && (voice.elsewhere || (!!voice.at && !teachTargets.includes(voice.at.ayah)));
   const slipAt = !judging
     ? null
-    : (voice.marks.find((mark) => teachTargets.includes(mark.ayah))?.ayah ?? (strayed ? teachTargets[0] : null));
+    : (voice.marks.find((mark) => mark.sure && mark.kind !== 'added' && teachTargets.includes(mark.ayah))?.ayah ??
+      (strayed ? teachTargets[0] : null));
+  // For each ayah being said: how many of its words count as heard, whether its last one is, and how many there are.
+  const saidOf = (ayah: number) => {
+    const theirs = voice.wordsIn(ayah);
+    const said = new Set(voice.heard[ayah]);
+    if (!teach?.span || theirs <= 0) return { heard: said.size, ended: true, of: theirs };
+    // The part's words by the listener's own count of the ayah's words.
+    const ours = wordsOf(ayah).length;
+    const from = Math.round((teach.span.from * theirs) / ours);
+    const to = Math.min(theirs - 1, Math.round(((teach.span.to + 1) * theirs) / ours) - 1);
+    // Where a phrase comes twice in an ayah the listener may hear the part's words at the other place:
+    // they count, as long as the part's own last word is reached.
+    return { heard: said.size, ended: said.has(to), of: to - from + 1 };
+  };
   const cleanNow =
     judging &&
     slipAt === null &&
     teachTargets.every((ayah) => {
-      const theirs = voice.wordsIn(ayah);
-      return theirs > 0 && new Set(voice.heard[ayah]).size >= theirs;
+      const { heard, ended, of } = saidOf(ayah);
+      return of > 0 && ended && heard >= of;
     });
+  const progress = judging ? teachTargets.reduce((sum, ayah) => sum + saidOf(ayah).heard, 0) : 0;
 
   async function teachHear(state: Teach) {
     if (!range) return;
@@ -662,7 +744,16 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
       }
       if (signal.cancelled || run !== teachRun.current) return;
       teachPlayed.current = true;
-      sound.play(reciter, range.surah, state.hearing, 1, false);
+      const words = state.span ? timings.data?.[state.hearing[0]] : undefined;
+      const { from, to } = state.span ?? { from: 0, to: 0 };
+      // A timing may cover a few words: the one that holds the part's first word and the one that holds its last.
+      const first = words?.findLast(([word]) => word <= from) ?? words?.[0];
+      const last = words?.findLast(([word]) => word <= to);
+      if (first && last && last[2] > first[1]) {
+        sound.playStretch(reciter, range.surah, state.hearing[0], first[1], last[2]);
+      } else {
+        sound.play(reciter, range.surah, state.hearing, 1, false);
+      }
     } catch {
       if (signal.cancelled || run !== teachRun.current) return;
       setSaveFailed(true);
@@ -676,6 +767,7 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
     setOpen([]);
     setPeeks([]);
     setSumming(false);
+    const parts = partsOf(verse.text_uthmani);
     teachHear({
       index,
       joining: false,
@@ -686,6 +778,7 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
       fresh: true,
       intro,
       helped: false,
+      span: parts.length ? { ...parts[0], part: 0, of: parts.length, joined: false } : null,
       done: false,
     });
   }
@@ -696,7 +789,12 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
     setTeach(next);
     if (teachFiles.current) {
       const ayah = list[next.index]?.verse_number;
-      teachFile.current = new File(Paths.document, next.joining ? `teach-join-${ayah}.wav` : `teach-${ayah}.wav`).uri;
+      const name = next.span
+        ? `teach-${ayah}-${next.span.joined ? 'upto' : 'part'}-${next.span.part + 1}.wav`
+        : next.joining
+          ? `teach-join-${ayah}.wav`
+          : `teach-${ayah}.wav`;
+      teachFile.current = new File(Paths.document, name).uri;
     } else if (again) {
       voice.restart();
     } else {
@@ -732,7 +830,24 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
         }
       } else if (peeks.length > 0) {
         teachListen(teach, true, true);
-      } else if (teach.joining || (teach.clean + 1 >= CLEAN_REPEATS && teach.index === 0)) {
+      } else if (teach.span) {
+        const { span } = teach;
+        const parts = partsOf(list[teach.index]?.text_uthmani ?? '');
+        celebrate(null, teach.clean, null);
+        if (span.part > 0 && !span.joined && span.part < span.of - 1) {
+          teachHear({ ...teach, span: { ...span, from: 0, joined: true }, phase: 'hear', again: false, intro: false });
+        } else if (span.part >= span.of - 1 || !parts[span.part + 1]) {
+          teachHear({ ...teach, span: null, phase: 'hear', again: false, intro: false, clean: 0 });
+        } else {
+          teachHear({
+            ...teach,
+            span: { ...parts[span.part + 1], part: span.part + 1, of: span.of, joined: false },
+            phase: 'hear',
+            again: false,
+            intro: false,
+          });
+        }
+      } else if (teach.joining || (teach.clean + 1 >= passes && teach.index === 0)) {
         celebrate(null, teach.clean, teach.joining ? null : teach.clean);
         if (teach.index >= list.length - 1) {
           teachRun.current++;
@@ -741,7 +856,7 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
         } else {
           teachAyah(teach.index + 1, true);
         }
-      } else if (teach.clean + 1 >= CLEAN_REPEATS) {
+      } else if (teach.clean + 1 >= passes) {
         celebrate(null, teach.clean, teach.clean);
         teachListen({ ...teach, joining: true, clean: 0 }, true);
       } else {
@@ -800,14 +915,16 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
     return () => clearTimeout(waited);
   }, [idle, teach]);
 
-  // Listening for a while in a turn without making out where the reciter is.
-  const [unheardIn, setUnheardIn] = useState<Teach | null>(null);
-  const unheard = judging && !voice.at;
+  // Listening for a while in a turn without hearing one more of its words.
+  const [stuckAt, setStuckAt] = useState<{ turn: Teach | null; progress: number }>({ turn: null, progress: 0 });
+  const waiting = judging && !cleanNow;
   useEffect(() => {
-    if (!unheard) return;
-    const waited = setTimeout(() => setUnheardIn(teach), 9000);
+    if (!waiting) return;
+    const waited = setTimeout(() => setStuckAt({ turn: teach, progress }), 9000);
     return () => clearTimeout(waited);
-  }, [unheard, teach]);
+  }, [waiting, progress, teach]);
+  const unheard = waiting && stuckAt.turn === teach && stuckAt.progress === progress;
+  const countable = judging && stuckAt.turn === teach;
 
   function countRow(earned: boolean) {
     if (!goal || !today.isSuccess || !(counted || earned)) return null;
@@ -1000,6 +1117,7 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
                           shown={shown ? Infinity : mode === 'firstWord' && !teaching ? 1 : 0}
                           seen={voiced ? heard?.map(place) : undefined}
                           peeked={peeks.filter((item) => item.ayah === verse.verse_number).map((item) => item.word)}
+                          only={shown && teaching && teach.span ? teach.span : undefined}
                           marked={
                             voiced || teaching
                               ? voice.marks
@@ -1049,23 +1167,31 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
             {teaching ? (
               // Each bar has its own key: a button still held when the bars swap must not become the new bar's button.
               <View key="teach" style={[styles.bar, { paddingBottom: insets.bottom + Spacing.md }]}>
-                {teach.joining ? null : (
+                {teach.joining || teach.span ? null : (
                   <View
                     style={styles.passes}
-                    accessibilityLabel={t('memorization.practice.teachPasses', { done: teach.clean, of: CLEAN_REPEATS })}
+                    accessibilityLabel={t('memorization.practice.teachPasses', { done: teach.clean, of: passes })}
                   >
-                    {Array.from({ length: CLEAN_REPEATS }, (_, pass) => {
-                      const passed = pass < (burst ? Math.min(burst.shown, teach.clean) : teach.clean);
-                      return (
-                        <View key={pass} style={[styles.pass, passed && styles.passOn]}>
-                          {passed ? (
-                            <Ionicons name="checkmark" size={20} color={Palette.white} />
-                          ) : (
-                            <ThemedText style={styles.passText}>{pass + 1}</ThemedText>
-                          )}
-                        </View>
-                      );
-                    })}
+                    {passes > PASS_CIRCLES ? (
+                      <View style={[styles.pass, styles.passCount]}>
+                        <ThemedText style={styles.passCountText}>
+                          {`${burst ? Math.min(burst.shown, teach.clean) : teach.clean} / ${passes}`}
+                        </ThemedText>
+                      </View>
+                    ) : (
+                      Array.from({ length: passes }, (_, pass) => {
+                        const passed = pass < (burst ? Math.min(burst.shown, teach.clean) : teach.clean);
+                        return (
+                          <View key={pass} style={[styles.pass, passed && styles.passOn]}>
+                            {passed ? (
+                              <Ionicons name="checkmark" size={20} color={Palette.white} />
+                            ) : (
+                              <ThemedText style={styles.passText}>{pass + 1}</ThemedText>
+                            )}
+                          </View>
+                        );
+                      })
+                    )}
                   </View>
                 )}
                 <ThemedText style={[styles.barText, reciting && voice.elsewhere ? styles.barWarn : null]}>
@@ -1073,10 +1199,18 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
                     ? t(
                         teach.intro
                           ? 'memorization.practice.teachNext'
-                          : teach.again
-                            ? 'memorization.practice.teachAgain'
-                            : 'memorization.practice.teachHear',
-                        { ayah: teach.hearing.join(', ') },
+                          : teach.span
+                            ? teach.again
+                              ? teach.span.joined
+                                ? 'memorization.practice.teachAgainParts'
+                                : 'memorization.practice.teachAgainPart'
+                              : teach.span.joined
+                                ? 'memorization.practice.teachHearParts'
+                                : 'memorization.practice.teachHearPart'
+                            : teach.again
+                              ? 'memorization.practice.teachAgain'
+                              : 'memorization.practice.teachHear',
+                        { ayah: teach.hearing.join(', '), part: (teach.span?.part ?? 0) + 1, of: teach.span?.of },
                       )
                     : voice.status === 'off' && idleIn === teach
                       ? t('memorization.practice.teachPaused')
@@ -1086,11 +1220,18 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
                           ? t('memorization.practice.voicePreparing')
                           : reciting && voice.elsewhere
                             ? t('memorization.practice.voiceElsewhere')
-                            : unheard && unheardIn === teach
+                            : unheard
                               ? t('memorization.practice.teachUnheard')
                               : teach.helped && !voice.at
                                 ? t('memorization.practice.teachPeeked')
-                                : teach.joining
+                                : teach.span
+                                  ? t(
+                                      teach.span.joined
+                                        ? 'memorization.practice.teachJoinParts'
+                                        : 'memorization.practice.teachSayPart',
+                                      { part: teach.span.part + 1, of: teach.span.of },
+                                    )
+                                  : teach.joining
                                 ? t('memorization.practice.teachJoin', {
                                     from: teachTargets[0],
                                     to: teachTargets[teachTargets.length - 1],
@@ -1105,7 +1246,7 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
                     </View>
                   </Pressable>
                 ) : null}
-                {unheard && unheardIn === teach ? (
+                {countable ? (
                   <Pressable
                     style={styles.plain}
                     onPress={() => teachStep.current('clean')}
@@ -1358,6 +1499,24 @@ function Practice({ range }: Readonly<{ range: AyahRange | null }>) {
               ))}
             </View>
           </View>
+          <View style={styles.option}>
+            <ThemedText style={styles.optionLabel}>{t('memorization.practice.teachRepeats')}</ThemedText>
+            <View style={styles.optionValue}>
+              {TEACH_PASSES.map((times) => (
+                <Pressable
+                  key={times}
+                  style={[styles.chip, styles.optionChip, passes === times && styles.chipOn]}
+                  onPress={() => setPasses(times)}
+                  disabled={teach !== null}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: passes === times, disabled: teach !== null }}
+                  accessibilityLabel={t('memorization.practice.teachRepeatsCount', { count: times })}
+                >
+                  <ThemedText style={[styles.chipText, passes === times && styles.chipTextOn]}>{times}×</ThemedText>
+                </Pressable>
+              ))}
+            </View>
+          </View>
           <SelectOption label={t('memorization.practice.gap')} selected={gap} onPress={() => setGap(!gap)} multiSelect />
           {range ? (
             <Pressable
@@ -1460,6 +1619,8 @@ const styles = StyleSheet.create({
     borderColor: Palette.primaryShade3,
   },
   passOn: { backgroundColor: Palette.primaryShade3 },
+  passCount: { width: undefined, minWidth: 96, paddingHorizontal: Spacing.md },
+  passCountText: { fontFamily: Fonts.semiBold, fontSize: FontSizes.md, color: Palette.primaryShade4 },
   passText: { fontFamily: Fonts.semiBold, fontSize: FontSizes.md, color: Palette.base300 },
   burstLayer: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, alignItems: 'center', justifyContent: 'center' },
   burst: {
